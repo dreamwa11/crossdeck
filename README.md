@@ -1,4 +1,4 @@
-> **CrossDeck** (this repository, crossplay-cardgames) is a copy of
+> **CrossDeck** is a copy of
 > [CrossPlay](https://github.com/ma-r-s/crossplay) built around card games:
 > **Scoundrel** (`src/apps_local/scoundrel/`), **Lobo** (`src/apps_local/lobo/`),
 > **Severance** (`src/apps_local/severance/`), **Joker Jailbreak**
@@ -8,7 +8,7 @@
 > versions are published as releases, and the device's *Check for updates*
 > reads this repository's releases, not upstream's. The phone versions, black
 > and white like the panel, are in `web/` and are published to
-> https://dreamwa11.github.io/crossplay-cardgames/ (`.github/workflows/pages.yml`).
+> https://dreamwa11.github.io/crossdeck/ (`.github/workflows/pages.yml`).
 > This build keeps card games, dice games and Murdle; Chess, the other games
 > and Study, xkcd, Trivia and Hacker News are left out (see `build_src_filter`
 > in `platformio.ini`). Everything below is CrossPlay's own README.
