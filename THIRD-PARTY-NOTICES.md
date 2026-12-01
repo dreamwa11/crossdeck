@@ -60,6 +60,12 @@ implementation of its Version 2 rules under the same licence.
 `host-tests/severance/phone_engine.js` is the phone version's rules engine,
 kept to check the port against.
 
+**Joker Jailbreak** is a solitaire card game by Ramon Huiskamp (roofkat),
+roofkat.itch.io/joker-jailbreak; `src/apps_local/jokerjail/` is an
+unofficial fan version. Its suits and joker are Tabletop's game-icons.net
+drawings (CC BY 3.0), drawn at its card sizes by
+`tools_local/jokerjail/gen_jj_art.py`.
+
 **Tabletop's art**: the major arcana are Pamela Colman Smith's 1909
 Rider-Waite-Smith drawings (public domain), in `TabletopRws.h`; the suits and
 joker are by Lorc, Skoll and Delapouite from game-icons.net, CC BY 3.0, in
