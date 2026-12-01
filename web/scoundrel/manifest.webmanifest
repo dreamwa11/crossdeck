@@ -1,6 +1,6 @@
 {
-  "name": "Scoundrel for CrossPlay",
-  "short_name": "CrossPlay",
+  "name": "Scoundrel for CrossDeck",
+  "short_name": "Scoundrel",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

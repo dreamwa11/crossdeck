@@ -1,15 +1,17 @@
-> **crossplay-cardgames** is a copy of [CrossPlay](https://github.com/ma-r-s/crossplay)
-> with three games added, **Scoundrel** (`src/apps_local/scoundrel/`), **Lobo**
-> (`src/apps_local/lobo/`) and **Severance** (`src/apps_local/severance/`), and **Tabletop** (`src/apps_local/tabletop/`): playing
-> cards, tarot and dice. They build into every CrossPlay device; GitHub Actions builds the M5Stack
-> PaperMono firmware (`.github/workflows/papermono.yml`). Tagged versions are
-> published as releases, and the device's *Check for updates* reads this
-> repository's releases, not upstream's. The phone versions of both games,
-> black and white like the panel, are in `web/` and are published to
+> **CrossDeck** (this repository, crossplay-cardgames) is a copy of
+> [CrossPlay](https://github.com/ma-r-s/crossplay) built around card games:
+> **Scoundrel** (`src/apps_local/scoundrel/`), **Lobo** (`src/apps_local/lobo/`),
+> **Severance** (`src/apps_local/severance/`), **Joker Jailbreak**
+> (`src/apps_local/jokerjail/`) and **Tabletop** (`src/apps_local/tabletop/`):
+> playing cards, tarot, dice and a solo-RPG oracle. GitHub Actions builds the
+> M5Stack PaperMono firmware (`.github/workflows/papermono.yml`). Tagged
+> versions are published as releases, and the device's *Check for updates*
+> reads this repository's releases, not upstream's. The phone versions, black
+> and white like the panel, are in `web/` and are published to
 > https://dreamwa11.github.io/crossplay-cardgames/ (`.github/workflows/pages.yml`).
-> This build keeps card games, dice games, Chess and Murdle; the other games
-> and Study, xkcd, Trivia and Hacker News are left out (see `build_src_filter` in
-> `platformio.ini`). Everything below is CrossPlay's own README.
+> This build keeps card games, dice games and Murdle; Chess, the other games
+> and Study, xkcd, Trivia and Hacker News are left out (see `build_src_filter`
+> in `platformio.ini`). Everything below is CrossPlay's own README.
 
 <h1 align="center">
   <img src="site/assets/logo.svg#gh-light-mode-only" width="72" alt="CrossPlay"><img src="site/assets/logo-dark.svg#gh-dark-mode-only" width="72" alt="CrossPlay"><br>

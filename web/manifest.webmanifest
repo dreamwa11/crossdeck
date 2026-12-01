@@ -1,6 +1,6 @@
 {
-  "name": "CrossPlay card games",
-  "short_name": "CrossPlay",
+  "name": "CrossDeck",
+  "short_name": "CrossDeck",
   "start_url": "./",
   "display": "browser",
   "background_color": "#ffffff",

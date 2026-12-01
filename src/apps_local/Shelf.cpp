@@ -13,7 +13,6 @@
 #include "ShelfHidden.h"
 #include "ShelfState.h"
 #include "calculator/CalculatorActivity.h"
-#include "chess/ChessActivity.h"
 #include "dungeon/DungeonActivity.h"
 #include "hearts/HeartsActivity.h"
 #include "instapaper/InstapaperActivity.h"
@@ -46,7 +45,6 @@ namespace {
 // rather than literalness: a crown, a hull, a grid and a card suit share no
 // shape, so a row is scannable before the label is read.
 constexpr shelf::Item kGames[] = {
-    {"CHESS", &icon_chess_32, &ChessActivity::create},
     {"SOLITAIRE", &icon_solitaire_32, &SolitaireActivity::create},
     {"SCOUNDREL", &icon_scoundrel_32, &ScoundrelActivity::create},
     {"LOBO", &icon_lobo_32, &LoboActivity::create},

@@ -25,7 +25,7 @@
 
 namespace {
 // AP Mode configuration
-constexpr const char* AP_SSID = "CrossPlay";
+constexpr const char* AP_SSID = "CrossDeck";
 constexpr const char* AP_PASSWORD = nullptr;  // Open network for ease of use
 // The mDNS name is per-device now (see util/DeviceHostname.h): two X4 Pros
 // on one network both answered for "crossplay", and a QR pointing at the

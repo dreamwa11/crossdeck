@@ -3,7 +3,7 @@ _language_code: "FR"
 _order: "2"
 _bcp47: "fr"
 
-STR_CROSSPLAY: "CrossPlay"
+STR_CROSSPLAY: "CrossDeck"
 STR_BOOTING: "DÉMARRAGE EN COURS"
 STR_SLEEPING: "VEILLE"
 STR_ENTERING_SLEEP: "Mise en veille"
