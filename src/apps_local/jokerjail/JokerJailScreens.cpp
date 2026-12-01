@@ -259,24 +259,82 @@ void stackAt(toybox::Screen& screen, const BoardModel& m, const int place) {
   }
 }
 
-// The joker: its card, or the top of what was put on it with how many there are.
+// A convex four-sided shape, filled row by row.
+void fillQuad(toybox::Screen& screen, const float* xs, const float* ys, const fui::Paint& paint) {
+  float top = ys[0];
+  float bottom = ys[0];
+  for (int i = 1; i < 4; ++i) {
+    if (ys[i] < top) top = ys[i];
+    if (ys[i] > bottom) bottom = ys[i];
+  }
+  for (int y = static_cast<int>(top); y <= static_cast<int>(bottom); ++y) {
+    const float fy = static_cast<float>(y) + 0.5f;
+    float lo = 1e9f;
+    float hi = -1e9f;
+    for (int i = 0; i < 4; ++i) {
+      const int j = (i + 1) % 4;
+      if ((ys[i] <= fy && ys[j] > fy) || (ys[j] <= fy && ys[i] > fy)) {
+        const float x = xs[i] + (fy - ys[i]) * (xs[j] - xs[i]) / (ys[j] - ys[i]);
+        if (x < lo) lo = x;
+        if (x > hi) hi = x;
+      }
+    }
+    if (hi > lo) screen.target().fill(rect(static_cast<int>(lo + 0.5f), y, static_cast<int>(hi - lo + 0.5f), 1), paint);
+  }
+}
+
+// A card turned twelve degrees about its middle: the outline and paper are
+// turned, the rank and suits stand upright at their turned places.
+void slantedCard(toybox::Screen& screen, const float cx, const float cy, const int w, const int h, const uint8_t id,
+                 const bool selected) {
+  constexpr float kCos = 0.97815f;  // 12 degrees
+  constexpr float kSin = 0.20791f;
+  const auto at = [&](const float dx, const float dy, float& x, float& y) {
+    x = cx + dx * kCos - dy * kSin;
+    y = cy + dx * kSin + dy * kCos;
+  };
+  float xs[4];
+  float ys[4];
+  const float hw = w / 2.0f;
+  const float hh = h / 2.0f;
+  const float corners[4][2] = {{-hw, -hh}, {hw, -hh}, {hw, hh}, {-hw, hh}};
+  for (int i = 0; i < 4; ++i) at(corners[i][0], corners[i][1], xs[i], ys[i]);
+  fillQuad(screen, xs, ys, kBlack);
+  constexpr float kEdge = 2.5f;
+  const float inner[4][2] = {{-hw + kEdge, -hh + kEdge}, {hw - kEdge, -hh + kEdge}, {hw - kEdge, hh - kEdge},
+                             {-hw + kEdge, hh - kEdge}};
+  for (int i = 0; i < 4; ++i) at(inner[i][0], inner[i][1], xs[i], ys[i]);
+  if (!selected) fillQuad(screen, xs, ys, kWhite);
+  const int suit = jj::suitOf(id);
+  float x;
+  float y;
+  at(-hw + 8 + 26, -hh + 6 + 20, x, y);
+  say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), jj::rankShort(jj::rankOf(id)),
+      Face::Display, fui::TextAlign::Left, selected);
+  at(-hw + 8 + 14, -hh + 50 + 14, x, y);
+  icon(screen, rect(static_cast<int>(x) - 14, static_cast<int>(y) - 14, 28, 28), suitArt(suit, false), selected);
+  at(0, hh * 0.32f, x, y);
+  icon(screen, rect(static_cast<int>(x) - 30, static_cast<int>(y) - 30, 60, 60), suitArt(suit, true), selected);
+}
+
+// The joker, and what was put on it lying across it at a slant so the joker
+// still shows, with how many there are in a pill.
 void jokerAt(toybox::Screen& screen, const BoardModel& m) {
   const jj::Game& g = *m.game;
   const fui::Rect r = placeRect(jj::kJoker);
   hotspot(screen, r, ActionPlace, jj::kJoker);
   auto& t = screen.target();
-  if (g.nJoker) {
-    cardFace(screen, r, g.joker[g.nJoker - 1], isSelected(m, jj::kJoker));
-    char n[16];
-    std::snprintf(n, sizeof(n), "ON JOKER %d/3", g.nJoker);
-    pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, false);
-    return;
-  }
   t.fill(r, kWhite, 8);
   t.stroke(r, kBlack, 3, 8);
   t.stroke(rect(r.x + 5, r.y + 5, r.width - 10, r.height - 10), kBlack, 1, 5);
   icon(screen, rect(r.x, r.y + 8, r.width, r.height - 40), icon_jj_joker_100);
   say(screen, rect(r.x, r.y + r.height - 36, r.width, 24), "JOKER", Face::Button);
+  if (!g.nJoker) return;
+  slantedCard(screen, r.x + r.width / 2.0f + 22, r.y + r.height / 2.0f + 6, r.width - 40, r.height - 44,
+              g.joker[g.nJoker - 1], isSelected(m, jj::kJoker));
+  char n[8];
+  std::snprintf(n, sizeof(n), "%d/3", g.nJoker);
+  pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, true);
 }
 
 // The remainder as a card back with its count; tapping puts its top card on the joker.
