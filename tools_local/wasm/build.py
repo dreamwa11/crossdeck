@@ -196,6 +196,11 @@ def translate(args, obj_path, is_c):
         # only, and the renderer rejected every row it was asked to draw at a
         # negative y. This makes wasm agree with both real targets.
         "-fno-signed-char",
+        # Newer Emscripten's libc++ no longer pulls <cstdlib> in through other
+        # headers, and a few sources (one in the simulator library, which this
+        # repository cannot edit) call exit() and strtod() without it.
+        "-include",
+        "stdlib.h",
         "-Wno-unused-command-line-argument",
         # -Oz throughout: this build is a download before it is a hot loop, and
         # an e-ink frame takes about a millisecond either way.
