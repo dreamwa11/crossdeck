@@ -66,13 +66,19 @@ window.addEventListener('unhandledrejection', function (e) { deviceLog.push('rej
       return;
     }
     status.textContent = 'Setting up\u2026';
-    var tries = +(sessionStorage.getItem('coiTries') || 0);
+    // Reload a few times while the worker takes charge, counting only recent
+    // tries: an old count from an earlier visit must not stop a fresh one.
+    var now = Date.now(), log = JSON.parse(sessionStorage.getItem('coiTries') || '[]')
+      .filter(function (t) { return now - t < 20000; });
     sw.ready.then(function () {
       setTimeout(function () {
         if (self.crossOriginIsolated) return;
-        if (tries < 2) { sessionStorage.setItem('coiTries', String(tries + 1)); location.reload(); return; }
+        if (log.length < 3) { log.push(now); sessionStorage.setItem('coiTries', JSON.stringify(log)); location.reload(); return; }
+        status.style.pointerEvents = 'auto';
         status.innerHTML = 'This browser would not switch on what the emulator needs.<br><br>' +
-          'Try Safari or Chrome directly (not a browser inside another app), and reload once.';
+          'Use Safari or Chrome directly (not a browser inside another app), with Lockdown Mode off for this site.<br><br>' +
+          '<button id="retry" style="font:inherit;padding:10px 18px;border:0;border-radius:10px">TRY AGAIN</button>';
+        document.getElementById('retry').onclick = function () { sessionStorage.removeItem('coiTries'); location.reload(); };
       }, 1500);
     });
     return;
