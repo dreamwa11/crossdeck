@@ -66,8 +66,8 @@ void JokerJailActivity::onExit() {
   Activity::onExit();
 }
 
-// File, version 1:
-//   line 1: V1 level played won hasGame
+// File:
+//   line 1: V2 level played won hasGame jokerAny (V1 without jokerAny)
 //   then the game in JokerJailCore's own format
 void JokerJailActivity::load() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
@@ -77,13 +77,18 @@ void JokerJailActivity::load() {
   if (!buffer) return;
   std::memset(buffer.get(), 0, kSaveBytes);
   if (Storage.readFileToBuffer(kSavePath, buffer.get(), kSaveBytes - 1) == 0) return;
-  int v[4] = {};
-  if (std::sscanf(buffer.get(), "V1 %d %d %d %d", &v[0], &v[1], &v[2], &v[3]) < 4) return;
+  int v[5] = {};
+  if (std::sscanf(buffer.get(), "V2 %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]) < 5 &&
+      std::sscanf(buffer.get(), "V1 %d %d %d %d", &v[0], &v[1], &v[2], &v[3]) < 4) {
+    return;
+  }
+  jokerAny = v[4] != 0;
   if (v[0] >= 0 && v[0] < static_cast<int>(jj::Level::Count)) level = static_cast<jj::Level>(v[0]);
   played = v[1] < 0 ? 0 : v[1];
   won = v[2] < 0 ? 0 : v[2];
   const char* line = std::strchr(buffer.get(), '\n');
   if (v[3] && line && jj::parse(line + 1, game)) hasGame = game.over == jj::Over::No;
+  game.jokerAny = jokerAny;
 #endif
 }
 
@@ -94,8 +99,8 @@ void JokerJailActivity::save() {
     LOG_ERR("JJ", "OOM: save buffer");
     return;
   }
-  const int used = std::snprintf(buffer.get(), kSaveBytes, "V1 %d %d %d %d\n", static_cast<int>(level), played, won,
-                                 hasGame ? 1 : 0);
+  const int used = std::snprintf(buffer.get(), kSaveBytes, "V2 %d %d %d %d %d\n", static_cast<int>(level), played, won,
+                                 hasGame ? 1 : 0, jokerAny ? 1 : 0);
   if (hasGame && jj::serialize(game, buffer.get() + used, kSaveBytes - used) < 0) {
     LOG_ERR("JJ", "Game did not fit %d bytes", kSaveBytes);
     buffer[used] = '\0';
@@ -111,6 +116,7 @@ void JokerJailActivity::goTo(const ui::Screen next) {
 
 void JokerJailActivity::newGame() {
   jj::newGame(game, toybox::seed(), level);
+  game.jokerAny = jokerAny;
   hasGame = true;
   nSel = 0;
   note = nullptr;
@@ -192,6 +198,15 @@ void JokerJailActivity::loop() {
   input.touchX = static_cast<int16_t>(tapX);
   input.touchY = static_cast<int16_t>(tapY);
   const fui::ActionEvent event = interactions.route(input);
+  // A tap on nothing in particular lets the selection go.
+  if (event.action == fui::NO_ACTION) {
+    if (screen == ui::Screen::Board && (nSel || note)) {
+      nSel = 0;
+      note = nullptr;
+      requestUpdate();
+    }
+    return;
+  }
   switch (event.action) {
     case ui::ActionMenu:
       save();
@@ -234,6 +249,17 @@ void JokerJailActivity::loop() {
         case ui::MenuRow::Level:
           // For the next game; the one in play keeps its corners.
           level = static_cast<jj::Level>((static_cast<int>(level) + 1) % static_cast<int>(jj::Level::Count));
+          save();
+          requestUpdate();
+          return;
+        case ui::MenuRow::JokerCards:
+          jokerAny = !jokerAny;
+          game.jokerAny = jokerAny;
+          nSel = 0;
+          if (hasGame) {
+            jj::resettle(game);
+            if (game.over != jj::Over::No) afterMove();
+          }
           save();
           requestUpdate();
           return;
@@ -287,6 +313,7 @@ void JokerJailActivity::render(RenderLock&&) {
       ui::MenuModel model;
       model.canContinue = hasGame;
       model.level = level;
+      model.jokerAny = jokerAny;
       model.played = played;
       model.won = won;
       ui::buildMenu(surface, model);

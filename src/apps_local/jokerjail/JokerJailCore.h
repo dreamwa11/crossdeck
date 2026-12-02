@@ -6,8 +6,8 @@
 // The joker sits in the middle of a 3 by 3 table. Four walls of six cards
 // stand on its sides, four corners of two (one to three by difficulty) on its
 // diagonals, each with its top card face up. One card is matched against one
-// or more cards of the other colour that add up to its value (ace 1 .. king
-// 13); the matched cards leave and the cards under them turn up. The rest of
+// or more cards against cards of the other colour with the same total (ace
+// 1 .. king 13); the matched cards leave and the cards under them turn up. The rest of
 // the deck is the remainder: its top card can be put on the joker, three at
 // most. Empty a wall with nothing on the joker and the joker escapes; when no
 // match is left and nothing can be put on the joker, the game is lost.
@@ -24,8 +24,11 @@ constexpr int kWalls = 4;
 constexpr int kWallDepth = 6;
 constexpr int kMaxCorner = 3;
 constexpr int kJokerMax = 3;
-constexpr int kOpen = kStacks + 1;  // the stacks' tops and the joker's top
-constexpr int kJoker = kStacks;     // the joker's pile, as a place a card is open in
+// Places a card can be open in: the eight stacks' tops, then the cards on the
+// joker, oldest first (kJoker + k is the k-th). Only the newest is open unless
+// the game lets any card on the joker be played.
+constexpr int kJoker = kStacks;
+constexpr int kOpen = kStacks + kJokerMax;
 
 enum class Over : uint8_t { No = 0, Win, Lose };
 
@@ -61,6 +64,7 @@ struct Game {
   uint8_t nRemainder = 0;
   uint16_t matches = 0;
   Over over = Over::No;
+  bool jokerAny = false;  // a setting, not saved with the game: any card on the joker can be played
 };
 
 inline int rankOf(const uint8_t id) { return id % 13 + 1; }
@@ -70,14 +74,13 @@ inline bool isWall(const int stack) { return stack < kWalls; }
 
 void newGame(Game& g, uint32_t seed, Level level);
 
-// The open card at a place (a stack, or kJoker for the joker's pile), or -1.
+// The open card at a place (a stack, or kJoker + k for a card on the joker), or -1.
 int openCard(const Game& g, int place);
 
-// What a selection of places would do. ok when one card stands against one
-// or more of the other colour adding up to its value.
+// What a selection of places would do. ok when it has both colours and the
+// red cards add up to what the black ones do.
 struct Check {
   bool ok = false;
-  int one = -1;      // the place whose card is matched against the rest
   int sumRed = 0;    // what the selected red cards add up to
   int sumBlack = 0;
   int nRed = 0;
@@ -86,6 +89,9 @@ struct Check {
 Check check(const Game& g, const uint8_t* places, int n);
 
 bool canPutOnJoker(const Game& g);
+
+// Settle the result again after a rule setting changed mid-game.
+void resettle(Game& g);
 
 // Moves. Each returns false and changes nothing when it is not allowed, and
 // settles the result (won, lost) when it is.

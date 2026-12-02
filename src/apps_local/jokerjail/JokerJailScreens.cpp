@@ -98,7 +98,7 @@ Face fit(toybox::Screen& screen, const char* text, const int width, std::initial
 
 // Left-aligned lines broken at spaces, drawn one by one; returns how many.
 int lines(toybox::Screen& screen, const fui::Rect& box, const char* text, const Face f, const int lineH,
-          const int maxLines, const fui::TextAlign align = fui::TextAlign::Left) {
+          const int maxLines, const fui::TextAlign align = fui::TextAlign::Left, const bool draw = true) {
   char line[128];
   int n = 0;
   const char* p = text;
@@ -118,7 +118,7 @@ int lines(toybox::Screen& screen, const fui::Rect& box, const char* text, const 
     if (fitLen == 0) fitLen = len < static_cast<int>(sizeof(line)) ? len : static_cast<int>(sizeof(line)) - 1;
     std::memcpy(line, p, fitLen);
     line[fitLen] = '\0';
-    say(screen, rect(box.x, box.y + n * lineH, box.width, lineH), line, f, align);
+    if (draw) say(screen, rect(box.x, box.y + n * lineH, box.width, lineH), line, f, align);
     ++n;
     p += fitLen;
     if (*p == '\n') ++p;
@@ -321,7 +321,7 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
 void jokerAt(toybox::Screen& screen, const BoardModel& m) {
   const jj::Game& g = *m.game;
   const fui::Rect r = placeRect(jj::kJoker);
-  hotspot(screen, r, ActionPlace, jj::kJoker);
+  if (!g.jokerAny) hotspot(screen, r, ActionPlace, jj::kJoker + (g.nJoker ? g.nJoker - 1 : 0));
   auto& t = screen.target();
   t.fill(r, kWhite, 8);
   t.stroke(r, kBlack, 3, 8);
@@ -329,8 +329,30 @@ void jokerAt(toybox::Screen& screen, const BoardModel& m) {
   icon(screen, rect(r.x, r.y + 8, r.width, r.height - 40), icon_jj_joker_100);
   say(screen, rect(r.x, r.y + r.height - 36, r.width, 24), "JOKER", Face::Button);
   if (!g.nJoker) return;
-  slantedCard(screen, r.x + r.width / 2.0f + 22, r.y + r.height / 2.0f + 6, r.width - 40, r.height - 44,
-              g.joker[g.nJoker - 1], isSelected(m, jj::kJoker));
+  if (g.jokerAny) {
+    // Overlapping down the joker, oldest at the top, each one's corner showing;
+    // a tap on a card's strip picks that card.
+    constexpr int kStep = 34;
+    const int cw = r.width - 24;
+    const int ch = r.height - 8 - (jj::kJokerMax - 1) * kStep;
+    for (int k = 0; k < g.nJoker; ++k) {
+      const int y = r.y + 4 + k * kStep;
+      const bool top = k == g.nJoker - 1;
+      hotspot(screen, rect(r.x, k ? y : r.y, r.width, top ? r.bottom() - (k ? y : r.y) : y + kStep - (k ? y : r.y)),
+              ActionPlace, jj::kJoker + k);
+    }
+    t.fill(r, kWhite, 8);
+    t.stroke(r, kBlack, 3, 8);
+    t.stroke(rect(r.x + 5, r.y + 5, r.width - 10, r.height - 10), kBlack, 1, 5);
+    icon(screen, rect(r.x, r.y + 8, r.width, r.height - 40), icon_jj_joker_100);
+    for (int k = 0; k < g.nJoker; ++k) {
+      cardFace(screen, rect(r.x + 4 + k * 10, r.y + 4 + k * kStep, cw, ch), g.joker[k],
+               isSelected(m, jj::kJoker + k));
+    }
+  } else {
+    slantedCard(screen, r.x + r.width / 2.0f + 22, r.y + r.height / 2.0f + 6, r.width - 40, r.height - 44,
+                g.joker[g.nJoker - 1], isSelected(m, jj::kJoker + g.nJoker - 1));
+  }
   char n[8];
   std::snprintf(n, sizeof(n), "%d/3", g.nJoker);
   pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, true);
@@ -359,7 +381,7 @@ void message(const BoardModel& m, char* out, const int size) {
   if (m.nSel == 0) {
     uint8_t any[jj::kOpen];
     if (jj::findMatch(g, any) > 0) {
-      std::snprintf(out, size, "Match a card against cards of the other colour that add up to its value.");
+      std::snprintf(out, size, "Match black cards against red cards with the same total.");
     } else if (jj::canPutOnJoker(g)) {
       std::snprintf(out, size, "No match on the table. Put the remainder's top card on the joker%s.",
                     g.nJoker == jj::kJokerMax - 1 ? ": its last place" : "");
@@ -377,19 +399,19 @@ void message(const BoardModel& m, char* out, const int size) {
     if (id < 0) continue;
     char* side = jj::isRed(static_cast<uint8_t>(id)) ? red : black;
     const int used = static_cast<int>(std::strlen(side));
-    std::snprintf(side + used, 48 - used, "%s%s", used ? " + " : "", jj::rankShort(jj::rankOf(static_cast<uint8_t>(id))));
+    // An ace or a face card says what it is worth: "K (13)".
+    const int v = jj::rankOf(static_cast<uint8_t>(id));
+    char worth[8] = "";
+    if (v == 1 || v > 10) std::snprintf(worth, sizeof(worth), " (%d)", v);
+    std::snprintf(side + used, 48 - used, "%s%s%s", used ? " + " : "", jj::rankShort(v), worth);
   }
   if (c.ok) {
-    const bool blackOne = c.nBlack == 1;
-    std::snprintf(out, size, "%s %s = %s %s. Tap MATCH.", blackOne ? "Black" : "Red", blackOne ? black : red,
-                  blackOne ? "red" : "black", blackOne ? red : black);
+    std::snprintf(out, size, "Black %s = red %s = %d. Tap MATCH.", black, red, c.sumBlack);
   } else if (c.nRed == 0 || c.nBlack == 0) {
-    std::snprintf(out, size, "%s %s. Add cards of the other colour that add up to it.", c.nRed ? "Red" : "Black",
-                  c.nRed ? red : black);
-  } else if (c.nRed > 1 && c.nBlack > 1) {
-    std::snprintf(out, size, "Black %s, red %s: one card must stand alone against the others.", black, red);
+    std::snprintf(out, size, "%s %s = %d. Add cards of the other colour with the same total.", c.nRed ? "Red" : "Black",
+                  c.nRed ? red : black, c.nRed ? c.sumRed : c.sumBlack);
   } else {
-    std::snprintf(out, size, "Black %s (%d) and red %s (%d) do not add up.", black, c.sumBlack, red, c.sumRed);
+    std::snprintf(out, size, "Black %s = %d, red %s = %d.", black, c.sumBlack, red, c.sumRed);
   }
 }
 
@@ -443,11 +465,13 @@ const RulesPage kRules[] = {
      "face up. The rest of the deck is the remainder.\n\nCorners hold three cards on Easy, two on Normal and one on "
      "Hard."},
     {"Matching",
-     "Tap one card and cards of the other colour that add up to its value, then MATCH. A black 6 takes a red 6, or a "
-     "red 4 and a red 2.\n\nAce is 1, Jack 11, Queen 12, King 13. The cards under the matched ones turn up."},
+     "Tap black cards and red cards with the same total, then MATCH. A black 6 takes a red 6, or a red 4 and a red "
+     "2; a black 6 and 2 take a red 5 and 3.\n\nAce is 1, Jack 11, Queen 12, King 13. The cards under the matched "
+     "ones turn up."},
     {"The joker",
-     "Tap the remainder to put its top card on the joker, up to three. Only the top one is open, and all of them "
-     "must be matched away before the joker can leave.\n\nUse it when you are stuck."},
+     "Tap the remainder to put its top card on the joker, up to three. All of them must be matched away before the "
+     "joker can leave.\n\nOnly the top one can be played, or any of them if the menu's ON JOKER is set to ANY "
+     "CARD.\n\nUse it when you are stuck."},
     {"Winning and losing",
      "Empty a wall with nothing on the joker and you win. Emptying a corner does not free it.\n\nYou lose when no "
      "match is left and nothing more can go on the joker.\n\nClear walls rather than corners: corners keep your "
@@ -480,7 +504,10 @@ void buildBoard(toybox::Screen& screen, const BoardModel& m) {
   jokerAt(screen, m);
   const fui::Rect deck = rect(kM, kGridBottom + 12, 76, 106);
   remainderAt(screen, g, deck);
-  lines(screen, rect(deck.right() + 14, kGridBottom + 14, kW - kM - deck.right() - 14, 108), msg, Face::Button, 27, 4);
+  // The message sits on the remainder's baseline, however many lines it takes.
+  const fui::Rect box = rect(deck.right() + 14, kGridBottom + 12, kW - kM - deck.right() - 14, deck.height);
+  const int n = lines(screen, box, msg, Face::Button, 27, 4, fui::TextAlign::Left, false);
+  lines(screen, rect(box.x, box.bottom() - n * 27, box.width, n * 27), msg, Face::Button, 27, 4);
   button(screen, rect(kM, kButtonsY, half, kButtonH), "HINT", ActionHint, false);
   if (ready) {
     button(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), "MATCH", ActionMatch);
@@ -505,7 +532,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   }
   char level[32];
   std::snprintf(level, sizeof(level), "DIFFICULTY: %s", jj::levelName(model.level));
-  const char* labels[static_cast<int>(MenuRow::Count)] = {"CONTINUE", "NEW GAME", "RULES", level};
+  const char* labels[static_cast<int>(MenuRow::Count)] = {"CONTINUE", "NEW GAME", "RULES", level,
+                                                          model.jokerAny ? "ON JOKER: ANY CARD" : "ON JOKER: TOP CARD"};
   int y = 800 - kM - static_cast<int>(MenuRow::Count) * (58 + 10) + 10;
   for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) {
     const fui::Rect r = rect(kM, y, kW - 2 * kM, 58);

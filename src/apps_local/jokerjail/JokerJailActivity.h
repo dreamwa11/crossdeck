@@ -35,6 +35,7 @@ class JokerJailActivity final : public Activity {
   jj::Game game{};
   bool hasGame = false;
   jj::Level level = jj::Level::Normal;
+  bool jokerAny = false;  // any card on the joker may be played, not only the top one
   uint8_t sel[jj::kOpen] = {};
   int nSel = 0;
   const char* note = nullptr;

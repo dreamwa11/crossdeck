@@ -103,7 +103,8 @@ const hit = (x, y, w, h, fn) => hits.push({ x, y, w, h, fn });
    joker's pile is place 8. Card ids 0..51 = suit * 13 + rank - 1
    (spades, hearts, diamonds, clubs). */
 const SAVE = 'crossdeck-jokerjail-v1';
-const WALLS = 4, STACKS = 8, JOKER = 8, JOKER_MAX = 3, WALL_DEPTH = 6;
+// Places: stacks 0..7, then JOKER + k for the k-th card on the joker (oldest first).
+const WALLS = 4, STACKS = 8, JOKER = 8, JOKER_MAX = 3, WALL_DEPTH = 6, OPEN = 11;
 const LEVELS = ['EASY', 'NORMAL', 'HARD'];
 const CORNER = [3, 2, 1];
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -113,7 +114,7 @@ const suitOf = id => Math.floor(id / 13);
 const isRed = id => suitOf(id) === 1 || suitOf(id) === 2;
 const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
 
-let st = { level: 1, played: 0, won: 0, game: null };
+let st = { level: 1, jokerAny: false, played: 0, won: 0, game: null };
 let g = null;
 function newGame() {
   const deck = [...Array(52).keys()];
@@ -125,8 +126,10 @@ function newGame() {
   settle();
   st.game = g;
 }
-const openCard = p => p === JOKER ? (g.joker.length ? g.joker[g.joker.length - 1] : -1)
-                                  : (g.stacks[p].length ? g.stacks[p][g.stacks[p].length - 1] : -1);
+function openCard(p) {
+  if (p >= JOKER) { const k = p - JOKER; return k < g.joker.length && (st.jokerAny || k === g.joker.length - 1) ? g.joker[k] : -1; }
+  return g.stacks[p].length ? g.stacks[p][g.stacks[p].length - 1] : -1;
+}
 const canPutOnJoker = () => !g.over && g.remainder.length > 0 && g.joker.length < JOKER_MAX;
 function check(places) {
   const c = { ok: false, sumRed: 0, sumBlack: 0, nRed: 0, nBlack: 0 };
@@ -136,22 +139,21 @@ function check(places) {
     if (id < 0) return c;
     if (isRed(id)) { c.sumRed += rankOf(id); c.nRed++; } else { c.sumBlack += rankOf(id); c.nBlack++; }
   }
-  c.ok = c.nRed > 0 && c.nBlack > 0 && c.sumRed === c.sumBlack && (c.nRed === 1 || c.nBlack === 1);
+  c.ok = c.nRed > 0 && c.nBlack > 0 && c.sumRed === c.sumBlack;
   return c;
 }
+// Every set of open cards with both colours and equal totals; the smallest wins.
 function findMatch() {
   const open = [];
-  for (let p = 0; p <= JOKER; ++p) if (openCard(p) >= 0) open.push(p);
-  for (const a of open) {
-    const one = openCard(a);
-    const others = open.filter(b => b !== a && isRed(openCard(b)) !== isRed(one));
-    for (let mask = 1; mask < (1 << others.length); ++mask) {
-      let sum = 0;
-      others.forEach((b, i) => { if (mask & (1 << i)) sum += rankOf(openCard(b)); });
-      if (sum === rankOf(one)) return [a, ...others.filter((b, i) => mask & (1 << i))];
-    }
+  for (let p = 0; p < OPEN; ++p) if (openCard(p) >= 0) open.push(p);
+  let best = null;
+  for (let mask = 1; mask < (1 << open.length); ++mask) {
+    let red = 0, black = 0;
+    const pick = open.filter((p, i) => mask & (1 << i));
+    for (const p of pick) { const id = openCard(p); if (isRed(id)) red += rankOf(id); else black += rankOf(id); }
+    if (red && black && red === black && (!best || pick.length < best.length)) best = pick;
   }
-  return [];
+  return best || [];
 }
 const anyMove = () => (g.remainder.length > 0 && g.joker.length < JOKER_MAX) || findMatch().length > 0;
 function settle() {
@@ -160,7 +162,8 @@ function settle() {
 }
 function match(places) {
   if (g.over || !check(places).ok) return false;
-  for (const p of places) { if (p === JOKER) g.joker.pop(); else g.stacks[p].pop(); }
+  // Cards on the joker leave newest first, so the indexes of the rest hold.
+  [...places].sort((a, b) => b - a).forEach(p => { if (p >= JOKER) g.joker.splice(p - JOKER, 1); else g.stacks[p].pop(); });
   g.matches++;
   settle();
   return true;
@@ -173,7 +176,7 @@ function putOnJoker() {
 }
 
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && typeof s.level === 'number') { st = s; g = st.game; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && typeof s.level === 'number') { st = Object.assign({ jokerAny: false }, s); g = st.game; } } catch (e) {}
 }
 function persist() { try { st.game = g; localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) {} }
 
@@ -252,13 +255,24 @@ function stackAt(p) {
 }
 function jokerAt() {
   const [x, y, w, h] = placeRect(JOKER);
-  hit(x, y, w, h, () => tapPlace(JOKER));
   fill(x, y, w, h, '#fff', 8); stroke(x, y, w, h, '#000', 3, 8); stroke(x + 5, y + 5, w - 10, h - 10, '#000', 1, 5);
   iconAt('joker_100', x + w / 2, y + 8 + (h - 40 - 100) / 2);
-  say(x, y + h - 36, w, 24, 'JOKER', 'button');
-  if (!g.joker.length) return;
+  if (!g.joker.length || !st.jokerAny) say(x, y + h - 36, w, 24, 'JOKER', 'button');
+  if (!g.joker.length) { hit(x, y, w, h, () => {}); return; }
+  if (st.jokerAny) {
+    // Overlapping down the joker, oldest at the top; a tap on a card's strip picks it.
+    const step = 34, cw = w - 24, ch = h - 8 - (JOKER_MAX - 1) * step;
+    g.joker.forEach((id, k) => {
+      const cy = y + 4 + k * step;
+      cardFace(x + 4 + k * 10, cy, cw, ch, id, sel.includes(JOKER + k));
+      hit(x, k ? cy : y, w, k === g.joker.length - 1 ? y + h - (k ? cy : y) : cy + step - (k ? cy : y), () => tapPlace(JOKER + k));
+    });
+    pill(x + w / 2, y + h - 14, `${g.joker.length}/3`, true);
+    return;
+  }
+  hit(x, y, w, h, () => tapPlace(JOKER + g.joker.length - 1));
   // The top card put on the joker lies across it, turned twelve degrees.
-  const id = g.joker[g.joker.length - 1], selected = sel.includes(JOKER);
+  const id = g.joker[g.joker.length - 1], selected = sel.includes(JOKER + g.joker.length - 1);
   const cw = w - 40, ch = h - 44;
   ctx.save();
   ctx.translate(x + w / 2 + 22, y + h / 2 + 6);
@@ -273,17 +287,17 @@ function jokerAt() {
 function message() {
   if (note) return note;
   if (!sel.length) {
-    if (findMatch().length) return 'Match a card against cards of the other colour that add up to its value.';
+    if (findMatch().length) return 'Match black cards against red cards with the same total.';
     if (canPutOnJoker()) return "No match on the table. Put the remainder's top card on the joker" + (g.joker.length === JOKER_MAX - 1 ? ': its last place.' : '.');
     return 'No match left.';
   }
   const c = check(sel), red = [], black = [];
-  for (const p of sel) { const id = openCard(p); if (id >= 0) (isRed(id) ? red : black).push(RANKS[rankOf(id) - 1]); }
+  // An ace or a face card says what it is worth: "K (13)".
+  for (const p of sel) { const id = openCard(p), v = rankOf(id); if (id >= 0) (isRed(id) ? red : black).push(RANKS[v - 1] + (v === 1 || v > 10 ? ` (${v})` : '')); }
   const R = red.join(' + '), B = black.join(' + ');
-  if (c.ok) return c.nBlack === 1 ? `Black ${B} = red ${R}. Tap MATCH.` : `Red ${R} = black ${B}. Tap MATCH.`;
-  if (!c.nRed || !c.nBlack) return `${c.nRed ? 'Red' : 'Black'} ${c.nRed ? R : B}. Add cards of the other colour that add up to it.`;
-  if (c.nRed > 1 && c.nBlack > 1) return `Black ${B}, red ${R}: one card must stand alone against the others.`;
-  return `Black ${B} (${c.sumBlack}) and red ${R} (${c.sumRed}) do not add up.`;
+  if (c.ok) return `Black ${B} = red ${R} = ${c.sumBlack}. Tap MATCH.`;
+  if (!c.nRed || !c.nBlack) return `${c.nRed ? 'Red' : 'Black'} ${c.nRed ? R : B} = ${c.nRed ? c.sumRed : c.sumBlack}. Add cards of the other colour with the same total.`;
+  return `Black ${B} = ${c.sumBlack}, red ${R} = ${c.sumRed}.`;
 }
 function afterMove() {
   sel = []; note = null;
@@ -323,7 +337,9 @@ function drawBoard() {
   if (canPutOnJoker()) hit(dx, dy, dw, dh, () => { if (putOnJoker()) afterMove(); });
   if (g.remainder.length) cardBack(dx, dy, dw, dh); else dashed(dx, dy, dw, dh);
   pill(dx + dw / 2, dy + dh - 14, String(g.remainder.length), false);
-  lines(dx + dw + 14, GRID_BOTTOM + 14, 480 - M - dx - dw - 14, 27, message(), 'button', 4);
+  // The message sits on the remainder's baseline, however many lines it takes.
+  const mw = 480 - M - dx - dw - 14, msg = message(), n = lines(dx + dw + 14, -1000, mw, 27, msg, 'button', 4);
+  lines(dx + dw + 14, dy + dh - n * 27, mw, 27, msg, 'button', 4);
   const half = (480 - 2 * M - 10) / 2;
   button(M, BUTTONS_Y, half, BUTTON_H, 'HINT', false, () => {
     sel = findMatch();
@@ -345,7 +361,11 @@ function drawMenu() {
   const rows = [['CONTINUE', () => { if (hasGame()) go('board'); }],
                 ['NEW GAME', act(() => { newGame(); sel = []; note = null; showEnd = false; screen = 'board'; })],
                 ['RULES', () => { rulesPage = 0; go('rules'); }],
-                [`DIFFICULTY: ${LEVELS[st.level]}`, act(() => { st.level = (st.level + 1) % 3; })]];
+                [`DIFFICULTY: ${LEVELS[st.level]}`, act(() => { st.level = (st.level + 1) % 3; })],
+                [st.jokerAny ? 'ON JOKER: ANY CARD' : 'ON JOKER: TOP CARD', act(() => {
+                  st.jokerAny = !st.jokerAny; sel = [];
+                  if (hasGame()) { settle(); if (g.over) { st.played++; if (g.over === 1) st.won++; showEnd = true; } }
+                })]];
   let y = 800 - M - rows.length * 68 + 10;
   rows.forEach(([label, fn], i) => {
     if (i === 0 && !hasGame()) buttonOff(M, y, 480 - 2 * M, 58, label);
@@ -356,8 +376,8 @@ function drawMenu() {
 const RULES = [
   ['Objective', 'The joker is locked in the middle of the table, behind four walls. Clear any one wall and it escapes.\n\nA standard deck, jokers out.'],
   ['The table', 'Four walls of six cards stand on the joker\'s sides, four corners on its diagonals. The top card of each is face up. The rest of the deck is the remainder.\n\nCorners hold three cards on Easy, two on Normal and one on Hard.'],
-  ['Matching', 'Tap one card and cards of the other colour that add up to its value, then MATCH. A black 6 takes a red 6, or a red 4 and a red 2.\n\nAce is 1, Jack 11, Queen 12, King 13. The cards under the matched ones turn up.'],
-  ['The joker', 'Tap the remainder to put its top card on the joker, up to three. Only the top one is open, and all of them must be matched away before the joker can leave.\n\nUse it when you are stuck.'],
+  ['Matching', 'Tap black cards and red cards with the same total, then MATCH. A black 6 takes a red 6, or a red 4 and a red 2; a black 6 and 2 take a red 5 and 3.\n\nAce is 1, Jack 11, Queen 12, King 13. The cards under the matched ones turn up.'],
+  ['The joker', 'Tap the remainder to put its top card on the joker, up to three. All of them must be matched away before the joker can leave.\n\nOnly the top one can be played, or any of them if the menu\'s ON JOKER is set to ANY CARD.\n\nUse it when you are stuck.'],
   ['Winning and losing', 'Empty a wall with nothing on the joker and you win. Emptying a corner does not free it.\n\nYou lose when no match is left and nothing more can go on the joker.\n\nClear walls rather than corners: corners keep your options open.'],
   ['Credits', 'Joker Jailbreak is a solitaire card game by Ramon Huiskamp (roofkat), roofkat.itch.io. This is an unofficial fan version.\n\nSuits and joker: game-icons.net (Lorc, Skoll, Delapouite), CC BY 3.0.'],
 ];
@@ -400,6 +420,8 @@ cv.addEventListener('click', e => {
     const h = hits[i];
     if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) { h.fn(); return; }
   }
+  // A tap on nothing in particular lets the selection go.
+  if (screen === 'board' && (sel.length || note)) { sel = []; note = null; render(); }
 });
 window.addEventListener('resize', fit);
 

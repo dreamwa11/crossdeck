@@ -79,7 +79,11 @@ void newGame(Game& g, const uint32_t seed, const Level level) {
 }
 
 int openCard(const Game& g, const int place) {
-  if (place == kJoker) return g.nJoker ? g.joker[g.nJoker - 1] : -1;
+  if (place >= kJoker && place < kOpen) {
+    const int k = place - kJoker;
+    if (k >= g.nJoker || (!g.jokerAny && k != g.nJoker - 1)) return -1;
+    return g.joker[k];
+  }
   if (place < 0 || place >= kStacks) return -1;
   const Stack& s = g.stack[place];
   return s.n ? s.card[s.n - 1] : -1;
@@ -88,8 +92,6 @@ int openCard(const Game& g, const int place) {
 Check check(const Game& g, const uint8_t* places, const int n) {
   Check c;
   bool seen[kOpen] = {};
-  int maxRed = -1;
-  int maxBlack = -1;
   for (int i = 0; i < n; ++i) {
     const int p = places[i];
     if (p >= kOpen || seen[p]) return c;
@@ -100,37 +102,33 @@ Check check(const Game& g, const uint8_t* places, const int n) {
     if (isRed(static_cast<uint8_t>(id))) {
       c.sumRed += v;
       ++c.nRed;
-      if (maxRed < 0 || v > rankOf(static_cast<uint8_t>(openCard(g, maxRed)))) maxRed = p;
     } else {
       c.sumBlack += v;
       ++c.nBlack;
-      if (maxBlack < 0 || v > rankOf(static_cast<uint8_t>(openCard(g, maxBlack)))) maxBlack = p;
     }
   }
-  if (c.nRed == 0 || c.nBlack == 0 || c.sumRed != c.sumBlack) return c;
-  // One card against the rest: one side must be a single card.
-  if (c.nBlack == 1) {
-    c.one = maxBlack;
-  } else if (c.nRed == 1) {
-    c.one = maxRed;
-  } else {
-    return c;
-  }
-  c.ok = true;
+  c.ok = c.nRed > 0 && c.nBlack > 0 && c.sumRed == c.sumBlack;
   return c;
+}
+
+void resettle(Game& g) {
+  if (g.over == Over::No) settle(g);
 }
 
 bool canPutOnJoker(const Game& g) { return g.over == Over::No && g.nRemainder > 0 && g.nJoker < kJokerMax; }
 
 bool match(Game& g, const uint8_t* places, const int n) {
   if (g.over != Over::No || !check(g, places, n).ok) return false;
-  for (int i = 0; i < n; ++i) {
-    if (places[i] == kJoker) {
+  // Cards on the joker leave newest first, so the indexes of the rest hold.
+  for (int k = kJokerMax - 1; k >= 0; --k) {
+    for (int i = 0; i < n; ++i) {
+      if (places[i] != kJoker + k) continue;
+      for (int j = k + 1; j < g.nJoker; ++j) g.joker[j - 1] = g.joker[j];
       --g.nJoker;
-    } else {
-      --g.stack[places[i]].n;
     }
   }
+  for (int i = 0; i < n; ++i)
+    if (places[i] < kStacks) --g.stack[places[i]].n;
   ++g.matches;
   settle(g);
   return true;
@@ -148,26 +146,29 @@ int findMatch(const Game& g, uint8_t* places) {
   int nOpen = 0;
   for (int p = 0; p < kOpen; ++p)
     if (openCard(g, p) >= 0) open[nOpen++] = p;
-  // Each open card as the one, against every set of the other colour's.
-  for (int a = 0; a < nOpen; ++a) {
-    const uint8_t one = static_cast<uint8_t>(openCard(g, open[a]));
-    int others[kOpen];
-    int nOthers = 0;
-    for (int b = 0; b < nOpen; ++b)
-      if (b != a && isRed(static_cast<uint8_t>(openCard(g, open[b]))) != isRed(one)) others[nOthers++] = open[b];
-    for (int mask = 1; mask < (1 << nOthers); ++mask) {
-      int sum = 0;
-      for (int b = 0; b < nOthers; ++b)
-        if (mask & (1 << b)) sum += rankOf(static_cast<uint8_t>(openCard(g, others[b])));
-      if (sum != rankOf(one)) continue;
-      int n = 0;
-      places[n++] = static_cast<uint8_t>(open[a]);
-      for (int b = 0; b < nOthers; ++b)
-        if (mask & (1 << b)) places[n++] = static_cast<uint8_t>(others[b]);
-      return n;
+  // Every set of open cards with both colours and equal totals; the smallest wins.
+  int best = 0;
+  int bestCount = kOpen + 1;
+  for (int mask = 1; mask < (1 << nOpen); ++mask) {
+    int red = 0;
+    int black = 0;
+    int count = 0;
+    for (int b = 0; b < nOpen; ++b) {
+      if (!(mask & (1 << b))) continue;
+      const uint8_t id = static_cast<uint8_t>(openCard(g, open[b]));
+      (isRed(id) ? red : black) += rankOf(id);
+      ++count;
+    }
+    if (red && black && red == black && count < bestCount) {
+      best = mask;
+      bestCount = count;
     }
   }
-  return 0;
+  if (!best) return 0;
+  int n = 0;
+  for (int b = 0; b < nOpen; ++b)
+    if (best & (1 << b)) places[n++] = static_cast<uint8_t>(open[b]);
+  return n;
 }
 
 bool anyMove(const Game& g) {

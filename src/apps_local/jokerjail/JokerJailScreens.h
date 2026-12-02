@@ -6,6 +6,8 @@
 // 3 grid, a wall on each side and a corner on each diagonal, each showing its
 // top card with the count of cards under it. Under the grid, the remainder
 // and a message saying what the selected cards add up to; then HINT and MATCH.
+// The cards on the joker lie across it at a slant, or, when any of them may be
+// played, overlap down it so each can be tapped.
 
 #include "../ui/ToyboxScreen.h"
 #include "JokerJailCore.h"
@@ -16,7 +18,7 @@ namespace fui = freeink::ui;
 
 enum : fui::ActionId {
   ActionMenu = 1,
-  ActionPlace = 2,  // value = a stack, or jj::kJoker
+  ActionPlace = 2,  // value = a stack, or jj::kJoker + k for the k-th card on the joker
   ActionDeck = 3,
   ActionMatch = 4,
   ActionHint = 5,
@@ -28,7 +30,7 @@ enum : fui::ActionId {
 };
 
 enum class Screen : uint8_t { Menu = 0, Board, Rules };
-enum class MenuRow : int { Continue = 0, NewGame, Rules, Level, Count };
+enum class MenuRow : int { Continue = 0, NewGame, Rules, Level, JokerCards, Count };
 
 struct BoardModel {
   const jj::Game* game = nullptr;
@@ -41,6 +43,7 @@ struct BoardModel {
 struct MenuModel {
   bool canContinue = false;
   jj::Level level = jj::Level::Normal;
+  bool jokerAny = false;
   int played = 0;
   int won = 0;
 };
