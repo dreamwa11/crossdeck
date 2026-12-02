@@ -428,12 +428,13 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
   header(screen, "TABLETOP", nullptr);
   const int16_t w = screen.device().width;
   constexpr int kGap = 12;
-  constexpr int kTileH = 300;
+  // Four doors, then a band for hit points across the bottom.
+  constexpr int kTileH = 286;
   const int tw = (w - 2 * toybox::kMargin - kGap) / 2;
   char line[40];
   char sub[40];
   for (int i = 0; i < 4; ++i) {
-    const fui::Rect r = rect(toybox::kMargin + (i % 2) * (tw + kGap), 100 + (i / 2) * (kTileH + kGap), tw, kTileH);
+    const fui::Rect r = rect(toybox::kMargin + (i % 2) * (tw + kGap), 90 + (i / 2) * (kTileH + kGap), tw, kTileH);
     hotspot(screen, r, ActionOpen, i + 1);
     screen.target().fill(r, kWhite, 14);
     screen.target().stroke(r, kBlack, 2, 14);
@@ -450,7 +451,7 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
       std::snprintf(sub, sizeof(sub), "%s", t.jokers ? "With jokers" : "No jokers");
     } else if (i == 1) {
       const tabletopart::Packed& fool = tabletopart::kRws_menu[0];
-      const fui::Rect c = rect(cx - 54, r.y + 14, 108, 168);
+      const fui::Rect c = rect(cx - 54, r.y + 8, 108, 168);
       cardFrame(screen, c);
       drawRws(screen, c.x + (c.width - fool.w) / 2, c.y + (c.height - fool.h) / 2, fool, false);
       std::snprintf(line, sizeof(line), "%d of %d left", t.tarot.left, t.tarot.size);
@@ -479,10 +480,23 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
                     : o.genre == tt::Genre::Mystery ? "Mystery"
                                                     : "Fantasy");
     }
-    say(screen, rect(r.x + 8, r.y + 194, r.width - 16, 44), title, Face::Display);
-    say(screen, rect(r.x + 8, r.y + 238, r.width - 16, 28), line, fit(screen, line, r.width - 16, {Face::Ui, Face::Button, Face::Tile}));
-    say(screen, rect(r.x + 8, r.y + 266, r.width - 16, 24), sub, fit(screen, sub, r.width - 16, {Face::Button, Face::Tile}));
+    say(screen, rect(r.x + 8, r.y + kTileH - 106, r.width - 16, 44), title, Face::Display);
+    say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line, fit(screen, line, r.width - 16, {Face::Ui, Face::Button, Face::Tile}));
+    say(screen, rect(r.x + 8, r.y + kTileH - 34, r.width - 16, 24), sub, fit(screen, sub, r.width - 16, {Face::Button, Face::Tile}));
   }
+  const fui::Rect band = rect(toybox::kMargin, 90 + 2 * (kTileH + kGap), w - 2 * toybox::kMargin, 88);
+  hotspot(screen, band, ActionOpen, static_cast<int>(Screen::HitPoints));
+  screen.target().fill(band, kWhite, 14);
+  screen.target().stroke(band, kBlack, 2, 14);
+  say(screen, rect(band.x + 20, band.y, 300, band.height), "HIT POINTS", Face::Display, fui::TextAlign::Left);
+  const tt::HitPoints& h = t.hp;
+  if (h.two) {
+    std::snprintf(line, sizeof(line), "%d / %d", h.value[0], h.value[1]);
+  } else {
+    std::snprintf(line, sizeof(line), "%d", h.value[0]);
+  }
+  say(screen, rect(band.right() - 140, band.y, 120, band.height), line,
+      fit(screen, line, 120, {Face::Large, Face::Display, Face::Ui}), fui::TextAlign::Right);
 }
 
 // ---- cards ---------------------------------------------------------------------------
@@ -884,6 +898,90 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
   } else {
     bottomBar(screen, "CLEAR", ActionClear, "DONE", ActionBack, true);
   }
+}
+
+
+// ---- hit points ----------------------------------------------------------------------
+
+namespace {
+
+const char* const kHpNames[tt::kCounters] = {"YOU", "FOE"};
+
+void box(toybox::Screen& screen, const fui::Rect& r, const bool solid = false) {
+  screen.target().fill(r, solid ? kBlack : kWhite, 12);
+  screen.target().stroke(r, kBlack, 2, 12);
+}
+
+// A square-ish key with a label, tappable.
+void hpKey(toybox::Screen& screen, const fui::Rect& r, const char* label, const fui::ActionId action, const int value,
+         const Face f = Face::Display, const bool solid = false) {
+  hotspot(screen, r, action, value);
+  box(screen, r, solid);
+  say(screen, r, label, f, fui::TextAlign::Center, solid);
+}
+
+int hpValue(const int which, const int delta) { return which * kHpCode + delta + 1000; }
+
+void startChip(toybox::Screen& screen, const fui::Rect& r, const tt::HitPoints& h, const int which) {
+  char s[16];
+  std::snprintf(s, sizeof(s), "START %d", h.start[which]);
+  chip(screen, r, s, false, ActionHpStart, which);
+}
+
+// "-3 -1 +5", newest last.
+void changesLine(const tt::HitPoints& h, char* out, const int size) {
+  int used = std::snprintf(out, size, "%s", h.changes ? "" : "No changes yet");
+  for (int i = 0; i < h.changes && used >= 0 && used < size; ++i) {
+    const int n = std::snprintf(out + used, size - used, i ? "  %+d" : "%+d", h.change[i]);
+    if (n < 0) break;
+    used += n;
+  }
+}
+
+void bottomHp(toybox::Screen& screen, const tt::HitPoints& h) {
+  bottomBar(screen, h.two ? "ONE" : "TWO", ActionHpTwo, "RESET", ActionHpReset, true);
+}
+
+}  // namespace
+
+void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
+  const tt::HitPoints& h = t.hp;
+  header(screen, "HIT POINTS", nullptr);
+  const int16_t w = screen.device().width;
+  const int m = toybox::kMargin;
+  const int n = h.two ? 2 : 1;
+  char v[16];
+  char line[80];
+
+  // Each counter a band: a wide minus on the left, the number, a wide plus on
+  // the right; -5 and +5 under them, the starting value between those.
+  const int top = 96;
+  const int bottom = h.two ? 716 : 600;
+  const int ph = (bottom - top - (n - 1) * 16) / n;
+  for (int c = 0; c < n; ++c) {
+    const fui::Rect p = rect(m, top + c * (ph + 16), w - 2 * m, ph);
+    box(screen, p);
+    const int sideW = 120;
+    const int fiveH = 64;
+    const fui::Rect minus = rect(p.x + 10, p.y + 10, sideW, p.height - 30 - fiveH);
+    const fui::Rect plus = rect(p.right() - 10 - sideW, p.y + 10, sideW, minus.height);
+    hpKey(screen, minus, "-1", ActionHp, hpValue(c, -1), Face::Large, true);
+    hpKey(screen, plus, "+1", ActionHp, hpValue(c, 1), Face::Large);
+    hpKey(screen, rect(minus.x, minus.bottom() + 10, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display, true);
+    hpKey(screen, rect(plus.x, plus.bottom() + 10, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
+    const int mx = minus.right() + 8;
+    const int mw = plus.x - 8 - mx;
+    std::snprintf(v, sizeof(v), "%d", h.value[c]);
+    if (h.two) say(screen, rect(mx, p.y + 12, mw, 34), kHpNames[c], Face::Ui);
+    say(screen, rect(mx, p.y + 40, mw, minus.bottom() - p.y - 40), v, Face::Huge);
+    startChip(screen, rect(mx, minus.bottom() + 10 + (fiveH - 44) / 2, mw, 44), h, c);
+  }
+  if (!h.two) {
+    changesLine(h, line, sizeof(line));
+    say(screen, rect(m, 620, w - 2 * m, 30), "CHANGES", Face::Button);
+    say(screen, rect(m, 652, w - 2 * m, 40), line, fit(screen, line, w - 2 * m, {Face::Ui, Face::Button}));
+  }
+  bottomHp(screen, h);
 }
 
 }  // namespace tabletopui

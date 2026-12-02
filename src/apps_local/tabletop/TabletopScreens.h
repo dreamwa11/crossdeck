@@ -2,13 +2,15 @@
 
 // Tabletop on screen: freestanding builders over the plain Table model.
 //
-// Six screens. The menu is four doors. Cards and Tarot share a shape: one
+// Seven screens. The menu is four doors. Cards and Tarot share a shape: one
 // big card in the middle (or three for a tarot spread), the earlier draws in a
 // strip under it, then back, shuffle and draw. Dice is a row of die kinds to
 // add, the total, the tray of rolled dice (tap one to take it away), the
 // earlier totals, then back, clear and roll. The oracle is the newest reading
 // in a card (its genre a chip in the header), a row of odds to ask at, a grid of tables to roll on, the last two
 // readings, then back, log and again; its log lists the readings newest first, in full, a page at a time.
+// Hit points are one counter or two, each a band with -1 and -5 on the left and
+// +1 and +5 on the right; the menu shows them in a band under the four doors.
 
 #include "../ui/ToyboxScreen.h"
 #include "TabletopCore.h"
@@ -36,9 +38,14 @@ enum : fui::ActionId {
   ActionLog = 16,
   ActionGenre = 17,    // fantasy and sci-fi, in turn
   ActionLogPage = 18,  // the log's next page, wrapping to the first
+  ActionHp = 19,       // value = counter * 2000 + delta + 1000
+  ActionHpStart = 20,  // value = counter: its starting value, in turn
+  ActionHpTwo = 21,    // one counter or two
+  ActionHpReset = 22,
 };
+constexpr int kHpCode = 2000;
 
-enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog };
+enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints };
 
 // The six Rubik cuts, smallest first.
 enum class Face : uint8_t { Tile = 0, Button, Ui, Display, Large, Huge };
@@ -56,5 +63,6 @@ void buildDice(toybox::Screen& screen, const tabletop::Table& table);
 void buildOracle(toybox::Screen& screen, const tabletop::Table& table);
 // `page` counts from 0 and wraps past the last.
 void buildOracleLog(toybox::Screen& screen, const tabletop::Table& table, int page);
+void buildHitPoints(toybox::Screen& screen, const tabletop::Table& table);
 
 }  // namespace tabletopui

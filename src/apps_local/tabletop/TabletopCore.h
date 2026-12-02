@@ -77,6 +77,22 @@ struct Dice {
   uint8_t totalsLen = 0;
 };
 
+// Hit points: one counter, or two (you and a foe). Each starts at its own
+// value and keeps the latest changes, newest last.
+constexpr int kCounters = 2;
+constexpr int kHpChanges = 8;
+constexpr int kHpMax = 999;
+struct HitPoints {
+  int16_t value[kCounters] = {20, 20};
+  int16_t start[kCounters] = {20, 20};
+  bool two = false;
+  int16_t change[kHpChanges] = {};  // the first counter's, newest last
+  uint8_t changes = 0;
+};
+void hpAdd(HitPoints& h, int which, int delta);
+void hpReset(HitPoints& h);
+void hpStart(HitPoints& h, int which, int start);
+
 struct Table {
   Rng rng;
   Deck cards;
@@ -87,6 +103,7 @@ struct Table {
   bool spread = false;  // tarot draws three at a time
   Arcana arcana = Arcana::All;  // which part of the tarot deck is shuffled in
   Oracle oracle;
+  HitPoints hp;
 };
 
 // A fresh table: both decks full and shuffled, two six-sided dice.

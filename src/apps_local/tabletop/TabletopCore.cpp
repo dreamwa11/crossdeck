@@ -226,6 +226,32 @@ void cardName(const uint8_t id, const bool tarot, char* out, const int size) {
 // <tarot deck>
 // count picks... rolled values... totalsLen totals...
 // <oracle>
+void hpAdd(HitPoints& h, const int which, const int delta) {
+  if (which < 0 || which >= kCounters || delta == 0) return;
+  int v = h.value[which] + delta;
+  v = v < -kHpMax ? -kHpMax : v > kHpMax ? kHpMax : v;
+  const int moved = v - h.value[which];
+  h.value[which] = static_cast<int16_t>(v);
+  if (which != 0 || moved == 0) return;
+  if (h.changes == kHpChanges) {
+    for (int i = 1; i < kHpChanges; ++i) h.change[i - 1] = h.change[i];
+    --h.changes;
+  }
+  h.change[h.changes++] = static_cast<int16_t>(moved);
+}
+
+void hpReset(HitPoints& h) {
+  for (int i = 0; i < kCounters; ++i) h.value[i] = h.start[i];
+  h.changes = 0;
+}
+
+void hpStart(HitPoints& h, const int which, const int start) {
+  if (which < 0 || which >= kCounters || start < 1 || start > kHpMax) return;
+  h.start[which] = static_cast<int16_t>(start);
+  h.value[which] = static_cast<int16_t>(start);
+  if (which == 0) h.changes = 0;
+}
+
 int serialize(const Table& t, char* out, const int size) {
   int used = std::snprintf(out, size, "T4 %lu %d %d %d %d\n", static_cast<unsigned long>(t.rng.s), t.jokers ? 1 : 0,
                            t.reversals ? 1 : 0, t.spread ? 1 : 0, static_cast<int>(t.arcana));
@@ -267,7 +293,47 @@ int serialize(const Table& t, char* out, const int size) {
   used += n;
   n = serializeOracle(t.oracle, out + used, size - used);
   if (n < 0) return -1;
+  used += n;
+  // Hit points last, so a file from before them still parses.
+  const HitPoints& h = t.hp;
+  n = std::snprintf(out + used, size - used, "H %d %d %d %d %d %d", h.two ? 1 : 0, h.value[0], h.value[1], h.start[0],
+                    h.start[1], h.changes);
+  if (n < 0 || n >= size - used) return -1;
+  used += n;
+  for (int i = 0; i < h.changes; ++i) {
+    n = std::snprintf(out + used, size - used, " %d", h.change[i]);
+    if (n < 0 || n >= size - used) return -1;
+    used += n;
+  }
+  n = std::snprintf(out + used, size - used, "\n");
+  if (n < 0 || n >= size - used) return -1;
   return used + n;
+}
+
+// The hit-point line, if the file has one; a bad or missing line keeps the defaults.
+void parseHp(const char*& p, HitPoints& out) {
+  while (*p == ' ' || *p == '\n') ++p;
+  if (*p != 'H') return;
+  ++p;
+  HitPoints h;
+  long v[6];
+  for (long& x : v)
+    if (!num(p, x)) return;
+  for (int i = 1; i < 5; ++i)
+    if (v[i] < -kHpMax || v[i] > kHpMax) return;
+  if (v[3] < 1 || v[4] < 1 || v[5] < 0 || v[5] > kHpChanges) return;
+  h.two = v[0] != 0;
+  h.value[0] = static_cast<int16_t>(v[1]);
+  h.value[1] = static_cast<int16_t>(v[2]);
+  h.start[0] = static_cast<int16_t>(v[3]);
+  h.start[1] = static_cast<int16_t>(v[4]);
+  h.changes = static_cast<uint8_t>(v[5]);
+  for (int i = 0; i < h.changes; ++i) {
+    long c;
+    if (!num(p, c) || c < -2 * kHpMax || c > 2 * kHpMax) return;
+    h.change[i] = static_cast<int16_t>(c);
+  }
+  out = h;
 }
 
 bool parse(const char* in, Table& out) {
@@ -324,6 +390,7 @@ bool parse(const char* in, Table& out) {
     t.dice.totals[i] = static_cast<uint16_t>(k);
   }
   if (hasOracle && !parseOracle(p, t.oracle)) return false;
+  if (hasOracle) parseHp(p, t.hp);
   out = t;
   return true;
 }

@@ -133,7 +133,9 @@ void TabletopActivity::loop() {
   const fui::ActionEvent event = interactions.route(input);
   switch (event.action) {
     case ui::ActionOpen:
-      if (event.value >= 1 && event.value <= 4) goTo(static_cast<ui::Screen>(event.value));
+      if ((event.value >= 1 && event.value <= 4) || event.value == static_cast<int>(ui::Screen::HitPoints)) {
+        goTo(static_cast<ui::Screen>(event.value));
+      }
       return;
     case ui::ActionBack:
       save();
@@ -210,6 +212,26 @@ void TabletopActivity::loop() {
     case ui::ActionRoll:
       tt::roll(table);
       break;
+    case ui::ActionHp:
+      tt::hpAdd(table.hp, event.value / ui::kHpCode, event.value % ui::kHpCode - 1000);
+      break;
+    case ui::ActionHpStart: {
+      // The usual starting values, in turn.
+      constexpr int16_t kStarts[] = {10, 15, 20, 21, 25, 30, 40, 50};
+      constexpr int kN = static_cast<int>(sizeof(kStarts) / sizeof(kStarts[0]));
+      const int which = event.value == 1 ? 1 : 0;
+      int next = 0;
+      for (int i = 0; i < kN; ++i)
+        if (kStarts[i] == table.hp.start[which]) next = (i + 1) % kN;
+      tt::hpStart(table.hp, which, kStarts[next]);
+      break;
+    }
+    case ui::ActionHpTwo:
+      table.hp.two = !table.hp.two;
+      break;
+    case ui::ActionHpReset:
+      tt::hpReset(table.hp);
+      break;
     default:
       return;
   }
@@ -248,6 +270,9 @@ void TabletopActivity::render(RenderLock&&) {
       break;
     case ui::Screen::OracleLog:
       ui::buildOracleLog(surface, table, logPage);
+      break;
+    case ui::Screen::HitPoints:
+      ui::buildHitPoints(surface, table);
       break;
   }
 
