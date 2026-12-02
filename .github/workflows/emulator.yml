@@ -64,7 +64,9 @@ jobs:
           # Pages serves the files as they are, so they stay uncompressed: the
           # brotli step is for the upstream site's Vercel headers.
           mv tools_local/site/precompress.py /tmp/precompress.py || true
-          python tools_local/wasm/build.py
+          # Assertions on while the phone build is being shaken out: an abort
+          # then says why. 512MB is what iOS Safari will reserve.
+          CROSSPLAY_WASM_ASSERTIONS=1 CROSSPLAY_WASM_MAX_MEMORY=512MB python tools_local/wasm/build.py
           ls -la site/emulator
 
       - name: Publish to the emulator release

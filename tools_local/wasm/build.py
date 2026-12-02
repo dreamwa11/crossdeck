@@ -385,7 +385,10 @@ def main():
         "-sEXPORTED_FUNCTIONS=" + ",".join(exported),
         # Off for the shipped build: the page has no console to read them in
         # and they cost about a megabyte. Turn them back on while debugging.
-        "-sASSERTIONS=0",
+        "-sASSERTIONS=" + os.environ.get("CROSSPLAY_WASM_ASSERTIONS", "0"),
+        # A shared memory is reserved at its maximum up front, and the default
+        # (2GB) is more than iOS Safari will hand a page.
+        "-sMAXIMUM_MEMORY=" + os.environ.get("CROSSPLAY_WASM_MAX_MEMORY", "2GB"),
         # -Oz over -O2: this is a download before it is a hot loop, and an e-ink
         # frame takes 1ms either way.
         "-Oz",

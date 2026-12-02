@@ -35,15 +35,49 @@ nav button:active { background: #bbb; }
   <button id="up" type="button">&uarr;</button>
   <button id="down" type="button">&darr;</button>
 </nav>
+<script>
+// The device's last words, kept so a failure can show them on the phone.
+window.deviceLog = [];
+['log', 'warn', 'error'].forEach(function (k) {
+  var f = console[k].bind(console);
+  console[k] = function () {
+    var line = Array.prototype.join.call(arguments, ' ');
+    deviceLog.push(line); if (deviceLog.length > 40) deviceLog.shift();
+    f.apply(null, arguments);
+  };
+});
+window.addEventListener('error', function (e) { deviceLog.push('error: ' + e.message); });
+window.addEventListener('unhandledrejection', function (e) { deviceLog.push('rejection: ' + (e.reason && e.reason.message || e.reason)); });
+</script>
 <script src="emulator.js"></script>
 <script>
 (function () {
   var screen = document.getElementById('screen'), status = document.getElementById('status');
-  // The service worker reloads the page once to take effect; boot after that.
+  // The firmware needs cross-origin isolation, which coi-serviceworker.js
+  // provides by reloading the page once its service worker is in charge.
+  // Wait for that; reload again if the worker took charge without the reload
+  // landing (Safari can be a beat late), and say plainly when this browser
+  // cannot do it at all.
   if (!self.crossOriginIsolated) {
-    status.textContent = 'Setting up… if this stays, reload the page.';
+    var sw = navigator.serviceWorker;
+    if (!sw) {
+      status.innerHTML = 'This browser cannot run the emulator here.<br><br>' +
+        'If you opened it from inside another app, open the link in Safari or Chrome instead.';
+      return;
+    }
+    status.textContent = 'Setting up\u2026';
+    var tries = +(sessionStorage.getItem('coiTries') || 0);
+    sw.ready.then(function () {
+      setTimeout(function () {
+        if (self.crossOriginIsolated) return;
+        if (tries < 2) { sessionStorage.setItem('coiTries', String(tries + 1)); location.reload(); return; }
+        status.innerHTML = 'This browser would not switch on what the emulator needs.<br><br>' +
+          'Try Safari or Chrome directly (not a browser inside another app), and reload once.';
+      }, 1500);
+    });
     return;
   }
+  sessionStorage.removeItem('coiTries');
   Crossplay.boot(screen, {
     onFirstFrame: function () { status.hidden = true; },
   }).then(function (device) {
@@ -52,7 +86,8 @@ nav button:active { background: #bbb; }
     device.bindButton(document.getElementById('up'), device.scancodes.up);
     device.bindButton(document.getElementById('down'), device.scancodes.down);
   }).catch(function (e) {
-    status.textContent = 'The emulator could not start: ' + (e && e.message || e);
+    status.style.whiteSpace = 'pre-wrap'; status.style.fontSize = '12px'; status.style.textAlign = 'left';
+    status.textContent = 'The emulator could not start: ' + (e && e.message || e) + '\n\n' + deviceLog.slice(-12).join('\n');
   });
 })();
 </script>
