@@ -488,15 +488,19 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
   hotspot(screen, band, ActionOpen, static_cast<int>(Screen::HitPoints));
   screen.target().fill(band, kWhite, 14);
   screen.target().stroke(band, kBlack, 2, 14);
-  say(screen, rect(band.x + 20, band.y, 300, band.height), "HIT POINTS", Face::Display, fui::TextAlign::Left);
   const tt::HitPoints& h = t.hp;
   if (h.two) {
     std::snprintf(line, sizeof(line), "%d / %d", h.value[0], h.value[1]);
   } else {
     std::snprintf(line, sizeof(line), "%d", h.value[0]);
   }
-  say(screen, rect(band.right() - 140, band.y, 120, band.height), line,
-      fit(screen, line, 120, {Face::Large, Face::Display, Face::Ui}), fui::TextAlign::Right);
+  // The number takes what it needs; the words fit in the rest.
+  const Face vf = fit(screen, line, 150, {Face::Large, Face::Display, Face::Ui});
+  const int vw = widthOf(screen, line, vf);
+  const int lw = band.width - 40 - vw - 16;
+  say(screen, rect(band.x + 20, band.y, lw, band.height), "HIT POINTS",
+      fit(screen, "HIT POINTS", lw, {Face::Display, Face::Ui}), fui::TextAlign::Left);
+  say(screen, rect(band.right() - 20 - vw, band.y, vw, band.height), line, vf, fui::TextAlign::Right);
 }
 
 // ---- cards ---------------------------------------------------------------------------
