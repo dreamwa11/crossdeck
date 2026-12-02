@@ -226,10 +226,12 @@ function pill(cx, y, text, solid) {
 const suitIcon = (id, big, white) => `${SUITS[suitOf(id)]}_${big ? 56 : 28}${white ? '_w' : ''}`;
 function cardFace(x, y, w, h, id, selected, big = true) {
   fill(x, y, w, h, selected ? '#000' : '#fff', 8); stroke(x, y, w, h, '#000', selected ? 3 : 2, 8);
-  say(x + 8, y + 6, w / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
-  icon(suitIcon(id, false, selected), x + 8, y + 38);
+  // The small suit stands beside the rank, so a card covered below its corner still shows its colour.
+  const rank = RANKS[rankOf(id) - 1], rw = widthOf(rank, 'ui');
+  say(x + 8, y + 6, rw + 4, 30, rank, 'ui', 'left', selected);
+  icon(suitIcon(id, false, selected), x + 8 + rw + 4, y + 7);
   if (!big) return;
-  const top = y + 66;
+  const top = y + 38;
   iconAt(suitIcon(id, true, selected), x + w / 2, top + (y + h - top - 4 - 56) / 2);
 }
 function cardBack(x, y, w, h) {
@@ -279,8 +281,9 @@ function jokerAt() {
   ctx.translate(x + w / 2 + 22, y + h / 2 + 6);
   ctx.rotate(12 * Math.PI / 180);
   fill(-cw / 2, -ch / 2, cw, ch, selected ? '#000' : '#fff', 6); stroke(-cw / 2, -ch / 2, cw, ch, '#000', 3, 6);
-  say(-cw / 2 + 8, -ch / 2 + 6, cw / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
-  icon(suitIcon(id, false, selected), -cw / 2 + 8, -ch / 2 + 40);
+  const rank = RANKS[rankOf(id) - 1], rw = widthOf(rank, 'ui');
+  say(-cw / 2 + 8, -ch / 2 + 6, cw / 2, 30, rank, 'ui', 'left', selected);
+  icon(suitIcon(id, false, selected), -cw / 2 + 8 + rw + 4, -ch / 2 + 7);
   ctx.restore();
   pill(x + w / 2, y + h - 14, `${g.joker.length}/3`, true);
 }
@@ -340,16 +343,17 @@ function drawBoard() {
   // The message sits on the remainder's baseline, however many lines it takes.
   const mw = 480 - M - dx - dw - 14, msg = message(), n = lines(dx + dw + 14, -1000, mw, 27, msg, 'button', 4);
   lines(dx + dw + 14, dy + dh - n * 27, mw, 27, msg, 'button', 4);
-  const half = (480 - 2 * M - 10) / 2;
-  button(M, BUTTONS_Y, half, BUTTON_H, 'HINT', false, () => {
+  // HINT is a small helper; MATCH is the move, so it takes the rest of the row.
+  const hintW = 130, matchW = 480 - 2 * M - 10 - hintW;
+  button(M, BUTTONS_Y, hintW, BUTTON_H, 'HINT', false, () => {
     sel = findMatch();
     note = sel.length ? null : !canPutOnJoker() ? 'No match left.'
          : g.joker.length === JOKER_MAX - 1 ? "No match on the table. Put the remainder's top card on the joker: its last place."
          : "No match on the table. Put the remainder's top card on the joker.";
     render();
   });
-  if (sel.length && check(sel).ok) button(480 - M - half, BUTTONS_Y, half, BUTTON_H, 'MATCH', true, () => { if (match(sel)) afterMove(); });
-  else buttonOff(480 - M - half, BUTTONS_Y, half, BUTTON_H, 'MATCH');
+  if (sel.length && check(sel).ok) button(480 - M - matchW, BUTTONS_Y, matchW, BUTTON_H, 'MATCH', true, () => { if (match(sel)) afterMove(); });
+  else buttonOff(480 - M - matchW, BUTTONS_Y, matchW, BUTTON_H, 'MATCH');
 }
 function drawMenu() {
   say(0, 56, 480, 24, 'A SOLITAIRE BY ROOFKAT', 'button', 'center', false, true);

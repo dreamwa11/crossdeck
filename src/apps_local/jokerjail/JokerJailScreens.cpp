@@ -213,10 +213,13 @@ void cardFace(toybox::Screen& screen, const fui::Rect& r, const uint8_t id, cons
   const char* rank = jj::rankShort(jj::rankOf(id));
   const Face rf = Face::Ui;
   constexpr int rh = 30;
-  say(screen, rect(r.x + 8, r.y + 6, r.width / 2, rh), rank, rf, fui::TextAlign::Left, selected);
-  icon(screen, rect(r.x + 8, r.y + 8 + rh, 28, 28), suitArt(suit, false), selected);
+  // The small suit stands beside the rank, so a card covered below its corner
+  // still shows its colour.
+  const int rw = widthOf(screen, rank, rf);
+  say(screen, rect(r.x + 8, r.y + 6, rw + 4, rh), rank, rf, fui::TextAlign::Left, selected);
+  icon(screen, rect(r.x + 8 + rw + 4, r.y + 7, 28, 28), suitArt(suit, false), selected);
   if (!big) return;
-  const int bigTop = r.y + 8 + rh + 28;
+  const int bigTop = r.y + 8 + rh;
   icon(screen, rect(r.x, bigTop, r.width, r.y + r.height - bigTop - 4), suitArt(suit, true), selected);
 }
 
@@ -309,10 +312,12 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
   const int suit = jj::suitOf(id);
   float x;
   float y;
+  const char* rank = jj::rankShort(jj::rankOf(id));
+  const int rw = widthOf(screen, rank, Face::Ui);
   at(-hw + 8 + 26, -hh + 6 + 20, x, y);
-  say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), jj::rankShort(jj::rankOf(id)),
-      Face::Ui, fui::TextAlign::Left, selected);
-  at(-hw + 8 + 14, -hh + 40 + 14, x, y);
+  say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), rank, Face::Ui,
+      fui::TextAlign::Left, selected);
+  at(-hw + 8 + rw + 4 + 14, -hh + 7 + 14, x, y);
   icon(screen, rect(static_cast<int>(x) - 14, static_cast<int>(y) - 14, 28, 28), suitArt(suit, false), selected);
 }
 
@@ -500,7 +505,9 @@ void buildBoard(toybox::Screen& screen, const BoardModel& m) {
   char msg[160];
   message(m, msg, sizeof(msg));
   const bool ready = m.nSel && jj::check(g, m.sel, m.nSel).ok;
-  const int half = (kW - 2 * kM - 10) / 2;
+  // HINT is a small helper; MATCH is the move, so it takes the rest of the row.
+  constexpr int kHintW = 130;
+  const int matchW = kW - 2 * kM - 10 - kHintW;
   jokerAt(screen, m);
   const fui::Rect deck = rect(kM, kGridBottom + 12, 76, 106);
   remainderAt(screen, g, deck);
@@ -508,11 +515,11 @@ void buildBoard(toybox::Screen& screen, const BoardModel& m) {
   const fui::Rect box = rect(deck.right() + 14, kGridBottom + 12, kW - kM - deck.right() - 14, deck.height);
   const int n = lines(screen, box, msg, Face::Button, 27, 4, fui::TextAlign::Left, false);
   lines(screen, rect(box.x, box.bottom() - n * 27, box.width, n * 27), msg, Face::Button, 27, 4);
-  button(screen, rect(kM, kButtonsY, half, kButtonH), "HINT", ActionHint, false);
+  button(screen, rect(kM, kButtonsY, kHintW, kButtonH), "HINT", ActionHint, false);
   if (ready) {
-    button(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), "MATCH", ActionMatch);
+    button(screen, rect(kW - kM - matchW, kButtonsY, matchW, kButtonH), "MATCH", ActionMatch);
   } else {
-    buttonOff(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), "MATCH");
+    buttonOff(screen, rect(kW - kM - matchW, kButtonsY, matchW, kButtonH), "MATCH");
   }
 }
 
