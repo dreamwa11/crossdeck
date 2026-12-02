@@ -223,9 +223,9 @@ function pill(cx, y, text, solid) {
 const suitIcon = (id, big, white) => `${SUITS[suitOf(id)]}_${big ? 56 : 28}${white ? '_w' : ''}`;
 function cardFace(x, y, w, h, id, selected) {
   fill(x, y, w, h, selected ? '#000' : '#fff', 8); stroke(x, y, w, h, '#000', selected ? 3 : 2, 8);
-  say(x + 8, y + 6, w / 2, 40, RANKS[rankOf(id) - 1], 'display', 'left', selected);
-  icon(suitIcon(id, false, selected), x + 8, y + 48);
-  const top = y + 76;
+  say(x + 8, y + 6, w / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
+  icon(suitIcon(id, false, selected), x + 8, y + 38);
+  const top = y + 66;
   iconAt(suitIcon(id, true, selected), x + w / 2, top + (y + h - top - 4 - 56) / 2);
 }
 function cardBack(x, y, w, h) {
@@ -264,8 +264,8 @@ function jokerAt() {
   ctx.translate(x + w / 2 + 22, y + h / 2 + 6);
   ctx.rotate(12 * Math.PI / 180);
   fill(-cw / 2, -ch / 2, cw, ch, selected ? '#000' : '#fff', 6); stroke(-cw / 2, -ch / 2, cw, ch, '#000', 3, 6);
-  say(-cw / 2 + 8, -ch / 2 + 6, cw / 2, 40, RANKS[rankOf(id) - 1], 'display', 'left', selected);
-  icon(suitIcon(id, false, selected), -cw / 2 + 8, -ch / 2 + 50);
+  say(-cw / 2 + 8, -ch / 2 + 6, cw / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
+  icon(suitIcon(id, false, selected), -cw / 2 + 8, -ch / 2 + 40);
   iconAt(suitIcon(id, true, selected), 0, ch * 0.32 - 28);
   ctx.restore();
   pill(x + w / 2, y + h - 14, `${g.joker.length}/3`, true);

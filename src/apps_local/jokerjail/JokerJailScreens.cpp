@@ -210,9 +210,8 @@ void cardFace(toybox::Screen& screen, const fui::Rect& r, const uint8_t id, cons
   t.stroke(r, kBlack, selected ? 3 : 2, 8);
   const int suit = jj::suitOf(id);
   const char* rank = jj::rankShort(jj::rankOf(id));
-  const bool small = r.width < 100;
-  const Face rf = small ? Face::Ui : Face::Display;
-  const int rh = small ? 30 : 40;
+  const Face rf = Face::Ui;
+  constexpr int rh = 30;
   say(screen, rect(r.x + 8, r.y + 6, r.width / 2, rh), rank, rf, fui::TextAlign::Left, selected);
   icon(screen, rect(r.x + 8, r.y + 8 + rh, 28, 28), suitArt(suit, false), selected);
   const int bigTop = r.y + 8 + rh + 28;
@@ -310,8 +309,8 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
   float y;
   at(-hw + 8 + 26, -hh + 6 + 20, x, y);
   say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), jj::rankShort(jj::rankOf(id)),
-      Face::Display, fui::TextAlign::Left, selected);
-  at(-hw + 8 + 14, -hh + 50 + 14, x, y);
+      Face::Ui, fui::TextAlign::Left, selected);
+  at(-hw + 8 + 14, -hh + 40 + 14, x, y);
   icon(screen, rect(static_cast<int>(x) - 14, static_cast<int>(y) - 14, 28, 28), suitArt(suit, false), selected);
   at(0, hh * 0.32f, x, y);
   icon(screen, rect(static_cast<int>(x) - 30, static_cast<int>(y) - 30, 60, 60), suitArt(suit, true), selected);
