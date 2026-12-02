@@ -20,7 +20,8 @@ body { font: 600 15px/1.4 ui-sans-serif, system-ui, sans-serif; display: flex; f
 /* The panel keeps the device's 3:5 shape and fills what it can. */
 #screen[data-orient="landscape"] .device-canvas { aspect-ratio: 5 / 3; }
 .device-canvas { display: block; height: 100%; max-width: 100%; aspect-ratio: 3 / 5; background: #faf9f6; touch-action: none; outline: none; }
-#status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #bbb; }
+#status[hidden] { display: none; }
+#status { pointer-events: none; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #bbb; }
 nav { display: flex; gap: 10px; padding: 10px 12px; width: 100%; max-width: 600px; box-sizing: border-box; }
 nav button, nav a { flex: 1; font: inherit; color: #000; background: #fff; border: 0; border-radius: 10px; padding: 12px 0; text-align: center; text-decoration: none; }
 nav button:active { background: #bbb; }
