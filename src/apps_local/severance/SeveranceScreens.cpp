@@ -808,7 +808,8 @@ const RulesPage kRules[] = {
      "your last refined cards to the grid. Cobel splits a pair, or blocks a number (never the grid's only one). Emile the Goat is wild: tap "
      "once for round, again for square."},
     {"Credits",
-     "Severance: The Card Game, designed by u/DREAMWALL, CC BY-NC-SA 4.0."},
+     "Severance: The Card Game, designed by u/DREAMWALL, CC BY-NC-SA 4.0.\n\nUnofficial fan game, not affiliated with "
+     "Apple TV+ or the makers of Severance."},
 };
 constexpr int kRulesPages = static_cast<int>(sizeof(kRules) / sizeof(kRules[0]));
 
