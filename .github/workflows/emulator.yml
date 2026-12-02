@@ -1,0 +1,82 @@
+# Builds the firmware for the browser (tools_local/wasm/build.py) and puts the
+# result on the `emulator` release, then asks Pages to publish again so
+# dreamwa11.github.io/crossdeck/emulator/ runs the new build.
+#
+# Only on firmware changes: a page-only edit reuses the last build.
+name: Browser emulator
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "lib/**", "tools_local/wasm/**", "platformio.ini", "platformio.sim.ini", ".github/workflows/emulator.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: emulator
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install PlatformIO Core
+        run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+
+      - name: Install SDL2 (the simulator env's headers)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-sim-${{ runner.os }}-${{ hashFiles('platformio.ini', 'platformio.sim.ini') }}
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+
+      - name: Cache wasm objects
+        uses: actions/cache@v4
+        with:
+          path: .pio/build/wasm
+          key: wasm-obj-${{ github.sha }}
+          restore-keys: wasm-obj-
+
+      - name: Compile database
+        run: pio run -e simulator_x4_pro -t compiledb
+
+      - name: Build for the browser
+        run: |
+          # Pages serves the files as they are, so they stay uncompressed: the
+          # brotli step is for the upstream site's Vercel headers.
+          mv tools_local/site/precompress.py /tmp/precompress.py || true
+          python tools_local/wasm/build.py
+          ls -la site/emulator
+
+      - name: Publish to the emulator release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view emulator >/dev/null 2>&1 || \
+            gh release create emulator --prerelease --title "Browser emulator" \
+              --notes "The firmware built for the browser; served at /crossdeck/emulator/. Rebuilt on every firmware change."
+          gh release upload emulator site/emulator/crossplay.js site/emulator/crossplay.wasm site/emulator/crossplay.data site/emulator/BUILT_FROM --clobber
+
+      - name: Publish the pages again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

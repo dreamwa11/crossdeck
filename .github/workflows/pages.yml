@@ -25,6 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # The browser emulator's build lives on the `emulator` release (see
+      # emulator.yml); put it beside its page. Absent until the first build.
+      - name: Fetch the emulator build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download emulator --dir web/emulator --clobber || echo "no emulator build yet"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

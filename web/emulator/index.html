@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CrossDeck emulator</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="../icon-crossplay-180.png">
+<link rel="apple-touch-icon" href="../icon-crossplay-180.png">
+<meta name="apple-mobile-web-app-title" content="CrossDeck">
+<!-- The firmware runs threaded, which needs SharedArrayBuffer, which needs
+     COOP and COEP headers. GitHub Pages cannot send them, so this service
+     worker adds them and reloads the page once on the first visit. -->
+<script src="coi-serviceworker.js"></script>
+<style>
+html, body { margin: 0; height: 100%; background: #000; color: #fff; overscroll-behavior: none; }
+body { font: 600 15px/1.4 ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+#screen { position: relative; flex: 1; width: 100%; max-width: 600px; min-height: 0; display: flex; align-items: center; justify-content: center; }
+/* The panel keeps the device's 3:5 shape and fills what it can. */
+#screen[data-orient="landscape"] .device-canvas { aspect-ratio: 5 / 3; }
+.device-canvas { display: block; height: 100%; max-width: 100%; aspect-ratio: 3 / 5; background: #faf9f6; touch-action: none; outline: none; }
+#status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #bbb; }
+nav { display: flex; gap: 10px; padding: 10px 12px; width: 100%; max-width: 600px; box-sizing: border-box; }
+nav button, nav a { flex: 1; font: inherit; color: #000; background: #fff; border: 0; border-radius: 10px; padding: 12px 0; text-align: center; text-decoration: none; }
+nav button:active { background: #bbb; }
+</style>
+</head>
+<body>
+<div id="screen"><div id="status">Starting CrossDeck&hellip;</div></div>
+<nav>
+  <a href="../">GAMES</a>
+  <button id="back" type="button">&larr; BACK</button>
+  <button id="up" type="button">&uarr;</button>
+  <button id="down" type="button">&darr;</button>
+</nav>
+<script src="emulator.js"></script>
+<script>
+(function () {
+  var screen = document.getElementById('screen'), status = document.getElementById('status');
+  // The service worker reloads the page once to take effect; boot after that.
+  if (!self.crossOriginIsolated) {
+    status.textContent = 'Setting up… if this stays, reload the page.';
+    return;
+  }
+  Crossplay.boot(screen, {
+    onFirstFrame: function () { status.hidden = true; },
+  }).then(function (device) {
+    // Back on the device is a swipe in from the left edge; the button does that swipe.
+    document.getElementById('back').addEventListener('click', device.swipeBack);
+    device.bindButton(document.getElementById('up'), device.scancodes.up);
+    device.bindButton(document.getElementById('down'), device.scancodes.down);
+  }).catch(function (e) {
+    status.textContent = 'The emulator could not start: ' + (e && e.message || e);
+  });
+})();
+</script>
+</body>
+</html>
