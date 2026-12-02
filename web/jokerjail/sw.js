@@ -1,6 +1,6 @@
 /* Offline copy of the CrossDeck (PaperMono) version of Joker Jailbreak. The game is one file with
    everything inside it, so once index.html is cached it works offline; the page is fetched fresh when online. */
-var CACHE = 'cardgames-jokerjail-v4';
+var CACHE = 'cardgames-jokerjail-v5';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-jokerjail-180.png', 'icon-jokerjail-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

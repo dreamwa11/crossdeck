@@ -203,8 +203,9 @@ const freeink::Icon& suitArt(const int suit, const bool big) {
 }
 
 // A face-up card: the rank and a small suit in the top-left corner, a big suit
-// in the middle. A selected card is drawn in reverse.
-void cardFace(toybox::Screen& screen, const fui::Rect& r, const uint8_t id, const bool selected) {
+// in the middle (not on the joker, where it would hide the joker). A selected card is drawn in reverse.
+void cardFace(toybox::Screen& screen, const fui::Rect& r, const uint8_t id, const bool selected,
+              const bool big = true) {
   auto& t = screen.target();
   t.fill(r, selected ? kBlack : kWhite, 8);
   t.stroke(r, kBlack, selected ? 3 : 2, 8);
@@ -214,6 +215,7 @@ void cardFace(toybox::Screen& screen, const fui::Rect& r, const uint8_t id, cons
   constexpr int rh = 30;
   say(screen, rect(r.x + 8, r.y + 6, r.width / 2, rh), rank, rf, fui::TextAlign::Left, selected);
   icon(screen, rect(r.x + 8, r.y + 8 + rh, 28, 28), suitArt(suit, false), selected);
+  if (!big) return;
   const int bigTop = r.y + 8 + rh + 28;
   icon(screen, rect(r.x, bigTop, r.width, r.y + r.height - bigTop - 4), suitArt(suit, true), selected);
 }
@@ -251,7 +253,7 @@ void stackAt(toybox::Screen& screen, const BoardModel& m, const int place) {
   }
   cardFace(screen, r, s.card[s.n - 1], isSelected(m, place));
   const int under = s.n - 1;
-  if (under > 0 || wall) {
+  if (under > 0) {
     char n[8];
     std::snprintf(n, sizeof(n), "%d", under);
     pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, wall);
@@ -312,8 +314,6 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
       Face::Ui, fui::TextAlign::Left, selected);
   at(-hw + 8 + 14, -hh + 40 + 14, x, y);
   icon(screen, rect(static_cast<int>(x) - 14, static_cast<int>(y) - 14, 28, 28), suitArt(suit, false), selected);
-  at(0, hh * 0.32f, x, y);
-  icon(screen, rect(static_cast<int>(x) - 30, static_cast<int>(y) - 30, 60, 60), suitArt(suit, true), selected);
 }
 
 // The joker, and what was put on it lying across it at a slant so the joker
@@ -347,7 +347,7 @@ void jokerAt(toybox::Screen& screen, const BoardModel& m) {
     icon(screen, rect(r.x, r.y + 8, r.width, r.height - 40), icon_jj_joker_100);
     for (int k = 0; k < g.nJoker; ++k) {
       cardFace(screen, rect(r.x + 4 + k * 10, r.y + 4 + k * kStep, cw, ch), g.joker[k],
-               isSelected(m, jj::kJoker + k));
+               isSelected(m, jj::kJoker + k), false);
     }
   } else {
     slantedCard(screen, r.x + r.width / 2.0f + 22, r.y + r.height / 2.0f + 6, r.width - 40, r.height - 44,

@@ -224,10 +224,11 @@ function pill(cx, y, text, solid) {
   say(x, y, w, 26, text, 'button', 'center', solid);
 }
 const suitIcon = (id, big, white) => `${SUITS[suitOf(id)]}_${big ? 56 : 28}${white ? '_w' : ''}`;
-function cardFace(x, y, w, h, id, selected) {
+function cardFace(x, y, w, h, id, selected, big = true) {
   fill(x, y, w, h, selected ? '#000' : '#fff', 8); stroke(x, y, w, h, '#000', selected ? 3 : 2, 8);
   say(x + 8, y + 6, w / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
   icon(suitIcon(id, false, selected), x + 8, y + 38);
+  if (!big) return;
   const top = y + 66;
   iconAt(suitIcon(id, true, selected), x + w / 2, top + (y + h - top - 4 - 56) / 2);
 }
@@ -251,7 +252,7 @@ function stackAt(p) {
     return;
   }
   cardFace(x, y, w, h, s[s.length - 1], sel.includes(p));
-  if (s.length - 1 > 0 || wall) pill(x + w / 2, y + h - 14, String(s.length - 1), wall);
+  if (s.length > 1) pill(x + w / 2, y + h - 14, String(s.length - 1), wall);
 }
 function jokerAt() {
   const [x, y, w, h] = placeRect(JOKER);
@@ -264,7 +265,7 @@ function jokerAt() {
     const step = 34, cw = w - 24, ch = h - 8 - (JOKER_MAX - 1) * step;
     g.joker.forEach((id, k) => {
       const cy = y + 4 + k * step;
-      cardFace(x + 4 + k * 10, cy, cw, ch, id, sel.includes(JOKER + k));
+      cardFace(x + 4 + k * 10, cy, cw, ch, id, sel.includes(JOKER + k), false);
       hit(x, k ? cy : y, w, k === g.joker.length - 1 ? y + h - (k ? cy : y) : cy + step - (k ? cy : y), () => tapPlace(JOKER + k));
     });
     pill(x + w / 2, y + h - 14, `${g.joker.length}/3`, true);
@@ -280,7 +281,6 @@ function jokerAt() {
   fill(-cw / 2, -ch / 2, cw, ch, selected ? '#000' : '#fff', 6); stroke(-cw / 2, -ch / 2, cw, ch, '#000', 3, 6);
   say(-cw / 2 + 8, -ch / 2 + 6, cw / 2, 30, RANKS[rankOf(id) - 1], 'ui', 'left', selected);
   icon(suitIcon(id, false, selected), -cw / 2 + 8, -ch / 2 + 40);
-  iconAt(suitIcon(id, true, selected), 0, ch * 0.32 - 28);
   ctx.restore();
   pill(x + w / 2, y + h - 14, `${g.joker.length}/3`, true);
 }
