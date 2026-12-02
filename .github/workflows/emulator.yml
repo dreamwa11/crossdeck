@@ -47,7 +47,7 @@ jobs:
 
       - uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 3.1.74
+          version: latest
 
       - name: Cache wasm objects
         uses: actions/cache@v4

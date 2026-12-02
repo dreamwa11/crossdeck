@@ -49,6 +49,7 @@ struct SDL_Surface;
 
 constexpr int SDL_WINDOWPOS_UNDEFINED = 0x1FFF0000;
 constexpr uint32_t SDL_WINDOW_SHOWN = 0x00000004u;
+constexpr uint32_t SDL_WINDOW_HIDDEN = 0x00000008u;
 constexpr uint32_t SDL_WINDOW_ALLOW_HIGHDPI = 0x00002000u;
 constexpr uint32_t SDL_RENDERER_ACCELERATED = 0x00000002u;
 constexpr int SDL_TEXTUREACCESS_STREAMING = 1;
