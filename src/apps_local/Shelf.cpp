@@ -22,6 +22,8 @@
 #include "lobo/LoboShelfIcon.h"
 #include "jokerjail/JokerJailActivity.h"
 #include "jokerjail/JokerJailShelfIcon.h"
+#include "pyramid/PyramidActivity.h"
+#include "pyramid/PyramidShelfIcon.h"
 #include "severance/SeveranceActivity.h"
 #include "severance/SeveranceShelfIcon.h"
 #include "tabletop/TabletopActivity.h"
@@ -50,6 +52,7 @@ constexpr shelf::Item kGames[] = {
     {"LOBO", &icon_lobo_32, &LoboActivity::create},
     {"SEVERANCE", &icon_severance_32, &SeveranceActivity::create},
     {"JOKER JAILBREAK", &icon_jokerjail_32, &JokerJailActivity::create},
+    {"PYRAMID", &icon_pyramid_32, &PyramidActivity::create},
     {"HEARTS", &icon_hearts_32, &HeartsActivity::create},
     {"D&DIAGRAMS", &icon_dungeon_32, &DungeonActivity::create},
     {"JAIPUR", &icon_jaipur_32, &JaipurActivity::create},

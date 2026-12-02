@@ -66,6 +66,11 @@ unofficial fan version. Its suits and joker are Tabletop's game-icons.net
 drawings (CC BY 3.0), drawn at its card sizes by
 `tools_local/jokerjail/gen_jj_art.py`.
 
+**The classic solitaires** (`src/apps_local/patience/` and the games built on
+it, starting with Pyramid) are traditional public-domain patiences. Their
+suits are Tabletop's game-icons.net drawings (CC BY 3.0), drawn at their card
+sizes by `tools_local/patience/gen_patience_art.py`.
+
 **Tabletop's art**: the major arcana are Pamela Colman Smith's 1909
 Rider-Waite-Smith drawings (public domain), in `TabletopRws.h`; the suits and
 joker are by Lorc, Skoll and Delapouite from game-icons.net, CC BY 3.0, in
