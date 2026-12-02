@@ -192,6 +192,11 @@ void leave(GfxRenderer& renderer, MappedInputManager& mappedInput);
 // exist; this is how leaving GAMES puts the cursor back on GAMES.
 int lastFolderOnHome();
 
+// The items opened most recently, newest first, as folder and item indexes;
+// returns how many (up to `max`). Hidden and since-removed items are skipped.
+// Home's shortcut row is drawn from this.
+int recentItems(int* folders, int* items, int max);
+
 // True exactly once after a shelf folder or a shelf app was opened: Home asks
 // on entry, and only then lands on lastFolderOnHome(). lastFolder is saved on
 // the card and outlives the visit, so without this one-shot every later return

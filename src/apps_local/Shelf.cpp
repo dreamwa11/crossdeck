@@ -5,6 +5,7 @@
 #include <strings.h>
 
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <string>
 
@@ -305,9 +306,73 @@ bool replaceWith(std::unique_ptr<Activity> activity, const char* what) {
   return true;
 }
 
+// What was opened last, newest first, by title: Home's shortcut row. A title
+// rather than a row, like the hidden set, so a firmware that adds or removes a
+// game does not point a shortcut at its neighbour.
+constexpr char kRecentPath[] = "/.crosspoint/shelf-recent.cfg";
+constexpr int kRecentMax = 6;
+char recentTitles[kRecentMax][shelf::MAX_ITEM_TITLE + 1] = {};
+bool recentLoaded = false;
+
+void ensureRecentLoaded() {
+  if (recentLoaded) return;
+  recentLoaded = true;
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kRecentPath)) return;
+  char buffer[kRecentMax * (shelf::MAX_ITEM_TITLE + 2) + 1] = {};
+  if (Storage.readFileToBuffer(kRecentPath, buffer, sizeof(buffer) - 1) == 0) return;
+  int n = 0;
+  for (char* line = buffer; line && *line && n < kRecentMax;) {
+    char* end = std::strchr(line, '\n');
+    if (end) *end = '\0';
+    std::snprintf(recentTitles[n++], sizeof(recentTitles[0]), "%s", line);
+    line = end ? end + 1 : nullptr;
+  }
+#endif
+}
+
+void recordRecent(const char* title) {
+  ensureRecentLoaded();
+  // Already the newest: nothing to move and nothing to write.
+  if (std::strcmp(recentTitles[0], title) == 0) return;
+  int from = kRecentMax - 1;
+  for (int i = 0; i < kRecentMax; ++i) {
+    if (std::strcmp(recentTitles[i], title) == 0) {
+      from = i;
+      break;
+    }
+  }
+  for (int i = from; i > 0; --i) std::memcpy(recentTitles[i], recentTitles[i - 1], sizeof(recentTitles[0]));
+  std::snprintf(recentTitles[0], sizeof(recentTitles[0]), "%s", title);
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char out[kRecentMax * (shelf::MAX_ITEM_TITLE + 2) + 1] = {};
+  int used = 0;
+  for (int i = 0; i < kRecentMax && recentTitles[i][0]; ++i) {
+    used += std::snprintf(out + used, sizeof(out) - used, "%s\n", recentTitles[i]);
+  }
+  Storage.writeFile(kRecentPath, String(out));
+#endif
+}
+
 }  // namespace
 
 namespace shelf {
+
+int recentItems(int* folders, int* items, const int max) {
+  ensureRecentLoaded();
+  int n = 0;
+  for (int i = 0; i < kRecentMax && n < max && recentTitles[i][0]; ++i) {
+    int f = 0;
+    int it = 0;
+    if (findItemByTitle(recentTitles[i], f, it) && !isHidden(f, it)) {
+      folders[n] = f;
+      items[n] = it;
+      ++n;
+    }
+  }
+  return n;
+}
+
 
 const Folder* folders() { return kFolders; }
 
@@ -346,6 +411,7 @@ bool openItem(const int folder, const int item, GfxRenderer& renderer, MappedInp
   homeReturn = true;
   saveIfChanged(folder, item);
   setOpenTitle(parent.items[item].title);
+  recordRecent(parent.items[item].title);
   if (!replaceWith(parent.items[item].create(renderer, mappedInput), parent.items[item].title)) {
     openFolderIndex = -1;
     setOpenTitle(nullptr);

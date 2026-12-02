@@ -23,6 +23,7 @@
 #include "HapticFeedback.h"
 #include "HomeMenuFit.h"    // fork-local seam
 #include "HomeShelfRows.h"  // fork-local
+#include "../../apps_local/ShelfShortcuts.h"  // fork-local
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -404,6 +405,19 @@ void HomeActivity::loop() {
     return;
   }
 
+  // fork-local seam: a tap on one of Home's shortcuts opens that game or app.
+  if (!coverGridUi) {
+    int tapX = 0;
+    int tapY = 0;
+    int folder = 0;
+    int item = 0;
+    if (mappedInput.wasScreenTapped(tapX, tapY) && shelfshortcuts::hit(tapX, tapY, folder, item)) {
+      haptic_feedback::touchAction();
+      shelf::openItem(folder, item, renderer, mappedInput);
+      return;
+    }
+  }
+
   if (coverGridUi) {
     const int touched = coverGridUi->selectedAction(mappedInput);
     if (touched >= 0 && touched < menuCount) {
@@ -606,7 +620,8 @@ void HomeActivity::render(RenderLock&&) {
   fitIn.rowGap = metrics.menuSpacing;
   fitIn.menuTop = menuRectTop;
   fitIn.leadIn = menuLeadIn;
-  fitIn.pageHeight = pageHeight;
+  // fork-local seam: room under the menu for the shortcut row.
+  fitIn.pageHeight = pageHeight - shelfshortcuts::reserve();
   fitIn.hintsHeight = metrics.buttonHintsHeight;
   fitIn.sidePadding = metrics.contentSidePadding;
   const homefit::Fit fit = homefit::fit(fitIn);
@@ -645,6 +660,10 @@ void HomeActivity::render(RenderLock&&) {
       metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; }, menuSpacing, menuRowHeight);
+
+  // fork-local seam: the shortcut row under the menu.
+  shelfshortcuts::draw(renderer, content.x + metrics.contentSidePadding, menuRectBottom + 6,
+                       content.width - 2 * metrics.contentSidePadding, shelfshortcuts::reserve() - 12);
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));
