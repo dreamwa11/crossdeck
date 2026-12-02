@@ -91,7 +91,44 @@ struct HitPoints {
 };
 void hpAdd(HitPoints& h, int which, int delta);
 void hpReset(HitPoints& h);
+void hpResetOne(HitPoints& h, int which);  // back to its start; the first's changes go too
 void hpStart(HitPoints& h, int which, int start);
+
+// Clocks and progress tracks: up to four, each named from a short list.
+//
+// A clock (Blades in the Dark) is a circle of 4, 6 or 8 slices; when the last
+// fills, its event happens. A track (Ironsworn, CC BY 4.0) is ten boxes of four
+// ticks; each MARK adds what its rank gives (troublesome a box and a half...
+// epic one tick), and a progress roll sets the filled boxes against two d10.
+constexpr int kTrackers = 4;
+constexpr int kTrackTicks = 40;
+enum class TrackKind : uint8_t { Clock = 0, Track };
+enum class Rank : uint8_t { Troublesome = 0, Dangerous, Formidable, Extreme, Epic, Count };
+enum class Progress : uint8_t { None = 0, Miss, Weak, Strong };
+struct Tracker {
+  TrackKind kind = TrackKind::Clock;
+  uint8_t size = 4;  // a clock's slices (4, 6, 8); a track's Rank
+  uint8_t filled = 0;  // slices, or ticks of 40
+  uint8_t name = 0;  // into clockNames() or trackNames()
+  Progress result = Progress::None;  // a track's last progress roll
+  uint8_t dice[2] = {};
+};
+struct Trackers {
+  Tracker item[kTrackers];
+  uint8_t n = 0;
+};
+const char* const* clockNames(int& n);
+const char* const* trackNames(int& n);
+const char* rankName(Rank rank);
+int ticksFor(Rank rank);  // what one MARK adds
+// Each returns false and changes nothing when the move is not allowed.
+bool addTracker(Trackers& t, TrackKind kind);
+bool removeTracker(Trackers& t, int i);
+bool tickTracker(Trackers& t, int i, int dir);  // a slice or a MARK, either way
+void cycleSize(Trackers& t, int i);  // 4, 6, 8 slices; or the next rank
+void cycleName(Trackers& t, int i);
+bool isFull(const Tracker& k);
+void progressRoll(Trackers& t, Rng& rng, int i);
 
 struct Table {
   Rng rng;
@@ -104,6 +141,7 @@ struct Table {
   Arcana arcana = Arcana::All;  // which part of the tarot deck is shuffled in
   Oracle oracle;
   HitPoints hp;
+  Trackers trackers;
 };
 
 // A fresh table: both decks full and shuffled, two six-sided dice.

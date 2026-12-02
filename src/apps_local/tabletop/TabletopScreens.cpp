@@ -2,6 +2,7 @@
 
 #include <FreeInkUIIcon.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -484,23 +485,37 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
     say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line, fit(screen, line, r.width - 16, {Face::Ui, Face::Button, Face::Tile}));
     say(screen, rect(r.x + 8, r.y + kTileH - 34, r.width - 16, 24), sub, fit(screen, sub, r.width - 16, {Face::Button, Face::Tile}));
   }
-  const fui::Rect band = rect(toybox::kMargin, 90 + 2 * (kTileH + kGap), w - 2 * toybox::kMargin, 88);
-  hotspot(screen, band, ActionOpen, static_cast<int>(Screen::HitPoints));
-  screen.target().fill(band, kWhite, 14);
-  screen.target().stroke(band, kBlack, 2, 14);
+  // Two bands under the doors: hit points, and clocks and tracks.
+  const int bandY = 90 + 2 * (kTileH + kGap);
+  const int bandW = (w - 2 * toybox::kMargin - kGap) / 2;
+  const fui::Rect hpBand = rect(toybox::kMargin, bandY, bandW, 88);
+  const fui::Rect ckBand = rect(w - toybox::kMargin - bandW, bandY, bandW, 88);
+  hotspot(screen, hpBand, ActionOpen, static_cast<int>(Screen::HitPoints));
+  hotspot(screen, ckBand, ActionOpen, static_cast<int>(Screen::Clocks));
+  for (const fui::Rect& band : {hpBand, ckBand}) {
+    screen.target().fill(band, kWhite, 14);
+    screen.target().stroke(band, kBlack, 2, 14);
+  }
   const tt::HitPoints& h = t.hp;
   if (h.two) {
     std::snprintf(line, sizeof(line), "%d / %d", h.value[0], h.value[1]);
   } else {
     std::snprintf(line, sizeof(line), "%d", h.value[0]);
   }
-  // The number takes what it needs; the words fit in the rest.
-  const Face vf = fit(screen, line, 150, {Face::Large, Face::Display, Face::Ui});
-  const int vw = widthOf(screen, line, vf);
-  const int lw = band.width - 40 - vw - 16;
-  say(screen, rect(band.x + 20, band.y, lw, band.height), "HIT POINTS",
-      fit(screen, "HIT POINTS", lw, {Face::Display, Face::Ui}), fui::TextAlign::Left);
-  say(screen, rect(band.right() - 20 - vw, band.y, vw, band.height), line, vf, fui::TextAlign::Right);
+  say(screen, rect(hpBand.x, hpBand.y + 8, hpBand.width, 30), "HIT POINTS", Face::Button);
+  say(screen, rect(hpBand.x + 8, hpBand.y + 36, hpBand.width - 16, 44), line,
+      fit(screen, line, hpBand.width - 16, {Face::Display, Face::Ui}));
+  say(screen, rect(ckBand.x, ckBand.y + 8, ckBand.width, 30), "CLOCKS", Face::Button);
+  const tt::Trackers& k = t.trackers;
+  if (k.n == 0) {
+    std::snprintf(line, sizeof(line), "none yet");
+  } else {
+    int full = 0;
+    for (int i = 0; i < k.n; ++i) full += tt::isFull(k.item[i]) ? 1 : 0;
+    std::snprintf(line, sizeof(line), full ? "%d, %d full" : "%d running", k.n, full);
+  }
+  say(screen, rect(ckBand.x + 8, ckBand.y + 36, ckBand.width - 16, 44), line,
+      fit(screen, line, ckBand.width - 16, {Face::Display, Face::Ui, Face::Button}));
 }
 
 // ---- cards ---------------------------------------------------------------------------
@@ -976,7 +991,11 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
     const int mx = minus.right() + 8;
     const int mw = plus.x - 8 - mx;
     std::snprintf(v, sizeof(v), "%d", h.value[c]);
-    if (h.two) say(screen, rect(mx, p.y + 12, mw, 34), kHpNames[c], Face::Ui);
+    if (h.two) {
+      // Two counters: each its own name and its own reset, beside each other.
+      say(screen, rect(mx, p.y + 10, mw - 88, 36), kHpNames[c], Face::Ui, fui::TextAlign::Left);
+      chip(screen, rect(mx + mw - 84, p.y + 10, 84, 36), "RESET", false, ActionHpResetOne, c);
+    }
     say(screen, rect(mx, p.y + 40, mw, minus.bottom() - p.y - 40), v, Face::Huge);
     startChip(screen, rect(mx, minus.bottom() + 10 + (fiveH - 44) / 2, mw, 44), h, c);
   }
@@ -986,6 +1005,198 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
     say(screen, rect(m, 652, w - 2 * m, 40), line, fit(screen, line, w - 2 * m, {Face::Ui, Face::Button}));
   }
   bottomHp(screen, h);
+}
+
+
+// ---- clocks and tracks ---------------------------------------------------------------
+
+namespace {
+
+// A clock: a circle of slices, the filled ones solid black, each slice edge a
+// spoke. Drawn a row of runs at a time.
+void clockFace(toybox::Screen& screen, const int cx, const int cy, const int radius, const int slices,
+               const int filled) {
+  auto& t = screen.target();
+  constexpr float kTau = 6.2831853f;
+  const float r2 = static_cast<float>(radius) * radius;
+  const float inner2 = static_cast<float>(radius - 3) * (radius - 3);
+  for (int y = -radius; y <= radius; ++y) {
+    int runStart = -radius;
+    int runInk = -1;
+    for (int x = -radius; x <= radius + 1; ++x) {
+      int ink = 0;  // 0 nothing, 1 white, 2 black
+      if (x <= radius) {
+        const float d2 = static_cast<float>(x) * x + static_cast<float>(y) * y;
+        if (d2 <= r2) {
+          if (d2 >= inner2) {
+            ink = 2;  // the rim
+          } else {
+            // Clockwise from twelve o'clock.
+            float a = std::atan2(static_cast<float>(x), static_cast<float>(-y));
+            if (a < 0) a += kTau;
+            const float per = kTau / slices;
+            const int slice = static_cast<int>(a / per);
+            const float off = a - slice * per;
+            const float d = std::sqrt(d2);
+            const bool spoke = d * off < 1.5f || d * (per - off) < 1.5f;
+            // Spokes show white across the filled slices, black across the empty.
+            ink = slice < filled ? (spoke ? 1 : 2) : (spoke ? 2 : 1);
+          }
+        }
+      }
+      if (ink != runInk) {
+        if (runInk > 0) {
+          t.fill(rect(cx + runStart, cy + y, x - runStart, 1), runInk == 2 ? kBlack : kWhite);
+        }
+        runInk = ink;
+        runStart = x;
+      }
+    }
+  }
+}
+
+// A track: ten boxes, each showing its ticks as the strokes of a box -- one,
+// two, three ticks as lines; four as a filled box.
+void trackBoxes(toybox::Screen& screen, const fui::Rect& r, const int ticks) {
+  auto& t = screen.target();
+  constexpr int kGap = 4;
+  const int bw = (r.width - 9 * kGap) / 10;
+  for (int b = 0; b < 10; ++b) {
+    const fui::Rect box = rect(r.x + b * (bw + kGap), r.y, bw, r.height);
+    const int k = ticks - b * 4;
+    if (k >= 4) {
+      t.fill(box, kBlack, 4);
+      continue;
+    }
+    t.stroke(box, kBlack, 2, 4);
+    if (k >= 1) {
+      for (int i = 0; i < box.height - 8; ++i) {
+        const int x = box.x + 4 + (box.width - 8) * i / (box.height - 8);
+        t.fill(rect(x, box.y + 4 + i, 3, 1), kBlack);  // "\"
+      }
+    }
+    if (k >= 2) {
+      for (int i = 0; i < box.height - 8; ++i) {
+        const int x = box.right() - 7 - (box.width - 8) * i / (box.height - 8);
+        t.fill(rect(x, box.y + 4 + i, 3, 1), kBlack);  // "/"
+      }
+    }
+    if (k >= 3) t.fill(rect(box.x + 4, box.y + box.height / 2 - 1, box.width - 8, 3), kBlack);
+  }
+}
+
+const char* trackerName(const tt::Tracker& k) {
+  int n = 0;
+  const char* const* names = k.kind == tt::TrackKind::Clock ? tt::clockNames(n) : tt::trackNames(n);
+  return names[k.name < n ? k.name : 0];
+}
+
+void sizeLabel(const tt::Tracker& k, char* out, const int size) {
+  if (k.kind == tt::TrackKind::Clock) {
+    std::snprintf(out, size, "SIZE %d", k.size);
+  } else {
+    std::snprintf(out, size, "%s", tt::rankName(static_cast<tt::Rank>(k.size)));
+  }
+}
+
+// What the tracker says under its picture: how far along, or the roll.
+void statusLine(const tt::Tracker& k, char* out, const int size) {
+  if (k.kind == tt::TrackKind::Clock) {
+    if (tt::isFull(k)) {
+      std::snprintf(out, size, "FULL: IT HAPPENS");
+    } else {
+      std::snprintf(out, size, "%d OF %d", k.filled, k.size);
+    }
+    return;
+  }
+  if (k.result != tt::Progress::None) {
+    const char* r = k.result == tt::Progress::Strong ? "STRONG HIT" : k.result == tt::Progress::Weak ? "WEAK HIT" : "MISS";
+    std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
+    return;
+  }
+  std::snprintf(out, size, "%d BOXES, %d TICK%s", k.filled / 4, k.filled % 4, k.filled % 4 == 1 ? "" : "S");
+}
+
+// Name, size and remove: what editing shows in place of the moves.
+void editRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, const int i) {
+  char size[24];
+  sizeLabel(k, size, sizeof(size));
+  const int xw = 52;
+  const int nw = (r.width - xw - 16) / 2;
+  chip(screen, rect(r.x, r.y, nw, r.height), trackerName(k), false, ActionTrackName, i);
+  chip(screen, rect(r.x + nw + 8, r.y, nw, r.height), size, false, ActionTrackSize, i);
+  chip(screen, rect(r.right() - xw, r.y, xw, r.height), "X", true, ActionTrackRemove, i);
+}
+
+// LESS, then MORE (a clock) or MARK and ROLL (a track).
+void moveRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, const int i) {
+  const bool clock = k.kind == tt::TrackKind::Clock;
+  const int lw = 64;
+  chip(screen, rect(r.x, r.y, lw, r.height), "-", false, ActionTrackTick, i * 2);
+  if (clock) {
+    chip(screen, rect(r.x + lw + 8, r.y, r.width - lw - 8, r.height), tt::isFull(k) ? "FULL" : "+ SLICE", true,
+         ActionTrackTick, i * 2 + 1);
+  } else {
+    const int half = (r.width - lw - 16) / 2;
+    chip(screen, rect(r.x + lw + 8, r.y, half, r.height), "MARK", true, ActionTrackTick, i * 2 + 1);
+    chip(screen, rect(r.right() - half, r.y, half, r.height), "ROLL", false, ActionTrackRoll, i);
+  }
+}
+
+void addRow(toybox::Screen& screen, const fui::Rect& r) {
+  const int half = (r.width - 10) / 2;
+  chip(screen, rect(r.x, r.y, half, r.height), "+ CLOCK", false, ActionTrackAdd, static_cast<int>(tt::TrackKind::Clock));
+  chip(screen, rect(r.right() - half, r.y, half, r.height), "+ TRACK", false, ActionTrackAdd,
+       static_cast<int>(tt::TrackKind::Track));
+}
+
+}  // namespace
+
+void buildClocks(toybox::Screen& screen, const tt::Table& table, const bool editing) {
+  const tt::Trackers& ks = table.trackers;
+  header(screen, "CLOCKS", nullptr);
+  const int16_t w = screen.device().width;
+  const int m = toybox::kMargin;
+  char line[48];
+  char name[32];
+
+  // A band each: the picture on the left, its name, state and moves on the right.
+  constexpr int kBandH = 150;
+  for (int i = 0; i < ks.n; ++i) {
+    const tt::Tracker& k = ks.item[i];
+    const fui::Rect b = rect(m, 92 + i * (kBandH + 10), w - 2 * m, kBandH);
+    const bool clock = k.kind == tt::TrackKind::Clock;
+    // The clock itself is a + SLICE: a tap target with no frame of its own.
+    if (clock && !editing) {
+      hotspot(screen, rect(b.x, b.y, 152, b.height), ActionTrackTick, i * 2 + 1);
+      screen.target().fill(rect(b.x, b.y, 152, b.height), kWhite);
+    }
+    screen.target().stroke(b, kBlack, 2, 12);
+    const int left = clock ? b.x + 14 + 124 + 14 : b.x + 14;
+    std::snprintf(name, sizeof(name), "%s", trackerName(k));
+    say(screen, rect(left, b.y + 8, b.right() - 14 - left, 34), name, Face::Ui, fui::TextAlign::Left);
+    if (clock) {
+      clockFace(screen, b.x + 14 + 62, b.y + b.height / 2, 62, k.size, k.filled);
+    } else {
+      trackBoxes(screen, rect(b.x + 14, b.y + 46, b.width - 28, 34), k.filled);
+    }
+    statusLine(k, line, sizeof(line));
+    if (clock) say(screen, rect(left, b.y + 42, b.right() - 14 - left, 28), line, Face::Button, fui::TextAlign::Left);
+    const fui::Rect row = clock ? rect(left, b.bottom() - 58, b.right() - 14 - left, 46)
+                                : rect(b.x + 14, b.bottom() - 58, b.width - 28, 46);
+    if (!clock) {
+      const int lw = widthOf(screen, line, Face::Button);
+      say(screen, rect(b.right() - 14 - lw, b.y + 8, lw, 34), line, Face::Button, fui::TextAlign::Right);
+    }
+    if (editing) {
+      editRow(screen, row, k, i);
+    } else {
+      moveRow(screen, row, k, i);
+    }
+  }
+  if (ks.n < tt::kTrackers) addRow(screen, rect(m, 92 + ks.n * (kBandH + 10), w - 2 * m, 52));
+
+  bottomBar(screen, editing ? "DONE" : "EDIT", ActionTrackEdit, "TABLE", ActionBack, true);
 }
 
 }  // namespace tabletopui

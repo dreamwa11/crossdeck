@@ -124,14 +124,38 @@ function newDeck(size, first = 0) {
 let t = null;
 function fresh() {
   t = { jokers: false, reversals: true, spread: false, cards: newDeck(52), tarot: newDeck(78),
-    dice: { pick: [1, 1], value: [], rolled: false, totals: [] }, oracle: { odds: 2, genre: 0, log: [] }, hp: freshHp() };
+    dice: { pick: [1, 1], value: [], rolled: false, totals: [] }, oracle: { odds: 2, genre: 0, log: [] }, hp: freshHp(), trackers: [] };
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cards && s.tarot && s.dice) { t = s; if (!t.oracle) t.oracle = { odds: 2, genre: 0, log: [] }; if (!t.hp) t.hp = freshHp(); t.tarot.back = 2; if (t.cards.back == null || t.cards.back === 2) t.cards.back = rnd(2); return; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cards && s.tarot && s.dice) { t = s; if (!t.oracle) t.oracle = { odds: 2, genre: 0, log: [] }; if (!t.hp) t.hp = freshHp(); if (!t.trackers) t.trackers = []; t.tarot.back = 2; if (t.cards.back == null || t.cards.back === 2) t.cards.back = rnd(2); return; } } catch (e) {}
   fresh();
 }
 // Hit points: one counter, or two (you and a foe), each from its own start.
 // The first keeps its last eight changes.
+// Clocks and progress tracks: up to four. A clock is 4, 6 or 8 slices; a
+// track ten boxes of four ticks, each MARK adding what its rank gives, and a
+// progress roll sets the filled boxes against two d10 (Ironsworn, CC BY 4.0).
+const CLOCK_NAMES = ['DANGER', 'ALARM', 'PURSUIT', 'RITUAL', 'DEADLINE', 'RIVAL', 'STORM', 'PROJECT', 'SIEGE', 'PLAGUE', 'ESCAPE', 'SECRET'];
+const TRACK_NAMES = ['VOW', 'JOURNEY', 'FIGHT', 'BOND', 'QUEST', 'DISCOVERY', 'EXPEDITION', 'DEBT'];
+const RANKS_IS = ['TROUBLESOME', 'DANGEROUS', 'FORMIDABLE', 'EXTREME', 'EPIC'], RANK_TICKS = [12, 8, 4, 2, 1];
+let trackEditing = false;
+const isFull = k => k.filled >= (k.kind === 0 ? k.size : 40);
+function addTracker(kind) {
+  const k = t.trackers;
+  if (k.length >= 4) return;
+  const names = kind === 0 ? CLOCK_NAMES : TRACK_NAMES;
+  let name = names.findIndex((_, i) => !k.some(x => x.kind === kind && x.name === i));
+  k.push({ kind, size: kind === 0 ? 4 : 1, filled: 0, name: Math.max(0, name), result: 0, dice: [0, 0] });
+}
+function tickTracker(i, dir) {
+  const k = t.trackers[i], max = k.kind === 0 ? k.size : 40, step = k.kind === 0 ? 1 : RANK_TICKS[k.size];
+  k.filled = Math.max(0, Math.min(max, k.filled + dir * step)); k.result = 0;
+}
+function progressRoll(i) {
+  const k = t.trackers[i], d = [1 + Math.floor(Math.random() * 10), 1 + Math.floor(Math.random() * 10)], score = Math.floor(k.filled / 4);
+  const beat = (score > d[0]) + (score > d[1]);
+  k.dice = d; k.result = beat === 2 ? 3 : beat === 1 ? 2 : 1;
+}
 function freshHp() { return { value: [20, 20], start: [20, 20], two: false, changes: [] }; }
 const HP_MAX = 999, HP_STARTS = [10, 15, 20, 21, 25, 30, 40, 50];
 function hpAdd(c, d) {
@@ -321,13 +345,93 @@ function drawMenu() {
     say(x + 8, y + th - 62, tw - 16, 28, a, fitFace(a, tw - 16, ['ui', 'button', 'tile']));
     say(x + 8, y + th - 34, tw - 16, 24, b, fitFace(b, tw - 16, ['button', 'tile']));
   }
-  const by = 90 + 2 * (th + gap), bw = W - 2 * M, h = t.hp;
-  fill(M, by, bw, 88, '#fff', 14); stroke(M, by, bw, 88, '#000', 2, 14);
-  hit(M, by, bw, 88, () => go('hp'));
-  const v = h.two ? `${h.value[0]} / ${h.value[1]}` : String(h.value[0]), vf = fitFace(v, 150, ['large', 'display', 'ui']);
-  const vw = Math.ceil(widthOf(v, vf)), lw = bw - 40 - vw - 16;
-  say(M + 20, by, lw, 88, 'HIT POINTS', fitFace('HIT POINTS', lw, ['display', 'ui']), 'left');
-  say(M + bw - 20 - vw, by, vw, 88, v, vf, 'right');
+  // Two bands under the doors: hit points, and clocks and tracks.
+  const by = 90 + 2 * (th + gap), bw = Math.floor((W - 2 * M - gap) / 2), h = t.hp, k = t.trackers;
+  const cx2 = W - M - bw;
+  for (const [x, fn] of [[M, () => go('hp')], [cx2, () => { trackEditing = false; go('clocks'); }]]) {
+    fill(x, by, bw, 88, '#fff', 14); stroke(x, by, bw, 88, '#000', 2, 14); hit(x, by, bw, 88, fn);
+  }
+  const v = h.two ? `${h.value[0]} / ${h.value[1]}` : String(h.value[0]);
+  say(M, by + 8, bw, 30, 'HIT POINTS', 'button');
+  say(M + 8, by + 36, bw - 16, 44, v, fitFace(v, bw - 16, ['display', 'ui']));
+  const full = k.filter(isFull).length;
+  const c = !k.length ? 'none yet' : full ? `${k.length}, ${full} full` : `${k.length} running`;
+  say(cx2, by + 8, bw, 30, 'CLOCKS', 'button');
+  say(cx2 + 8, by + 36, bw - 16, 44, c, fitFace(c, bw - 16, ['display', 'ui', 'button']));
+}
+// A clock: slices clockwise from twelve, filled ones black, spokes white
+// across the filled and black across the empty, inside a heavy rim.
+function clockFace(cx, cy, r, slices, filled) {
+  const per = Math.PI * 2 / slices, start = -Math.PI / 2;
+  fill(cx - r, cy - r, 2 * r, 2 * r, '#fff', r);
+  for (let i = 0; i < filled; ++i) {
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, start + i * per, start + (i + 1) * per); ctx.closePath();
+    ctx.fillStyle = '#000'; ctx.fill();
+  }
+  for (let i = 0; i < slices; ++i) {
+    const a = start + i * per;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    // Spoke i parts slice i - 1 from slice i: white when both are filled.
+    ctx.strokeStyle = (i === 0 ? filled === slices : i < filled) ? '#fff' : '#000';
+    ctx.lineWidth = 3; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+}
+// A track: ten boxes; one tick a stroke, two a cross, three a cross and a bar, four filled.
+function trackBoxes(x, y, w, h, ticks) {
+  const bw = (w - 9 * 4) / 10;
+  for (let b = 0; b < 10; ++b) {
+    const bx = x + b * (bw + 4), k = ticks - b * 4;
+    if (k >= 4) { fill(bx, y, bw, h, '#000', 4); continue; }
+    stroke(bx, y, bw, h, '#000', 2, 4);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    if (k >= 1) { ctx.beginPath(); ctx.moveTo(bx + 5, y + 5); ctx.lineTo(bx + bw - 5, y + h - 5); ctx.stroke(); }
+    if (k >= 2) { ctx.beginPath(); ctx.moveTo(bx + bw - 5, y + 5); ctx.lineTo(bx + 5, y + h - 5); ctx.stroke(); }
+    if (k >= 3) fill(bx + 4, y + h / 2 - 1, bw - 8, 3, '#000');
+  }
+}
+function trackerStatus(k) {
+  if (k.kind === 0) return isFull(k) ? 'FULL: IT HAPPENS' : `${k.filled} OF ${k.size}`;
+  if (k.result) return `${['', 'MISS', 'WEAK HIT', 'STRONG HIT'][k.result]}: ${Math.floor(k.filled / 4)} vs ${k.dice[0]}, ${k.dice[1]}`;
+  return `${Math.floor(k.filled / 4)} BOXES, ${k.filled % 4} TICK${k.filled % 4 === 1 ? '' : 'S'}`;
+}
+// Up to four, a band each: the picture, the name and state, then the moves
+// (or, editing, the name, size and remove).
+function drawClocks() {
+  header('CLOCKS');
+  const k = t.trackers, BAND = 150;
+  k.forEach((c, i) => {
+    const bx = M, by = 92 + i * (BAND + 10), bw = W - 2 * M, clock = c.kind === 0;
+    if (clock && !trackEditing) hit(bx, by, 152, BAND, act(() => tickTracker(i, 1)));
+    stroke(bx, by, bw, BAND, '#000', 2, 12);
+    const left = clock ? bx + 152 : bx + 14, rw = bx + bw - 14 - left;
+    const name = (clock ? CLOCK_NAMES : TRACK_NAMES)[c.name] || '?', status = trackerStatus(c);
+    say(left, by + 8, rw, 34, name, 'ui', 'left');
+    if (clock) { clockFace(bx + 14 + 62, by + BAND / 2, 62, c.size, c.filled); say(left, by + 42, rw, 28, status, 'button', 'left'); }
+    else { trackBoxes(bx + 14, by + 46, bw - 28, 34, c.filled); const lw = widthOf(status, 'button'); say(bx + bw - 14 - lw, by + 8, lw, 34, status, 'button', 'right'); }
+    const ry = by + BAND - 58, rx = clock ? left : bx + 14, rwid = clock ? rw : bw - 28;
+    if (trackEditing) {
+      const nw = Math.floor((rwid - 52 - 16) / 2);
+      chip(rx, ry, nw, 46, name, false, act(() => { c.name = (c.name + 1) % (clock ? CLOCK_NAMES : TRACK_NAMES).length; }));
+      chip(rx + nw + 8, ry, nw, 46, clock ? `SIZE ${c.size}` : RANKS_IS[c.size], false,
+           act(() => { if (clock) { c.size = c.size === 4 ? 6 : c.size === 6 ? 8 : 4; c.filled = Math.min(c.filled, c.size); } else c.size = (c.size + 1) % 5; }));
+      chip(rx + rwid - 52, ry, 52, 46, 'X', true, act(() => { k.splice(i, 1); if (!k.length) trackEditing = false; }));
+    } else {
+      chip(rx, ry, 64, 46, '-', false, act(() => tickTracker(i, -1)));
+      if (clock) chip(rx + 72, ry, rwid - 72, 46, isFull(c) ? 'FULL' : '+ SLICE', true, act(() => tickTracker(i, 1)));
+      else {
+        const half = Math.floor((rwid - 64 - 16) / 2);
+        chip(rx + 72, ry, half, 46, 'MARK', true, act(() => tickTracker(i, 1)));
+        chip(rx + rwid - half, ry, half, 46, 'ROLL', false, act(() => progressRoll(i)));
+      }
+    }
+  });
+  if (k.length < 4) {
+    const y = 92 + k.length * (BAND + 10), half = Math.floor((W - 2 * M - 10) / 2);
+    chip(M, y, half, 52, '+ CLOCK', false, act(() => addTracker(0)));
+    chip(W - M - half, y, half, 52, '+ TRACK', false, act(() => addTracker(1)));
+  }
+  bottomBar(trackEditing ? 'DONE' : 'EDIT', () => { trackEditing = !trackEditing && k.length > 0; render(); }, 'TABLE', () => go('menu'), true);
 }
 // Each counter a band: a wide minus on the left, the number, a wide plus on the
 // right; -5 and +5 under them, the starting value between those.
@@ -349,7 +453,11 @@ function drawHp() {
     key(lx, py + 20 + mh, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
     key(rx, py + 20 + mh, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
     const mx = lx + sideW + 8, mw = rx - 8 - mx;
-    if (h.two) say(mx, py + 12, mw, 34, ['YOU', 'FOE'][c], 'ui');
+    if (h.two) {
+      // Two counters: each its own name and its own reset.
+      say(mx, py + 10, mw - 88, 36, ['YOU', 'FOE'][c], 'ui', 'left');
+      chip(mx + mw - 84, py + 10, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
+    }
     say(mx, py + 40, mw, mh - 30, String(h.value[c]), 'huge');
     chip(mx, py + 20 + mh + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
   }
@@ -665,7 +773,7 @@ function drawOracleLog() {
 function render() {
   hits = [];
   fill(0, 0, W, H, '#fff');
-  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, hp: drawHp })[screen]();
+  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, hp: drawHp, clocks: drawClocks })[screen]();
   const im = ctx.getImageData(0, 0, W, H), p = im.data;
   for (let i = 0; i < p.length; i += 4) {
     const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;

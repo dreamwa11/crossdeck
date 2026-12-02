@@ -133,7 +133,9 @@ void TabletopActivity::loop() {
   const fui::ActionEvent event = interactions.route(input);
   switch (event.action) {
     case ui::ActionOpen:
-      if ((event.value >= 1 && event.value <= 4) || event.value == static_cast<int>(ui::Screen::HitPoints)) {
+      if ((event.value >= 1 && event.value <= 4) || event.value == static_cast<int>(ui::Screen::HitPoints) ||
+          event.value == static_cast<int>(ui::Screen::Clocks)) {
+        trackEditing = false;
         goTo(static_cast<ui::Screen>(event.value));
       }
       return;
@@ -226,8 +228,34 @@ void TabletopActivity::loop() {
       tt::hpStart(table.hp, which, kStarts[next]);
       break;
     }
+    case ui::ActionTrackTick:
+      tt::tickTracker(table.trackers, event.value / 2, event.value % 2 ? 1 : -1);
+      break;
+    case ui::ActionTrackSize:
+      tt::cycleSize(table.trackers, event.value);
+      break;
+    case ui::ActionTrackName:
+      tt::cycleName(table.trackers, event.value);
+      break;
+    case ui::ActionTrackRemove:
+      tt::removeTracker(table.trackers, event.value);
+      if (table.trackers.n == 0) trackEditing = false;
+      break;
+    case ui::ActionTrackRoll:
+      tt::progressRoll(table.trackers, table.rng, event.value);
+      break;
+    case ui::ActionTrackAdd:
+      tt::addTracker(table.trackers, event.value == 1 ? tt::TrackKind::Track : tt::TrackKind::Clock);
+      break;
+    case ui::ActionTrackEdit:
+      trackEditing = !trackEditing && table.trackers.n > 0;
+      requestUpdate();
+      return;
     case ui::ActionHpTwo:
       table.hp.two = !table.hp.two;
+      break;
+    case ui::ActionHpResetOne:
+      tt::hpResetOne(table.hp, event.value);
       break;
     case ui::ActionHpReset:
       tt::hpReset(table.hp);
@@ -273,6 +301,9 @@ void TabletopActivity::render(RenderLock&&) {
       break;
     case ui::Screen::HitPoints:
       ui::buildHitPoints(surface, table);
+      break;
+    case ui::Screen::Clocks:
+      ui::buildClocks(surface, table, trackEditing);
       break;
   }
 

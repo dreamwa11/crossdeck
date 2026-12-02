@@ -42,10 +42,18 @@ enum : fui::ActionId {
   ActionHpStart = 20,  // value = counter: its starting value, in turn
   ActionHpTwo = 21,    // one counter or two
   ActionHpReset = 22,
+  ActionTrackTick = 23,    // value = tracker * 2 + (1 more, 0 less)
+  ActionTrackSize = 24,    // value = tracker
+  ActionTrackName = 25,    // value = tracker
+  ActionTrackRemove = 26,  // value = tracker
+  ActionTrackRoll = 27,    // value = tracker
+  ActionTrackAdd = 28,     // value = TrackKind
+  ActionTrackEdit = 29,
+  ActionHpResetOne = 30,  // value = counter
 };
 constexpr int kHpCode = 2000;
 
-enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints };
+enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints, Clocks };
 
 // The six Rubik cuts, smallest first.
 enum class Face : uint8_t { Tile = 0, Button, Ui, Display, Large, Huge };
@@ -64,5 +72,8 @@ void buildOracle(toybox::Screen& screen, const tabletop::Table& table);
 // `page` counts from 0 and wraps past the last.
 void buildOracleLog(toybox::Screen& screen, const tabletop::Table& table, int page);
 void buildHitPoints(toybox::Screen& screen, const tabletop::Table& table);
+// Up to four clocks and tracks, a band each. `editing` shows each one's name,
+// size and remove in place of its moves.
+void buildClocks(toybox::Screen& screen, const tabletop::Table& table, bool editing);
 
 }  // namespace tabletopui

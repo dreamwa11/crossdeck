@@ -245,11 +245,131 @@ void hpReset(HitPoints& h) {
   h.changes = 0;
 }
 
+void hpResetOne(HitPoints& h, const int which) {
+  if (which < 0 || which >= kCounters) return;
+  h.value[which] = h.start[which];
+  if (which == 0) h.changes = 0;
+}
+
 void hpStart(HitPoints& h, const int which, const int start) {
   if (which < 0 || which >= kCounters || start < 1 || start > kHpMax) return;
   h.start[which] = static_cast<int16_t>(start);
   h.value[which] = static_cast<int16_t>(start);
   if (which == 0) h.changes = 0;
+}
+
+const char* const* clockNames(int& n) {
+  static const char* const kNames[] = {"DANGER", "ALARM", "PURSUIT", "RITUAL", "DEADLINE", "RIVAL",
+                                       "STORM",  "PROJECT", "SIEGE", "PLAGUE", "ESCAPE", "SECRET"};
+  n = static_cast<int>(sizeof(kNames) / sizeof(kNames[0]));
+  return kNames;
+}
+
+const char* const* trackNames(int& n) {
+  static const char* const kNames[] = {"VOW", "JOURNEY", "FIGHT", "BOND", "QUEST", "DISCOVERY", "EXPEDITION", "DEBT"};
+  n = static_cast<int>(sizeof(kNames) / sizeof(kNames[0]));
+  return kNames;
+}
+
+const char* rankName(const Rank rank) {
+  switch (rank) {
+    case Rank::Troublesome:
+      return "TROUBLESOME";
+    case Rank::Dangerous:
+      return "DANGEROUS";
+    case Rank::Formidable:
+      return "FORMIDABLE";
+    case Rank::Extreme:
+      return "EXTREME";
+    default:
+      return "EPIC";
+  }
+}
+
+int ticksFor(const Rank rank) {
+  switch (rank) {
+    case Rank::Troublesome:
+      return 12;
+    case Rank::Dangerous:
+      return 8;
+    case Rank::Formidable:
+      return 4;
+    case Rank::Extreme:
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+bool addTracker(Trackers& t, const TrackKind kind) {
+  if (t.n >= kTrackers) return false;
+  Tracker k;
+  k.kind = kind;
+  k.size = kind == TrackKind::Clock ? 4 : static_cast<uint8_t>(Rank::Dangerous);
+  // A name not already on screen, if there is one.
+  int names = 0;
+  kind == TrackKind::Clock ? clockNames(names) : trackNames(names);
+  for (int c = 0; c < names; ++c) {
+    bool used = false;
+    for (int i = 0; i < t.n; ++i) used = used || (t.item[i].kind == kind && t.item[i].name == c);
+    if (!used) {
+      k.name = static_cast<uint8_t>(c);
+      break;
+    }
+  }
+  t.item[t.n++] = k;
+  return true;
+}
+
+bool removeTracker(Trackers& t, const int i) {
+  if (i < 0 || i >= t.n) return false;
+  for (int k = i + 1; k < t.n; ++k) t.item[k - 1] = t.item[k];
+  --t.n;
+  return true;
+}
+
+bool isFull(const Tracker& k) { return k.filled >= (k.kind == TrackKind::Clock ? k.size : kTrackTicks); }
+
+bool tickTracker(Trackers& t, const int i, const int dir) {
+  if (i < 0 || i >= t.n || dir == 0) return false;
+  Tracker& k = t.item[i];
+  const int max = k.kind == TrackKind::Clock ? k.size : kTrackTicks;
+  const int step = k.kind == TrackKind::Clock ? 1 : ticksFor(static_cast<Rank>(k.size));
+  int v = k.filled + (dir > 0 ? step : -step);
+  v = v < 0 ? 0 : v > max ? max : v;
+  if (v == k.filled) return false;
+  k.filled = static_cast<uint8_t>(v);
+  k.result = Progress::None;
+  return true;
+}
+
+void cycleSize(Trackers& t, const int i) {
+  if (i < 0 || i >= t.n) return;
+  Tracker& k = t.item[i];
+  if (k.kind == TrackKind::Clock) {
+    k.size = k.size == 4 ? 6 : k.size == 6 ? 8 : 4;
+    if (k.filled > k.size) k.filled = k.size;
+  } else {
+    k.size = static_cast<uint8_t>((k.size + 1) % static_cast<int>(Rank::Count));
+  }
+}
+
+void cycleName(Trackers& t, const int i) {
+  if (i < 0 || i >= t.n) return;
+  int n = 0;
+  t.item[i].kind == TrackKind::Clock ? clockNames(n) : trackNames(n);
+  t.item[i].name = static_cast<uint8_t>((t.item[i].name + 1) % n);
+}
+
+// Ironsworn's progress move: the filled boxes against two challenge dice.
+void progressRoll(Trackers& t, Rng& rng, const int i) {
+  if (i < 0 || i >= t.n || t.item[i].kind != TrackKind::Track) return;
+  Tracker& k = t.item[i];
+  k.dice[0] = static_cast<uint8_t>(rng.below(10) + 1);
+  k.dice[1] = static_cast<uint8_t>(rng.below(10) + 1);
+  const int score = k.filled / 4;
+  const int beat = (score > k.dice[0] ? 1 : 0) + (score > k.dice[1] ? 1 : 0);
+  k.result = beat == 2 ? Progress::Strong : beat == 1 ? Progress::Weak : Progress::Miss;
 }
 
 int serialize(const Table& t, char* out, const int size) {
@@ -307,7 +427,57 @@ int serialize(const Table& t, char* out, const int size) {
   }
   n = std::snprintf(out + used, size - used, "\n");
   if (n < 0 || n >= size - used) return -1;
+  used += n;
+  // Then the clocks and tracks, one line, likewise optional.
+  const Trackers& k = t.trackers;
+  n = std::snprintf(out + used, size - used, "C %d", k.n);
+  if (n < 0 || n >= size - used) return -1;
+  used += n;
+  for (int i = 0; i < k.n; ++i) {
+    const Tracker& c = k.item[i];
+    n = std::snprintf(out + used, size - used, " %d %d %d %d %d %d %d", static_cast<int>(c.kind), c.size, c.filled,
+                      c.name, static_cast<int>(c.result), c.dice[0], c.dice[1]);
+    if (n < 0 || n >= size - used) return -1;
+    used += n;
+  }
+  n = std::snprintf(out + used, size - used, "\n");
+  if (n < 0 || n >= size - used) return -1;
   return used + n;
+}
+
+// The clocks-and-tracks line, if the file has one; a bad line keeps none.
+void parseTrackers(const char*& p, Trackers& out) {
+  while (*p == ' ' || *p == '\n') ++p;
+  if (*p != 'C') return;
+  ++p;
+  Trackers t;
+  long n;
+  if (!num(p, n) || n < 0 || n > kTrackers) return;
+  int clocks = 0;
+  int tracks = 0;
+  clockNames(clocks);
+  trackNames(tracks);
+  for (int i = 0; i < n; ++i) {
+    long v[7];
+    for (long& x : v)
+      if (!num(p, x)) return;
+    Tracker& c = t.item[i];
+    if (v[0] < 0 || v[0] > 1) return;
+    c.kind = static_cast<TrackKind>(v[0]);
+    const bool clock = c.kind == TrackKind::Clock;
+    if (clock ? (v[1] != 4 && v[1] != 6 && v[1] != 8) : (v[1] < 0 || v[1] >= static_cast<long>(Rank::Count))) return;
+    if (v[2] < 0 || v[2] > (clock ? v[1] : kTrackTicks)) return;
+    if (v[3] < 0 || v[3] >= (clock ? clocks : tracks) || v[4] < 0 || v[4] > 3) return;
+    if (v[5] < 0 || v[5] > 10 || v[6] < 0 || v[6] > 10) return;
+    c.size = static_cast<uint8_t>(v[1]);
+    c.filled = static_cast<uint8_t>(v[2]);
+    c.name = static_cast<uint8_t>(v[3]);
+    c.result = static_cast<Progress>(v[4]);
+    c.dice[0] = static_cast<uint8_t>(v[5]);
+    c.dice[1] = static_cast<uint8_t>(v[6]);
+  }
+  t.n = static_cast<uint8_t>(n);
+  out = t;
 }
 
 // The hit-point line, if the file has one; a bad or missing line keeps the defaults.
@@ -391,6 +561,7 @@ bool parse(const char* in, Table& out) {
   }
   if (hasOracle && !parseOracle(p, t.oracle)) return false;
   if (hasOracle) parseHp(p, t.hp);
+  if (hasOracle) parseTrackers(p, t.trackers);
   out = t;
   return true;
 }
