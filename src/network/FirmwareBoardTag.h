@@ -49,16 +49,12 @@
 #error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
 #endif
 
-// Release asset this board's OTA updater requests. The x4pro keeps the plain
-// name: every unit in the field since v1.0.0 asks for the literal
-// "firmware.bin", so renaming its asset would strand them all (see
-// OtaUpdater.cpp). Every board added after that ships with the per-board
-// suffix from day one, so one release can carry one asset per device.
-#if FREEINK_DEVICE_X4PRO
-#define CROSSPOINT_RELEASE_ASSET "firmware.bin"
-#else
+// Release asset this board's OTA updater requests: one per board, so one
+// release carries one asset per device. FORK CHANGE (CrossDeck): CrossPlay's
+// x4pro keeps the plain "firmware.bin" for the units it already has in the
+// field. Those update from CrossPlay's own releases, never from this
+// repository's, so CrossDeck's x4pro takes the suffix like every other board.
 #define CROSSPOINT_RELEASE_ASSET "firmware-" CROSSPOINT_BOARD_NAME ".bin"
-#endif
 
 namespace board_tag {
 

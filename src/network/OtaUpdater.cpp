@@ -42,16 +42,9 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   // or answers nothing with a tag in it (ReleaseSources.h says why). One
   // parser per attempt: a half-fed parser is not reset by feeding it more.
   //
-  // FORK CHANGE: upstream suffixes the asset per board (firmware-x4pro.bin)
-  // because one release feeds many devices. This fork's x4pro asks for the
-  // literal "firmware.bin": every unit in the field since v1.0.0 asks for
-  // that name, and adopting the suffix would strand them -- their updater
-  // would keep finding firmware.bin (and flash it), while a suffixed build
-  // would stop finding anything the moment a release dropped the plain name.
-  // Boards added after that (sticky, ...) use the per-board suffix from day
-  // one; CROSSPOINT_RELEASE_ASSET in FirmwareBoardTag.h encodes both rules,
-  // and host-tests/release pins the workflow to whatever each device asks
-  // for.
+  // Each board asks for its own suffixed asset (firmware-x4pro.bin,
+  // firmware-papermono.bin); CROSSPOINT_RELEASE_ASSET in FirmwareBoardTag.h
+  // says why CrossDeck's x4pro does too where CrossPlay's keeps the plain name.
   bool fetched = false;
   bool tagged = false;
   bool hasFirmware = false;

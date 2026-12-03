@@ -6,7 +6,7 @@
 #
 # A tag like v1.15.1: the same build, published as a GitHub release. The
 # device's Settings -> Check for updates reads this repository's latest release
-# and installs firmware-papermono.bin from it, so the tag must be a higher
+# and installs firmware-papermono.bin (or firmware-x4pro.bin) from it, so the tag must be a higher
 # version than the one on the device.
 name: PaperMono firmware
 
@@ -54,7 +54,7 @@ jobs:
           VERSION=$(sed -n '/^\[crossplay\]/{n;s/^version = //p}' platformio.ini)
           mkdir -p dist
           # board, then the name its updater asks for (FirmwareBoardTag.h)
-          for pair in papermono:firmware-papermono.bin x4pro:firmware.bin; do
+          for pair in papermono:firmware-papermono.bin x4pro:firmware-x4pro.bin; do
             BOARD=${pair%%:*}; OTA=${pair#*:}
             IMG=.pio/build/gh_release_$BOARD
             ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 \
@@ -88,10 +88,10 @@ jobs:
             dist/*-papermono-full.bin
             dist/firmware-papermono.bin
             dist/*-x4pro-full.bin
-            dist/firmware.bin
+            dist/firmware-x4pro.bin
           body: |
             CrossDeck for the M5Stack PaperMono / PaperMono-Lite and the Xteink X4 Pro.
 
             - First install over USB: `*-papermono-full.bin` or `*-x4pro-full.bin` at offset 0x0.
             - Updates: Settings -> Check for updates, or the board's firmware file on the SD card
-              (`firmware-papermono.bin` for the PaperMono, `firmware.bin` for the X4 Pro).
+              (`firmware-papermono.bin` for the PaperMono, `firmware-x4pro.bin` for the X4 Pro).

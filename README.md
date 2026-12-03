@@ -108,7 +108,7 @@ tagged versions are published as
 | `crossdeck-<version>-papermono-full.bin` | First install over USB, written at offset `0x0` |
 | `firmware-papermono.bin` | Updating from the SD card or over Wi-Fi |
 | `crossdeck-<version>-x4pro-full.bin` | X4 Pro: first install over USB, at offset `0x0` |
-| `firmware.bin` | X4 Pro: updating from the SD card or over Wi-Fi |
+| `firmware-x4pro.bin` | X4 Pro: updating from the SD card or over Wi-Fi |
 
 Each device only accepts its own update file, so an X4 Pro will refuse the
 PaperMono's and the other way round.
