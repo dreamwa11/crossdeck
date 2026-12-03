@@ -3,7 +3,7 @@
 // Home's shortcut row: four games or apps one tap from Home, under the menu.
 // Fork-local, drawn into the space Home leaves for it.
 //
-// Two modes, picked in the HOME ROW app: FAVOURITES (the default), the items
+// Two modes, picked in Settings > Display > Home Shortcuts (homerow/): FAVOURITES (the default), the items
 // chosen there in their order; or RECENT, the ones opened most recently. A
 // short RECENT row is topped up from the start of GAMES; a short FAVOURITES row
 // is topped up from what was opened last, or left with empty spots.

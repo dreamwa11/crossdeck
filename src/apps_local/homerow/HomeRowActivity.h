@@ -1,31 +1,29 @@
 #pragma once
 
-// HOME ROW: what the four shortcuts under Home's menu show. Either the
-// favourites picked here, in the order they were picked, or the games and apps
-// opened most recently. See ShelfShortcuts.h.
+// Settings > Display > Home Shortcuts: what the four shortcuts under Home's
+// menu show. Either the favourites picked here, in the order they were picked,
+// or the games and apps opened most recently. See ShelfShortcuts.h. A plain
+// settings list, like the screens around it.
 
-#include <memory>
+#include "../../activities/UiListActivity.h"
 
-#include "../../activities/Activity.h"
-#include "../ui/ToyboxScreen.h"
-
-class HomeRowActivity final : public Activity {
+class HomeRowActivity final : public UiListActivity {
  public:
-  // Opened from Settings, Back returns there rather than to the shelf.
-  HomeRowActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool fromSettings = false)
-      : Activity("HomeRow", renderer, mappedInput), fromSettings(fromSettings) {}
-  static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
-
-  void onEnter() override;
-  void loop() override;
-  void render(RenderLock&&) override;
+  HomeRowActivity(GfxRenderer& renderer, MappedInputManager& input) : UiListActivity("HomeRow", renderer, input) {}
 
  private:
-  void leave();
+  static constexpr int kMaxRows = 40;
+  static constexpr int kNameBytes = 24;
 
-  bool fromSettings;
-  int page = 0;
-  char note[64] = "";
-  toybox::Interactions interactions;
-  bool interactionsReady = false;
+  freeink::ui::ListItem rows[kMaxRows]{};
+  char names[kMaxRows][kNameBytes] = {};
+  bool full = false;  // the last tap tried a fifth favourite
+
+  // Rows above the games and apps: the mode, and in favourites mode what an
+  // empty spot shows.
+  int settingRows() const;
+  int listCount() const override;
+  const char* headerTitle() const override;
+  void buildScreen(UiScreen& screen) override;
+  void activateIndex(int index) override;
 };

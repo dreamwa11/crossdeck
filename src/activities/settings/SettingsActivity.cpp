@@ -393,7 +393,7 @@ void SettingsActivity::toggleCurrentSetting() {
         return;
       }
       case SettingAction::HomeRow: {
-        auto activity = makeUniqueNoThrow<HomeRowActivity>(renderer, mappedInput, true);
+        auto activity = makeUniqueNoThrow<HomeRowActivity>(renderer, mappedInput);
         if (!activity) {
           LOG_ERR("SET", "OOM: Home row");
           return;
