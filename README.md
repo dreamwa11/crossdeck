@@ -17,8 +17,8 @@
 
 ![CrossDeck on the M5Stack PaperMono: Home, Tabletop, the oracle, clocks and tracks, hit points and Pyramid](docs/images/crossdeck/screens.png)
 
-CrossDeck is firmware for the **M5Stack PaperMono**, a small e-ink device
-with a 480 × 800 touch screen. It is a fork of
+CrossDeck is firmware for the **M5Stack PaperMono** and the **Xteink X4 Pro**,
+small e-ink devices with a 480 × 800 touch screen. It is a fork of
 [CrossPlay](https://github.com/ma-r-s/crossplay), which is itself built on the
 [CrossPoint](https://crosspointreader.com/) e-reader, and it keeps both: the
 reader, the library and the file transfer all still work.
@@ -98,8 +98,8 @@ GitHub Pages).
 
 ## Install it
 
-CrossDeck is for the **M5Stack PaperMono and PaperMono-Lite**. Each push builds
-the firmware on GitHub Actions (the images are attached to each run), and
+CrossDeck is for the **M5Stack PaperMono and PaperMono-Lite** and the
+**Xteink X4 Pro**. Each push builds both firmwares on GitHub Actions (the images are attached to each run), and
 tagged versions are published as
 [releases](https://github.com/dreamwa11/crossdeck/releases):
 
@@ -107,6 +107,11 @@ tagged versions are published as
 | --- | --- |
 | `crossdeck-<version>-papermono-full.bin` | First install over USB, written at offset `0x0` |
 | `firmware-papermono.bin` | Updating from the SD card or over Wi-Fi |
+| `crossdeck-<version>-x4pro-full.bin` | X4 Pro: first install over USB, at offset `0x0` |
+| `firmware.bin` | X4 Pro: updating from the SD card or over Wi-Fi |
+
+Each device only accepts its own update file, so an X4 Pro will refuse the
+PaperMono's and the other way round.
 
 To put the PaperMono into download mode, hold the power button for about two
 seconds until the red LED flashes, then release it.
@@ -118,7 +123,7 @@ Flashing replaces the firmware, not the SD card: books, reading positions and
 settings stay where they are.
 
 > CrossDeck has so far only been run in the simulator. If you have a PaperMono
-> and try it, please [say how it went](https://github.com/dreamwa11/crossdeck/issues),
+> or an X4 Pro and try it, please [say how it went](https://github.com/dreamwa11/crossdeck/issues),
 > whatever happened.
 
 ## Build it

@@ -1,6 +1,7 @@
-# Builds CrossPlay + Scoundrel for the M5Stack PaperMono / PaperMono-Lite.
+# Builds CrossDeck for the M5Stack PaperMono / PaperMono-Lite and the Xteink
+# X4 Pro: the same firmware, two boards.
 #
-# Every push to main: host tests for Scoundrel, then the release firmware.
+# Every push to main: host tests for Scoundrel, then both release images.
 # The images are attached to the run as an artifact (Actions -> the run -> Artifacts).
 #
 # A tag like v1.15.1: the same build, published as a GitHub release. The
@@ -44,35 +45,39 @@ jobs:
       - name: Scoundrel and Lobo rules tests
         run: ./host-tests/scoundrel/run.sh && ./host-tests/lobo/run.sh && ./host-tests/severance/run.sh 100
 
-      - name: Build the PaperMono release image
-        run: pio run -e gh_release_papermono
+      - name: Build the release images
+        run: pio run -e gh_release_papermono -e gh_release_x4pro
 
-      - name: Merge the full image and check it
+      - name: Merge the full images and check them
         run: |
           set -e
-          IMG=.pio/build/gh_release_papermono
           VERSION=$(sed -n '/^\[crossplay\]/{n;s/^version = //p}' platformio.ini)
           mkdir -p dist
-          ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 \
-            merge-bin --format raw -o "dist/crossdeck-$VERSION-papermono-full.bin" \
-            -fm keep -fs keep -ff keep \
-            0x0 $IMG/bootloader.bin 0x8000 $IMG/partitions.bin 0x10000 $IMG/firmware.bin
-          cp $IMG/firmware.bin dist/firmware-papermono.bin
-          cp $IMG/firmware.elf "dist/crossdeck-$VERSION-papermono.elf"
-          # A merged image that is not merged looks exactly like the app image.
-          python3 - "dist/crossdeck-$VERSION-papermono-full.bin" <<'PY'
+          # board, then the name its updater asks for (FirmwareBoardTag.h)
+          for pair in papermono:firmware-papermono.bin x4pro:firmware.bin; do
+            BOARD=${pair%%:*}; OTA=${pair#*:}
+            IMG=.pio/build/gh_release_$BOARD
+            ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 \
+              merge-bin --format raw -o "dist/crossdeck-$VERSION-$BOARD-full.bin" \
+              -fm keep -fs keep -ff keep \
+              0x0 $IMG/bootloader.bin 0x8000 $IMG/partitions.bin 0x10000 $IMG/firmware.bin
+            cp $IMG/firmware.bin "dist/$OTA"
+            cp $IMG/firmware.elf "dist/crossdeck-$VERSION-$BOARD.elf"
+            # A merged image that is not merged looks exactly like the app image.
+            python3 - "dist/crossdeck-$VERSION-$BOARD-full.bin" <<'PY'
           import sys
           d = open(sys.argv[1], 'rb').read()
           for off, want, what in [(0, 'e903', 'bootloader'), (0x8000, 'aa50', 'partition table'), (0x10000, 'e907', 'app')]:
               got = d[off:off + 2].hex()
               assert got == want, f'{what} at {hex(off)}: expected {want}, got {got}'
-          print('full image ok')
+          print(sys.argv[1], 'ok')
           PY
+          done
           ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: papermono-firmware
+          name: crossdeck-firmware
           path: dist/
 
       - name: Publish the release
@@ -82,8 +87,11 @@ jobs:
           files: |
             dist/*-papermono-full.bin
             dist/firmware-papermono.bin
+            dist/*-x4pro-full.bin
+            dist/firmware.bin
           body: |
-            CrossPlay with Scoundrel for the M5Stack PaperMono and PaperMono-Lite.
+            CrossDeck for the M5Stack PaperMono / PaperMono-Lite and the Xteink X4 Pro.
 
-            - First install over USB: `*-papermono-full.bin` at offset 0x0.
-            - Updates: Settings -> Check for updates, or `firmware-papermono.bin` on the SD card.
+            - First install over USB: `*-papermono-full.bin` or `*-x4pro-full.bin` at offset 0x0.
+            - Updates: Settings -> Check for updates, or the board's firmware file on the SD card
+              (`firmware-papermono.bin` for the PaperMono, `firmware.bin` for the X4 Pro).
