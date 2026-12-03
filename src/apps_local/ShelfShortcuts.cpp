@@ -3,9 +3,13 @@
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 
+#include <HalStorage.h>
+
 #include <cstdio>
+#include <cstring>
 
 #include "Shelf.h"
+#include "ShelfState.h"
 #include "ui/ToyboxFonts.h"
 #include "ui/ToyboxTheme.h"
 #include "ui/ToyboxTokens.h"
@@ -30,15 +34,94 @@ struct Tile {
 Tile tiles[kMax];
 int nTiles = 0;
 
-// Recent items first, then GAMES from the top, never the same item twice.
+constexpr char kPath[] = "/.crosspoint/shelf-favorites.cfg";
+constexpr int kTitleBytes = shelf::MAX_ITEM_TITLE + 1;
+bool loaded = false;
+bool favMode = true;
+char favs[kFavorites][kTitleBytes] = {};
+int nFavs = 0;
+
+void ensureLoaded() {
+  if (loaded) return;
+  loaded = true;
+  // Nothing on the card yet: favourites, Tabletop first.
+  static const char* const kDefaults[] = {"TABLETOP", "PYRAMID", "SCOUNDREL", "LOBO"};
+  for (const char* d : kDefaults) std::snprintf(favs[nFavs++], kTitleBytes, "%s", d);
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kPath)) return;
+  char buffer[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
+  if (Storage.readFileToBuffer(kPath, buffer, sizeof(buffer) - 1) == 0) return;
+  char* line = buffer;
+  char* end = std::strchr(line, '\n');
+  if (end) *end = '\0';
+  favMode = std::strcmp(line, "recent") != 0;
+  nFavs = 0;
+  for (line = end ? end + 1 : nullptr; line && *line && nFavs < kFavorites;) {
+    end = std::strchr(line, '\n');
+    if (end) *end = '\0';
+    if (*line) std::snprintf(favs[nFavs++], kTitleBytes, "%s", line);
+    line = end ? end + 1 : nullptr;
+  }
+#endif
+}
+
+void store() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  char out[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
+  int used = std::snprintf(out, sizeof(out), "%s\n", favMode ? "favorites" : "recent");
+  for (int i = 0; i < nFavs; ++i) used += std::snprintf(out + used, sizeof(out) - used, "%s\n", favs[i]);
+  Storage.writeFile(kPath, String(out));
+#endif
+}
+
+bool findTitle(const char* title, int& folder, int& item) {
+  for (int f = 0; f < shelf::folderCount(); ++f) {
+    const shelf::Folder& fo = shelf::folders()[f];
+    for (int i = 0; i < fo.count; ++i) {
+      if (std::strcmp(fo.items[i].title, title) == 0) {
+        folder = f;
+        item = i;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool seenIn(const int* folders, const int* items, const int n, const int f, const int i) {
+  for (int k = 0; k < n; ++k)
+    if (folders[k] == f && items[k] == i) return true;
+  return false;
+}
+
+// Favourites first when that is the mode, then what was opened last, then
+// GAMES from the top; never the same item twice, never a hidden one.
 int pick(int* folders, int* items) {
-  int n = shelf::recentItems(folders, items, kMax);
+  ensureLoaded();
+  int n = 0;
+  if (favMode) {
+    for (int k = 0; k < nFavs && n < kMax; ++k) {
+      int f = 0;
+      int i = 0;
+      if (findTitle(favs[k], f, i) && !shelf::isHidden(f, i) && !seenIn(folders, items, n, f, i)) {
+        folders[n] = f;
+        items[n] = i;
+        ++n;
+      }
+    }
+  }
+  int rf[kMax];
+  int ri[kMax];
+  const int recent = shelf::recentItems(rf, ri, kMax);
+  for (int k = 0; k < recent && n < kMax; ++k) {
+    if (seenIn(folders, items, n, rf[k], ri[k])) continue;
+    folders[n] = rf[k];
+    items[n] = ri[k];
+    ++n;
+  }
   const shelf::Folder& games = shelf::folders()[0];
   for (int i = 0; i < games.count && n < kMax; ++i) {
-    if (shelf::isHidden(0, i)) continue;
-    bool seen = false;
-    for (int k = 0; k < n; ++k) seen = seen || (folders[k] == 0 && items[k] == i);
-    if (seen) continue;
+    if (shelf::isHidden(0, i) || seenIn(folders, items, n, 0, i)) continue;
     folders[n] = 0;
     items[n] = i;
     ++n;
@@ -126,6 +209,49 @@ bool hit(const int x, const int y, int& folder, int& item) {
     }
   }
   return false;
+}
+
+bool favoritesMode() {
+  ensureLoaded();
+  return favMode;
+}
+
+void setFavoritesMode(const bool on) {
+  ensureLoaded();
+  if (favMode == on) return;
+  favMode = on;
+  store();
+}
+
+int favoriteCount() {
+  ensureLoaded();
+  return nFavs;
+}
+
+const char* favoriteTitle(const int i) {
+  ensureLoaded();
+  return i >= 0 && i < nFavs ? favs[i] : "";
+}
+
+int favoriteIndex(const char* title) {
+  ensureLoaded();
+  for (int i = 0; i < nFavs; ++i)
+    if (std::strcmp(favs[i], title) == 0) return i;
+  return -1;
+}
+
+bool toggleFavorite(const char* title) {
+  ensureLoaded();
+  const int at = favoriteIndex(title);
+  if (at >= 0) {
+    for (int i = at + 1; i < nFavs; ++i) std::memcpy(favs[i - 1], favs[i], kTitleBytes);
+    --nFavs;
+  } else {
+    if (nFavs >= kFavorites) return false;
+    std::snprintf(favs[nFavs++], kTitleBytes, "%s", title);
+  }
+  store();
+  return true;
 }
 
 }  // namespace shelfshortcuts

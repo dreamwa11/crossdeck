@@ -76,8 +76,9 @@ want can be hidden from the lists on the device.
 
 ### Made for one hand and a quick look
 
-- **Home shortcuts**: the four games or apps you opened last sit under the
-  Home menu, one tap away.
+- **Home shortcuts**: four games or apps sit under the Home menu, one tap
+  away. Pick your favourites in APPS > HOME ROW (Tabletop comes first out of
+  the box), or switch the row to the ones you opened most recently.
 - **Everything saves**: leave any game or tool mid-way and it is there when
   you come back, even after the device sleeps.
 - **Black and white by design**: hearts and diamonds are drawn as outlines,
