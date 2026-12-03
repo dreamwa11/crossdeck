@@ -38,6 +38,7 @@ constexpr char kPath[] = "/.crosspoint/shelf-favorites.cfg";
 constexpr int kTitleBytes = shelf::MAX_ITEM_TITLE + 1;
 bool loaded = false;
 bool favMode = true;
+bool fill = true;
 char favs[kFavorites][kTitleBytes] = {};
 int nFavs = 0;
 
@@ -54,7 +55,8 @@ void ensureLoaded() {
   char* line = buffer;
   char* end = std::strchr(line, '\n');
   if (end) *end = '\0';
-  favMode = std::strcmp(line, "recent") != 0;
+  favMode = std::strncmp(line, "recent", 6) != 0;
+  fill = std::strstr(line, "empty") == nullptr;
   nFavs = 0;
   for (line = end ? end + 1 : nullptr; line && *line && nFavs < kFavorites;) {
     end = std::strchr(line, '\n');
@@ -68,7 +70,7 @@ void ensureLoaded() {
 void store() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   char out[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
-  int used = std::snprintf(out, sizeof(out), "%s\n", favMode ? "favorites" : "recent");
+  int used = std::snprintf(out, sizeof(out), "%s %s\n", favMode ? "favorites" : "recent", fill ? "fill" : "empty");
   for (int i = 0; i < nFavs; ++i) used += std::snprintf(out + used, sizeof(out) - used, "%s\n", favs[i]);
   Storage.writeFile(kPath, String(out));
 #endif
@@ -110,6 +112,7 @@ int pick(int* folders, int* items) {
       }
     }
   }
+  if (favMode && !fill) return n;
   int rf[kMax];
   int ri[kMax];
   const int recent = shelf::recentItems(rf, ri, kMax);
@@ -220,6 +223,18 @@ void setFavoritesMode(const bool on) {
   ensureLoaded();
   if (favMode == on) return;
   favMode = on;
+  store();
+}
+
+bool fillEmpty() {
+  ensureLoaded();
+  return fill;
+}
+
+void setFillEmpty(const bool on) {
+  ensureLoaded();
+  if (fill == on) return;
+  fill = on;
   store();
 }
 

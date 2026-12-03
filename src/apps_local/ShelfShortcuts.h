@@ -4,12 +4,12 @@
 // Fork-local, drawn into the space Home leaves for it.
 //
 // Two modes, picked in the HOME ROW app: FAVOURITES (the default), the items
-// chosen there in their order; or RECENT, the ones opened most recently. Either
-// way a short row is topped up from what was opened last, then from the start
-// of GAMES.
+// chosen there in their order; or RECENT, the ones opened most recently. A
+// short RECENT row is topped up from the start of GAMES; a short FAVOURITES row
+// is topped up from what was opened last, or left with empty spots.
 //
 // Kept in /.crosspoint/shelf-favorites.cfg: "favorites" or "recent" on the
-// first line, then a favourite's title per line. Titles, not rows, for the
+// first line, then "fill" or "empty" after a space, then a favourite's title per line. Titles, not rows, for the
 // reason ShelfHidden.h gives. No file means favourites, starting with Tabletop.
 
 class GfxRenderer;
@@ -26,6 +26,9 @@ bool hit(int x, int y, int& folder, int& item);
 constexpr int kFavorites = 4;
 bool favoritesMode();
 void setFavoritesMode(bool on);
+// Whether favourites mode fills its empty spots with recent items.
+bool fillEmpty();
+void setFillEmpty(bool on);
 int favoriteCount();
 const char* favoriteTitle(int i);
 // Where `title` stands among the favourites, 0-based, or -1.

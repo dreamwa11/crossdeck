@@ -19,7 +19,7 @@ namespace fui = freeink::ui;
 using pk::Face;
 using pk::rect;
 
-enum : fui::ActionId { ActionMode = 1, ActionToggle, ActionPage, ActionBack };
+enum : fui::ActionId { ActionMode = 1, ActionFill, ActionToggle, ActionPage, ActionBack };
 
 constexpr int kRowH = 56;
 constexpr int kRowGap = 6;
@@ -97,6 +97,9 @@ void HomeRowActivity::loop() {
     case ActionMode:
       shelfshortcuts::setFavoritesMode(event.value == 1);
       break;
+    case ActionFill:
+      shelfshortcuts::setFillEmpty(event.value == 1);
+      break;
     case ActionToggle: {
       Entry all[64];
       const int n = entries(all, 64);
@@ -143,8 +146,17 @@ void HomeRowActivity::render(RenderLock&&) {
   const int half = (w - 2 * m - 10) / 2;
   pk::button(screen, rect(m, 90, half, 52), "FAVOURITES", ActionMode, fav, 1);
   pk::button(screen, rect(w - m - half, 90, half, 52), "MOST RECENT", ActionMode, !fav, 0);
-  pk::say(screen, rect(m, 150, w - 2 * m, 30), fav ? "TAP UP TO FOUR. THE NUMBER IS THE SPOT." : "YOUR PICKS WAIT FOR WHEN YOU SWITCH BACK.",
-          Face::Tile, fui::TextAlign::Left);
+  if (fav) {
+    // What a spot with no favourite in it shows.
+    const bool fill = shelfshortcuts::fillEmpty();
+    const int chip = 112;
+    pk::say(screen, rect(m, 148, w - 2 * m - 2 * chip - 10, 40), "EMPTY SPOTS", Face::Tile, fui::TextAlign::Left);
+    pk::button(screen, rect(w - m - 2 * chip - 8, 148, chip, 40), "RECENT", ActionFill, fill, 1);
+    pk::button(screen, rect(w - m - chip, 148, chip, 40), "EMPTY", ActionFill, !fill, 0);
+  } else {
+    pk::say(screen, rect(m, 150, w - 2 * m, 30), "YOUR PICKS WAIT FOR WHEN YOU SWITCH BACK.", Face::Tile,
+            fui::TextAlign::Left);
+  }
 
   Entry all[64];
   const int n = entries(all, 64);
