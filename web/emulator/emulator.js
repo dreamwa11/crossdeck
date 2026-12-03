@@ -106,10 +106,15 @@
   var SCANCODE = {
     down: 81,
     up: 82,
+    // The simulator's Home key (SDL_SCANCODE_H): the X4 Pro build this runs
+    // has a Home key, so Home is a key press here, not a swipe.
+    home: 11,
   };
   var KEYS = {
     ArrowDown: SCANCODE.down,
     ArrowUp: SCANCODE.up,
+    KeyH: SCANCODE.home,
+    Home: SCANCODE.home,
   };
 
   function boot(mount, options) {
@@ -374,28 +379,10 @@
       injectTouch(2, to, y);
     }
 
-    // Home has no key on this device either: it is an up-swipe from the bottom
-    // edge (MappedInputManager::wasHomeGesture), mirrored from Back's swipe.
-    function swipeHome() {
-      if (!injectTouch) return;
-      var x = Math.round(logicalW / 2);
-      var steps = 8;
-      var from = Math.round(logicalH * 0.97);
-      var to = Math.round(logicalH * 0.45);
-      injectTouch(0, x, from);
-      for (var i = 1; i <= steps; i++) {
-        injectTouch(1, x, Math.round(from + ((to - from) * i) / steps));
-      }
-      injectTouch(2, x, to);
-    }
-    // Keyboard, while the device has focus: Home or H for Home, Escape or
-    // Backspace for Back.
+    // Escape and Backspace do Back's swipe, while the device has focus.
     window.addEventListener("keydown", function (e) {
       if (e.repeat || !hasFocus()) return;
-      if (e.key === "Home" || e.key === "h" || e.key === "H") {
-        e.preventDefault();
-        swipeHome();
-      } else if (e.key === "Escape" || e.key === "Backspace") {
+      if (e.key === "Escape" || e.key === "Backspace") {
         e.preventDefault();
         swipeBack();
       }
@@ -508,7 +495,6 @@
               canvas: canvas,
               bindButton: bindButton,
               swipeBack: swipeBack,
-              swipeHome: swipeHome,
               scancodes: SCANCODE,
               // Raw touch injection in logical panel pixels (phase 0 down,
               // 1 move, 2 up), for pages that drive the device from script:

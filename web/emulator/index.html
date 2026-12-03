@@ -90,8 +90,7 @@ window.addEventListener('unhandledrejection', function (e) { deviceLog.push('rej
   }).then(function (device) {
     // Back on the device is a swipe in from the left edge; the button does that swipe.
     document.getElementById('back').addEventListener('click', device.swipeBack);
-    // Home is a swipe up from the bottom edge; the button does that swipe.
-    document.getElementById('home').addEventListener('click', device.swipeHome);
+    device.bindButton(document.getElementById('home'), device.scancodes.home);
     device.bindButton(document.getElementById('up'), device.scancodes.up);
     device.bindButton(document.getElementById('down'), device.scancodes.down);
   }).catch(function (e) {
