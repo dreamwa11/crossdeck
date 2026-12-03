@@ -718,8 +718,9 @@ void readingCard(toybox::Screen& screen, const fui::Rect& r, const tt::Oracle& o
   tt::title(last, t, sizeof(t));
   tt::body(last, b, sizeof(b));
   tt::meta(last, m, sizeof(m));
-  if (tt::named(last)) {
-    const char* kind = tt::kindName(static_cast<tt::Kind>(last.kind));
+  const bool engine = tt::isEngine(static_cast<tt::Genre>(last.genre));
+  if (tt::named(last) || (engine && last.kind != 0)) {
+    const char* kind = engine ? tt::engineKindName(last) : tt::kindName(static_cast<tt::Kind>(last.kind));
     sayGrey(screen, rect(in.x, r.y + 12, widthOf(screen, kind, Face::Tile) + 2, 22), kind, Face::Tile);
   }
   const Face tf = fit(screen, t, in.width, {Face::Large, Face::Display, Face::Ui});
@@ -787,6 +788,46 @@ void buildOracle(toybox::Screen& screen, const tt::Table& t) {
   // The answer, then a row to ask and a grid to roll, then the last two.
   readingCard(screen, rect(x, 96, cw, 244), o);
   label(screen, 352, "ASK");
+  const tt::Reading* last = o.len ? &o.log[o.len - 1] : nullptr;
+  if (o.genre == tt::Genre::OnePage) {
+    // Likely, even, unlikely and HOW; then its twelve tables, four rows of three.
+    constexpr int kGap = 8;
+    const int ow = (cw - 3 * kGap) / 4;
+    for (int i = 0; i < 4; ++i) {
+      const bool on = last && last->genre == static_cast<uint8_t>(tt::Genre::OnePage) &&
+                      (i == 3 ? last->kind == static_cast<uint8_t>(tt::Opse::How)
+                              : last->kind == 0 && last->odds == i);
+      key(screen, rect(x + i * (ow + kGap), 378, ow, 52), i == 3 ? "HOW" : tt::opseOddsName(i), on, ActionAsk, i);
+    }
+    label(screen, 444, "ROLL");
+    const int gw3 = (cw - 2 * kGap) / 3;
+    for (int k = static_cast<int>(tt::Opse::Scene); k < tt::kOpseKinds; ++k) {
+      const int i = k - static_cast<int>(tt::Opse::Scene);
+      key(screen, rect(x + (i % 3) * (gw3 + kGap), 470 + (i / 3) * (42 + kGap), gw3, 42),
+          tt::opseKindName(static_cast<tt::Opse>(k)), false, ActionConsult, k);
+    }
+    bottomBar(screen, "LOG", ActionLog, "AGAIN", ActionAgain, o.len > 0);
+    return;
+  }
+  if (o.genre == tt::Genre::Recluse) {
+    // Three odds, then how to read the dice.
+    constexpr int kGap = 8;
+    const int ow = (cw - 2 * kGap) / 3;
+    for (int i = 0; i < tt::kRecluseOdds; ++i) {
+      const bool on = last && last->genre == static_cast<uint8_t>(tt::Genre::Recluse) && last->odds == i;
+      key(screen, rect(x + i * (ow + kGap), 378, ow, 52), tt::recluseOddsName(i), on, ActionAsk, i);
+    }
+    label(screen, 444, "HOW IT READS");
+    prose(screen, rect(x, 470, cw, 160),
+          "White over black is yes, black over white is no. Both 4 or more: and. Both 3 or less: but. "
+          "Equal dice: the question is wrong.",
+          Face::Button, 5);
+    for (int i = 0; i < 2 && i + 1 < o.len; ++i) {
+      logLine(screen, rect(x, 643 + i * 30, cw, 30), o.log[o.len - 2 - i], Face::Button);
+    }
+    bottomBar(screen, "LOG", ActionLog, "AGAIN", ActionAgain, o.len > 0);
+    return;
+  }
   oddsRow(screen, o, 378, 52);
   label(screen, 444, "ROLL");
   tableGrid(screen, 470, 3, 46);
@@ -854,7 +895,9 @@ int logEntry(toybox::Screen& screen, const tt::Reading& rd, const int x, const i
   tt::meta(rd, m, sizeof(m));
   if (draw) {
     char line[96];
-    if (tt::named(rd) || static_cast<tt::Kind>(rd.kind) == tt::Kind::Ask) {
+    if (tt::isEngine(static_cast<tt::Genre>(rd.genre))) {
+      std::snprintf(line, sizeof(line), "%s  %s", tt::engineKindName(rd), t);
+    } else if (tt::named(rd) || static_cast<tt::Kind>(rd.kind) == tt::Kind::Ask) {
       std::snprintf(line, sizeof(line), "%s  %s", tt::kindName(static_cast<tt::Kind>(rd.kind)), t);
     } else {
       std::snprintf(line, sizeof(line), "%s", t);

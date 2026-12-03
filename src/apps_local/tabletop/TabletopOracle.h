@@ -18,9 +18,11 @@ struct Rng;
 enum class Odds : uint8_t { Small = 0, Unlikely, Even, Likely, Sure, Count };
 constexpr int kOddsKinds = static_cast<int>(Odds::Count);
 
-// Which tables a reading draws on: Ironsworn and Delve, Starforged, or this
-// app's own small-town mystery tables.
-enum class Genre : uint8_t { Fantasy = 0, SciFi, Mystery, Count };
+// Which tables a reading draws on: Ironsworn and Delve, Starforged, this
+// app's own small-town mystery tables, or another engine altogether: the One
+// Page Solo Engine or Recluse (TabletopEngines.h).
+enum class Genre : uint8_t { Fantasy = 0, SciFi, Mystery, OnePage, Recluse, Count };
+inline bool isEngine(Genre g) { return g == Genre::OnePage || g == Genre::Recluse; }
 constexpr int kGenres = static_cast<int>(Genre::Count);
 
 enum class Kind : uint8_t { Ask = 0, Spark, Detail, Person, Place, Danger, Chance, Twist, Clue, Fight, Count };

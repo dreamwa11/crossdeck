@@ -144,18 +144,49 @@ void TabletopActivity::loop() {
       goTo(screen == ui::Screen::OracleLog ? ui::Screen::Oracle : ui::Screen::Menu);
       return;
     case ui::ActionAsk:
+      // The odds row means each engine's own odds; the One Page Solo
+      // Engine's fourth chip is HOW.
+      if (table.oracle.genre == tt::Genre::OnePage) {
+        if (event.value < 0 || event.value > tt::kOpseOdds) return;
+        tt::consultOpse(table.oracle, table.rng, event.value == tt::kOpseOdds ? tt::Opse::How : tt::Opse::Ask,
+                        event.value);
+        break;
+      }
+      if (table.oracle.genre == tt::Genre::Recluse) {
+        if (event.value < 0 || event.value >= tt::kRecluseOdds) return;
+        tt::consultRecluse(table.oracle, table.rng, event.value);
+        break;
+      }
       if (event.value < 0 || event.value >= tt::kOddsKinds) return;
       table.oracle.odds = static_cast<tt::Odds>(event.value);
       tt::consult(table.oracle, table.rng, tt::Kind::Ask);
       break;
     case ui::ActionConsult:
-      if (event.value < 0 || event.value >= tt::kKinds) return;
+      if (table.oracle.genre == tt::Genre::OnePage) {
+        if (event.value < 0 || event.value >= tt::kOpseKinds) return;
+        tt::consultOpse(table.oracle, table.rng, static_cast<tt::Opse>(event.value), 1);
+        break;
+      }
+      if (tt::isEngine(table.oracle.genre) || event.value < 0 || event.value >= tt::kKinds) return;
       tt::consult(table.oracle, table.rng, static_cast<tt::Kind>(event.value));
       break;
-    case ui::ActionAgain:
+    case ui::ActionAgain: {
+      // The last reading again, from its own engine and genre.
       if (table.oracle.len == 0) return;
-      tt::consult(table.oracle, table.rng, static_cast<tt::Kind>(table.oracle.log[table.oracle.len - 1].kind));
+      const tt::Reading last = table.oracle.log[table.oracle.len - 1];
+      const tt::Genre lastGenre = static_cast<tt::Genre>(last.genre);
+      if (lastGenre == tt::Genre::OnePage) {
+        tt::consultOpse(table.oracle, table.rng, static_cast<tt::Opse>(last.kind), last.odds);
+      } else if (lastGenre == tt::Genre::Recluse) {
+        tt::consultRecluse(table.oracle, table.rng, last.odds);
+      } else {
+        const tt::Genre now = table.oracle.genre;
+        table.oracle.genre = lastGenre;
+        tt::consult(table.oracle, table.rng, static_cast<tt::Kind>(last.kind));
+        table.oracle.genre = now;
+      }
       break;
+    }
     case ui::ActionGenre:
       table.oracle.genre = static_cast<tt::Genre>((static_cast<int>(table.oracle.genre) + 1) % tt::kGenres);
       break;

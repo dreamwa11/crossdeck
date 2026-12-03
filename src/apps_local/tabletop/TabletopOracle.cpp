@@ -7,6 +7,7 @@
 
 #include "OracleTables.h"
 #include "TabletopCore.h"
+#include "TabletopEngines.h"
 
 namespace tabletop {
 
@@ -17,7 +18,7 @@ namespace ot = oracle_tables;
 constexpr int kChance[kOddsKinds] = {10, 25, 50, 75, 90};
 constexpr const char* kOddsName[kOddsKinds] = {"Small chance", "Unlikely", "50/50", "Likely", "Almost certain"};
 constexpr const char* kOddsShort[kOddsKinds] = {"SMALL", "UNLIKELY", "50/50", "LIKELY", "SURE"};
-constexpr const char* kGenreName[kGenres] = {"FANTASY", "SCI-FI", "MYSTERY"};
+constexpr const char* kGenreName[kGenres] = {"FANTASY", "SCI-FI", "MYSTERY", "ONE PAGE", "RECLUSE"};
 constexpr const char* kKindName[kKinds] = {"ASK",    "SPARK",  "DETAIL", "PERSON", "PLACE",
                                            "DANGER", "CHANCE", "TWIST",  "CLUE",   "FIGHT"};
 
@@ -274,14 +275,21 @@ Answer answerOf(const Reading& r) {
 }
 
 bool named(const Reading& r) {
+  if (isEngine(static_cast<Genre>(r.genre))) return false;
   const Kind k = static_cast<Kind>(r.kind);
   return k == Kind::Spark || k == Kind::Detail || k == Kind::Person || k == Kind::Place;
 }
 
-bool hasEvent(const Reading& r) { return r.roll < 100 && r.roll % 11 == 0; }
+bool hasEvent(const Reading& r) {
+  return !isEngine(static_cast<Genre>(r.genre)) && r.roll < 100 && r.roll % 11 == 0;
+}
 
 void title(const Reading& r, char* out, const int size) {
   out[0] = '\0';
+  if (isEngine(static_cast<Genre>(r.genre))) {
+    engineTitle(r, out, size);
+    return;
+  }
   const uint8_t* p = r.pick;
   const Set& set = setOf(r.genre);
   const bool sf = r.genre == static_cast<uint8_t>(Genre::SciFi);
@@ -340,6 +348,10 @@ void title(const Reading& r, char* out, const int size) {
 
 void body(const Reading& r, char* out, const int size) {
   out[0] = '\0';
+  if (isEngine(static_cast<Genre>(r.genre))) {
+    engineBody(r, out, size);
+    return;
+  }
   const uint8_t* p = r.pick;
   const Set& set = setOf(r.genre);
   const bool sf = r.genre == static_cast<uint8_t>(Genre::SciFi);
@@ -478,6 +490,10 @@ void body(const Reading& r, char* out, const int size) {
 
 void brief(const Reading& r, char* out, const int size) {
   out[0] = '\0';
+  if (isEngine(static_cast<Genre>(r.genre))) {
+    engineBrief(r, out, size);
+    return;
+  }
   char t[64];
   title(r, t, sizeof(t));
   const bool sf = r.genre == static_cast<uint8_t>(Genre::SciFi);
@@ -520,6 +536,10 @@ void brief(const Reading& r, char* out, const int size) {
 
 void meta(const Reading& r, char* out, const int size) {
   out[0] = '\0';
+  if (isEngine(static_cast<Genre>(r.genre))) {
+    engineMeta(r, out, size);
+    return;
+  }
   if (static_cast<Kind>(r.kind) != Kind::Ask) return;
   char roll[8];
   std::snprintf(roll, sizeof(roll), "%d", r.roll);
@@ -576,7 +596,13 @@ bool parseOracle(const char*& p, Oracle& o) {
     long v[3 + kPicks];
     for (long& x : v)
       if (!num(x) || x < 0 || x > 255) return false;
-    if (v[0] >= kKinds || v[1] >= kOddsKinds || v[2] < 1 || v[2] > 100) return false;
+    if (isEngine(static_cast<Genre>(g))) {
+      // An engine's own kinds and odds; roll is 1, or 2 when a joker came up.
+      const long kinds = g == static_cast<long>(Genre::OnePage) ? kOpseKinds : 1;
+      if (v[0] >= kinds || v[1] >= 3 || v[2] < 1 || v[2] > 2) return false;
+    } else if (v[0] >= kKinds || v[1] >= kOddsKinds || v[2] < 1 || v[2] > 100) {
+      return false;
+    }
     r.genre = static_cast<uint8_t>(g);
     r.kind = static_cast<uint8_t>(v[0]);
     r.odds = static_cast<uint8_t>(v[1]);

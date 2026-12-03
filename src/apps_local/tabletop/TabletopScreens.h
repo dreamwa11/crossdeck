@@ -14,6 +14,7 @@
 
 #include "../ui/ToyboxScreen.h"
 #include "TabletopCore.h"
+#include "TabletopEngines.h"
 
 namespace tabletopui {
 

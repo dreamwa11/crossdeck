@@ -66,6 +66,19 @@ unofficial fan version. Its suits and joker are Tabletop's game-icons.net
 drawings (CC BY 3.0), drawn at its card sizes by
 `tools_local/jokerjail/gen_jj_art.py`.
 
+**Tabletop's other oracle engines** (`src/apps_local/tabletop/TabletopEngines.cpp`):
+
+- The **One Page Solo Engine** v1.6 by Karl Hendricks (Inflatable Studios),
+  https://inflatablestudios.itch.io/one-page-solo-engine, licensed CC BY-SA
+  4.0. Its procedures and tables are adapted there (lightly reworded to fit
+  the screen), and that adaptation is shared under the same licence, CC BY-SA
+  4.0.
+- **Recluse** by Graven Utterance,
+  https://gravenutterance.com/2019/03/24/recluse-solo-engine/, licensed CC BY
+  4.0. Its dice procedure is implemented there; when the dice are equal, the
+  hint for what the question got wrong comes from the One Page Solo Engine's
+  random event.
+
 **The classic solitaires** (`src/apps_local/patience/` and the games built on
 it, starting with Pyramid) are traditional public-domain patiences. Their
 suits are Tabletop's game-icons.net drawings (CC BY 3.0), drawn at their card
