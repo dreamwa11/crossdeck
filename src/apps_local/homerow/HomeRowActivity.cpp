@@ -50,6 +50,8 @@ constexpr const char* kPlace[] = {"1st", "2nd", "3rd", "4th"};
 int HomeRowActivity::settingRows() const { return shelfshortcuts::favoritesMode() ? 2 : 1; }
 
 int HomeRowActivity::listCount() const {
+  // Most recent needs no picks, so the games and apps only list for favourites.
+  if (!shelfshortcuts::favoritesMode()) return 1;
   const int n = settingRows() + entryCount();
   return n < kMaxRows ? n : kMaxRows;
 }
