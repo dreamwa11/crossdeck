@@ -416,8 +416,8 @@ int serialize(const Table& t, char* out, const int size) {
   used += n;
   // Hit points last, so a file from before them still parses.
   const HitPoints& h = t.hp;
-  n = std::snprintf(out + used, size - used, "H %d %d %d %d %d %d", h.two ? 1 : 0, h.value[0], h.value[1], h.start[0],
-                    h.start[1], h.changes);
+  n = std::snprintf(out + used, size - used, "I %d %d %d %d %d %d %d %d", h.shown, h.value[0], h.value[1],
+                    h.value[2], h.start[0], h.start[1], h.start[2], h.changes);
   if (n < 0 || n >= size - used) return -1;
   used += n;
   for (int i = 0; i < h.changes; ++i) {
@@ -480,24 +480,33 @@ void parseTrackers(const char*& p, Trackers& out) {
   out = t;
 }
 
-// The hit-point line, if the file has one; a bad or missing line keeps the defaults.
+// The hit-point line, if the file has one; a bad or missing line keeps the
+// defaults. "I" holds three counters; "H", from before the third, two.
 void parseHp(const char*& p, HitPoints& out) {
   while (*p == ' ' || *p == '\n') ++p;
-  if (*p != 'H') return;
+  if (*p != 'H' && *p != 'I') return;
+  const int k = *p == 'I' ? 3 : 2;
   ++p;
   HitPoints h;
-  long v[6];
-  for (long& x : v)
-    if (!num(p, x)) return;
-  for (int i = 1; i < 5; ++i)
+  long v[8];
+  const int need = 2 + 2 * k;
+  for (int i = 0; i < need; ++i)
+    if (!num(p, v[i])) return;
+  for (int i = 1; i <= 2 * k; ++i)
     if (v[i] < -kHpMax || v[i] > kHpMax) return;
-  if (v[3] < 1 || v[4] < 1 || v[5] < 0 || v[5] > kHpChanges) return;
-  h.two = v[0] != 0;
-  h.value[0] = static_cast<int16_t>(v[1]);
-  h.value[1] = static_cast<int16_t>(v[2]);
-  h.start[0] = static_cast<int16_t>(v[3]);
-  h.start[1] = static_cast<int16_t>(v[4]);
-  h.changes = static_cast<uint8_t>(v[5]);
+  for (int i = 0; i < k; ++i)
+    if (v[1 + k + i] < 1) return;
+  const long changes = v[need - 1];
+  if (changes < 0 || changes > kHpChanges) return;
+  // "H" kept 0 or 1 for whether the second was showing.
+  const long shown = k == 3 ? v[0] : v[0] + 1;
+  if (shown < 1 || shown > kCounters) return;
+  h.shown = static_cast<uint8_t>(shown);
+  for (int i = 0; i < k; ++i) {
+    h.value[i] = static_cast<int16_t>(v[1 + i]);
+    h.start[i] = static_cast<int16_t>(v[1 + k + i]);
+  }
+  h.changes = static_cast<uint8_t>(changes);
   for (int i = 0; i < h.changes; ++i) {
     long c;
     if (!num(p, c) || c < -2 * kHpMax || c > 2 * kHpMax) return;

@@ -66,7 +66,8 @@ unofficial fan version. Its suits and joker are Tabletop's game-icons.net
 drawings (CC BY 3.0), drawn at its card sizes by
 `tools_local/jokerjail/gen_jj_art.py`.
 
-**Tabletop's other oracle engines** (`src/apps_local/tabletop/TabletopEngines.cpp`):
+**Tabletop's other oracle engines** (`src/apps_local/tabletop/TabletopEngines.cpp`, and
+the same tables in `web/tabletop/index.html`):
 
 - The **One Page Solo Engine** v1.6 by Karl Hendricks (Inflatable Studios),
   https://inflatablestudios.itch.io/one-page-solo-engine, licensed CC BY-SA

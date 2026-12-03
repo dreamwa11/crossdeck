@@ -497,7 +497,9 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
     screen.target().stroke(band, kBlack, 2, 14);
   }
   const tt::HitPoints& h = t.hp;
-  if (h.two) {
+  if (h.shown == 3) {
+    std::snprintf(line, sizeof(line), "%d / %d / %d", h.value[0], h.value[1], h.value[2]);
+  } else if (h.shown == 2) {
     std::snprintf(line, sizeof(line), "%d / %d", h.value[0], h.value[1]);
   } else {
     std::snprintf(line, sizeof(line), "%d", h.value[0]);
@@ -953,7 +955,11 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
     y += h;
   }
   // CC BY asks for the credit where the tables are used.
-  say(screen, rect(x, kCreditY, width, 22), "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0", Face::Tile);
+  // The credit for the tables the oracle is on.
+  const char* credit = o.genre == tt::Genre::OnePage   ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
+                       : o.genre == tt::Genre::Recluse ? "Recluse by Graven Utterance, CC BY 4.0"
+                                                       : "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0";
+  say(screen, rect(x, kCreditY, width, 22), credit, Face::Tile);
   if (pages > 1) {
     // The loud key turns the page; from the last it goes back to the first.
     bottomBar(screen, "CLEAR", ActionClear, shown + 1 < pages ? "NEXT" : "FIRST", ActionLogPage, true);
@@ -967,7 +973,7 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
 
 namespace {
 
-const char* const kHpNames[tt::kCounters] = {"YOU", "FOE"};
+const char* const kHpNames[tt::kCounters] = {"YOU", "FOE", "FOE 2"};
 
 void box(toybox::Screen& screen, const fui::Rect& r, const bool solid = false) {
   screen.target().fill(r, solid ? kBlack : kWhite, 12);
@@ -1001,7 +1007,8 @@ void changesLine(const tt::HitPoints& h, char* out, const int size) {
 }
 
 void bottomHp(toybox::Screen& screen, const tt::HitPoints& h) {
-  bottomBar(screen, h.two ? "ONE" : "TWO", ActionHpTwo, "RESET", ActionHpReset, true);
+  static const char* const kNext[] = {"TWO", "THREE", "ONE"};
+  bottomBar(screen, kNext[(h.shown - 1) % tt::kCounters], ActionHpTwo, "RESET", ActionHpReset, true);
 }
 
 }  // namespace
@@ -1011,38 +1018,42 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
   header(screen, "HIT POINTS", nullptr);
   const int16_t w = screen.device().width;
   const int m = toybox::kMargin;
-  const int n = h.two ? 2 : 1;
+  const int n = h.shown;
   char v[16];
   char line[80];
 
   // Each counter a band: a wide minus on the left, the number, a wide plus on
   // the right; -5 and +5 under them, the starting value between those.
   const int top = 96;
-  const int bottom = h.two ? 716 : 600;
-  const int ph = (bottom - top - (n - 1) * 16) / n;
+  const int bottom = n > 1 ? 716 : 600;
+  const int gap = n > 2 ? 10 : 16;
+  const int ph = (bottom - top - (n - 1) * gap) / n;
   for (int c = 0; c < n; ++c) {
-    const fui::Rect p = rect(m, top + c * (ph + 16), w - 2 * m, ph);
+    const fui::Rect p = rect(m, top + c * (ph + gap), w - 2 * m, ph);
     box(screen, p);
     const int sideW = 120;
-    const int fiveH = 64;
-    const fui::Rect minus = rect(p.x + 10, p.y + 10, sideW, p.height - 30 - fiveH);
-    const fui::Rect plus = rect(p.right() - 10 - sideW, p.y + 10, sideW, minus.height);
+    const int fiveH = n > 2 ? 52 : 64;
+    const int pad = n > 2 ? 8 : 10;
+    const fui::Rect minus = rect(p.x + 10, p.y + pad, sideW, p.height - 3 * pad - fiveH);
+    const fui::Rect plus = rect(p.right() - 10 - sideW, p.y + pad, sideW, minus.height);
     hpKey(screen, minus, "-1", ActionHp, hpValue(c, -1), Face::Large, true);
     hpKey(screen, plus, "+1", ActionHp, hpValue(c, 1), Face::Large);
-    hpKey(screen, rect(minus.x, minus.bottom() + 10, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display, true);
-    hpKey(screen, rect(plus.x, plus.bottom() + 10, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
+    hpKey(screen, rect(minus.x, minus.bottom() + pad, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display, true);
+    hpKey(screen, rect(plus.x, plus.bottom() + pad, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
     const int mx = minus.right() + 8;
     const int mw = plus.x - 8 - mx;
     std::snprintf(v, sizeof(v), "%d", h.value[c]);
-    if (h.two) {
-      // Two counters: each its own name and its own reset, beside each other.
-      say(screen, rect(mx, p.y + 10, mw - 88, 36), kHpNames[c], Face::Ui, fui::TextAlign::Left);
-      chip(screen, rect(mx + mw - 84, p.y + 10, 84, 36), "RESET", false, ActionHpResetOne, c);
+    if (n > 1) {
+      // Several counters: each its own name and its own reset, beside each other.
+      say(screen, rect(mx, p.y + pad, mw - 88, 36), kHpNames[c],
+          fit(screen, kHpNames[c], mw - 92, {Face::Ui, Face::Button, Face::Tile}), fui::TextAlign::Left);
+      chip(screen, rect(mx + mw - 84, p.y + pad, 84, 36), "RESET", false, ActionHpResetOne, c);
     }
-    say(screen, rect(mx, p.y + 40, mw, minus.bottom() - p.y - 40), v, Face::Huge);
-    startChip(screen, rect(mx, minus.bottom() + 10 + (fiveH - 44) / 2, mw, 44), h, c);
+    const int numTop = n > 1 ? p.y + pad + 36 : p.y + 40;
+    say(screen, rect(mx, numTop, mw, minus.bottom() - numTop), v, n > 2 ? Face::Large : Face::Huge);
+    startChip(screen, rect(mx, minus.bottom() + pad + (fiveH - 44) / 2, mw, 44), h, c);
   }
-  if (!h.two) {
+  if (n == 1) {
     changesLine(h, line, sizeof(line));
     say(screen, rect(m, 620, w - 2 * m, 30), "CHANGES", Face::Button);
     say(screen, rect(m, 652, w - 2 * m, 40), line, fit(screen, line, w - 2 * m, {Face::Ui, Face::Button}));

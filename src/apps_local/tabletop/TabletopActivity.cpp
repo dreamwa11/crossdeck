@@ -252,7 +252,7 @@ void TabletopActivity::loop() {
       // The usual starting values, in turn.
       constexpr int16_t kStarts[] = {10, 15, 20, 21, 25, 30, 40, 50};
       constexpr int kN = static_cast<int>(sizeof(kStarts) / sizeof(kStarts[0]));
-      const int which = event.value == 1 ? 1 : 0;
+      const int which = event.value >= 0 && event.value < tt::kCounters ? event.value : 0;
       int next = 0;
       for (int i = 0; i < kN; ++i)
         if (kStarts[i] == table.hp.start[which]) next = (i + 1) % kN;
@@ -283,7 +283,7 @@ void TabletopActivity::loop() {
       requestUpdate();
       return;
     case ui::ActionHpTwo:
-      table.hp.two = !table.hp.two;
+      table.hp.shown = static_cast<uint8_t>(table.hp.shown % tt::kCounters + 1);
       break;
     case ui::ActionHpResetOne:
       tt::hpResetOne(table.hp, event.value);

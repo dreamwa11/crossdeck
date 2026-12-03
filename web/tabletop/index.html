@@ -127,10 +127,10 @@ function fresh() {
     dice: { pick: [1, 1], value: [], rolled: false, totals: [] }, oracle: { odds: 2, genre: 0, log: [] }, hp: freshHp(), trackers: [] };
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cards && s.tarot && s.dice) { t = s; if (!t.oracle) t.oracle = { odds: 2, genre: 0, log: [] }; if (!t.hp) t.hp = freshHp(); if (!t.trackers) t.trackers = []; t.tarot.back = 2; if (t.cards.back == null || t.cards.back === 2) t.cards.back = rnd(2); return; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cards && s.tarot && s.dice) { t = s; if (!t.oracle) t.oracle = { odds: 2, genre: 0, log: [] }; t.hp = t.hp ? fixHp(t.hp) : freshHp(); if (!t.trackers) t.trackers = []; t.tarot.back = 2; if (t.cards.back == null || t.cards.back === 2) t.cards.back = rnd(2); return; } } catch (e) {}
   fresh();
 }
-// Hit points: one counter, or two (you and a foe), each from its own start.
+// Hit points: one counter, two or three (you and up to two foes), each from its own start.
 // The first keeps its last eight changes.
 // Clocks and progress tracks: up to four. A clock is 4, 6 or 8 slices; a
 // track ten boxes of four ticks, each MARK adding what its rank gives, and a
@@ -156,7 +156,15 @@ function progressRoll(i) {
   const beat = (score > d[0]) + (score > d[1]);
   k.dice = d; k.result = beat === 2 ? 3 : beat === 1 ? 2 : 1;
 }
-function freshHp() { return { value: [20, 20], start: [20, 20], two: false, changes: [] }; }
+function freshHp() { return { value: [20, 20, 20], start: [20, 20, 20], shown: 1, changes: [] }; }
+// A save from before the third counter kept a flag for the second.
+function fixHp(h) {
+  if (h.shown == null) h.shown = h.two ? 2 : 1;
+  delete h.two;
+  while (h.value.length < 3) h.value.push(20);
+  while (h.start.length < 3) h.start.push(20);
+  return h;
+}
 const HP_MAX = 999, HP_STARTS = [10, 15, 20, 21, 25, 30, 40, 50];
 function hpAdd(c, d) {
   const h = t.hp, v = Math.max(-HP_MAX, Math.min(HP_MAX, h.value[c] + d)), moved = v - h.value[c];
@@ -351,7 +359,7 @@ function drawMenu() {
   for (const [x, fn] of [[M, () => go('hp')], [cx2, () => { trackEditing = false; go('clocks'); }]]) {
     fill(x, by, bw, 88, '#fff', 14); stroke(x, by, bw, 88, '#000', 2, 14); hit(x, by, bw, 88, fn);
   }
-  const v = h.two ? `${h.value[0]} / ${h.value[1]}` : String(h.value[0]);
+  const v = h.value.slice(0, h.shown).join(' / ');
   say(M, by + 8, bw, 30, 'HIT POINTS', 'button');
   say(M + 8, by + 36, bw - 16, 44, v, fitFace(v, bw - 16, ['display', 'ui']));
   const full = k.filter(isFull).length;
@@ -436,37 +444,39 @@ function drawClocks() {
 // Each counter a band: a wide minus on the left, the number, a wide plus on the
 // right; -5 and +5 under them, the starting value between those.
 function drawHp() {
-  const h = t.hp, n = h.two ? 2 : 1;
+  const h = t.hp, n = h.shown;
   header('HIT POINTS');
-  const top = 96, bottom = h.two ? 716 : 600, ph = Math.floor((bottom - top - (n - 1) * 16) / n);
+  const top = 96, bottom = n > 1 ? 716 : 600, gap = n > 2 ? 10 : 16, ph = Math.floor((bottom - top - (n - 1) * gap) / n);
   const key = (x, y, w, hh, label, f, solid, fn) => {
     fill(x, y, w, hh, solid ? '#000' : '#fff', 12); stroke(x, y, w, hh, '#000', 2, 12);
     say(x, y, w, hh, label, f, 'center', solid); hit(x, y, w, hh, act(fn));
   };
   for (let c = 0; c < n; ++c) {
-    const px = M, py = top + c * (ph + 16), pw = W - 2 * M;
+    const px = M, py = top + c * (ph + gap), pw = W - 2 * M;
     fill(px, py, pw, ph, '#fff', 12); stroke(px, py, pw, ph, '#000', 2, 12);
-    const sideW = 120, fiveH = 64, mh = ph - 30 - fiveH;
+    const sideW = 120, fiveH = n > 2 ? 52 : 64, pad = n > 2 ? 8 : 10, mh = ph - 3 * pad - fiveH;
     const lx = px + 10, rx = px + pw - 10 - sideW;
-    key(lx, py + 10, sideW, mh, '-1', 'large', true, () => hpAdd(c, -1));
-    key(rx, py + 10, sideW, mh, '+1', 'large', false, () => hpAdd(c, 1));
-    key(lx, py + 20 + mh, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
-    key(rx, py + 20 + mh, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
+    key(lx, py + pad, sideW, mh, '-1', 'large', true, () => hpAdd(c, -1));
+    key(rx, py + pad, sideW, mh, '+1', 'large', false, () => hpAdd(c, 1));
+    key(lx, py + 2 * pad + mh, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
+    key(rx, py + 2 * pad + mh, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
     const mx = lx + sideW + 8, mw = rx - 8 - mx;
-    if (h.two) {
-      // Two counters: each its own name and its own reset.
-      say(mx, py + 10, mw - 88, 36, ['YOU', 'FOE'][c], 'ui', 'left');
-      chip(mx + mw - 84, py + 10, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
+    if (n > 1) {
+      // Several counters: each its own name and its own reset.
+      const name = ['YOU', 'FOE', 'FOE 2'][c];
+      say(mx, py + pad, mw - 88, 36, name, fitFace(name, mw - 92, ['ui', 'button', 'tile']), 'left');
+      chip(mx + mw - 84, py + pad, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
     }
-    say(mx, py + 40, mw, mh - 30, String(h.value[c]), 'huge');
-    chip(mx, py + 20 + mh + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
+    const numTop = n > 1 ? py + pad + 36 : py + 40;
+    say(mx, numTop, mw, py + pad + mh - numTop, String(h.value[c]), n > 2 ? 'large' : 'huge');
+    chip(mx, py + 2 * pad + mh + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
   }
-  if (!h.two) {
+  if (n === 1) {
     const line = h.changes.length ? h.changes.map(d => (d > 0 ? '+' : '') + d).join('  ') : 'No changes yet';
     say(M, 620, W - 2 * M, 30, 'CHANGES', 'button');
     say(M, 652, W - 2 * M, 40, line, fitFace(line, W - 2 * M, ['ui', 'button']));
   }
-  bottomBar(h.two ? 'ONE' : 'TWO', act(() => { h.two = !h.two; }), 'RESET',
+  bottomBar(['TWO', 'THREE', 'ONE'][n - 1], act(() => { h.shown = n % 3 + 1; }), 'RESET',
     act(() => { h.value = h.start.slice(); h.changes = []; }), true);
 }
 function drawCards() {
@@ -553,7 +563,7 @@ function drawDice() {
 const OT = ORACLE_TABLES;
 const ODDS = [[10, 'Small chance', 'SMALL'], [25, 'Unlikely', 'UNLIKELY'], [50, '50/50', '50/50'], [75, 'Likely', 'LIKELY'], [90, 'Almost certain', 'SURE']];
 const KINDS = ['ASK', 'SPARK', 'DETAIL', 'PERSON', 'PLACE', 'DANGER', 'CHANCE', 'TWIST', 'CLUE', 'FIGHT'];
-const GENRES = ['FANTASY', 'SCI-FI', 'MYSTERY'];
+const GENRES = ['FANTASY', 'SCI-FI', 'MYSTERY', 'ONE PAGE', 'RECLUSE'];
 const GRID = [1, 2, 7, 3, 4, 8, 5, 6, 9];
 const SPARKS = ['Someone moves to %v the %t.', 'Look for a way to %v the %t.', 'A chance to %v the %t.', 'Someone wants to %v the %t.', 'You must %v the %t.'];
 const DETAIL_ASK = ['What is it doing here?', 'Who wants it, and why?', 'What does it change?', 'Who left it behind?', 'What would it cost to reach it?'];
@@ -597,16 +607,174 @@ function consult(kind) {
   else p.push(pickFrom(kindTable(S, kind)));
   o.log.push(r); if (o.log.length > 50) o.log.shift();
 }
+/* Two more solo engines, as genres 3 and 4 of the oracle. Same rules as the
+   firmware's TabletopEngines.
+   One Page Solo Engine v1.6 by Karl Hendricks (Inflatable Studios), CC BY-SA
+   4.0: the tables below are adapted from it and shared under the same licence.
+   Recluse by Graven Utterance, CC BY 4.0: a white die against a black die.
+   A reading keeps its dice and cards; card ids are 0-51, spades, hearts,
+   diamonds, clubs, ace to king. roll 2 means a joker came up. */
+const ONE_PAGE = 3, RECLUSE = 4;
+const isEngine = g => g === ONE_PAGE || g === RECLUSE;
+// Card tables run 2, 3 .. 10, J, Q, K, A.
+const OP_ACTION = ['Seek', 'Oppose', 'Communicate', 'Move', 'Harm', 'Create', 'Reveal', 'Command', 'Take', 'Protect', 'Assist', 'Transform', 'Deceive'];
+const OP_DETAIL = ['Small', 'Large', 'Old', 'New', 'Mundane', 'Simple', 'Complex', 'Unsavoury', 'Specialised', 'Unexpected', 'Exotic', 'Dignified', 'Unique'];
+const OP_TOPIC = ['Current need', 'Allies', 'Community', 'History', 'Future plans', 'Enemies', 'Knowledge', 'Rumours', 'A plot arc', 'Recent events', 'Equipment', 'A faction', 'The PCs'];
+const OP_IDENTITY = ['Outlaw', 'Drifter', 'Tradesman', 'Commoner', 'Soldier', 'Merchant', 'Specialist', 'Entertainer', 'Adherent', 'Leader', 'Mystic', 'Adventurer', 'Lord'];
+const OP_GOAL = ['Obtain', 'Learn', 'Harm', 'Restore', 'Find', 'Travel', 'Protect', 'Enrich self', 'Avenge', 'Fulfil duty', 'Escape', 'Create', 'Serve'];
+const OP_DOMAIN = ['mystical', 'social', 'technical', 'physical'], OP_SUIT = ['spades', 'hearts', 'diamonds', 'clubs'];
+const OP_RANK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+// d6 tables, 1..6.
+const OP_HOW = ['Surprisingly lacking', 'Less than expected', 'About average', 'About average', 'More than expected', 'Extraordinary'];
+const OP_COMPLICATION = ['Hostile forces oppose you', 'An obstacle blocks your way', "Wouldn't it suck if...", 'An NPC acts suddenly', 'All is not as it seems', 'Things actually go as planned'];
+const OP_ALTERED = ['A major detail of the scene is enhanced or somehow worse', 'The environment is different', 'Unexpected NPCs are present', 'Add a scene complication', 'Add a pacing move', 'Add a random event'];
+const OP_PACING = ['Foreshadow trouble', 'Reveal a new detail', 'An NPC takes action', 'Advance a threat', 'Advance a plot', 'Add a random event'];
+const OP_FAILURE = ['Cause harm', 'Put someone in a spot', 'Offer a choice', 'Advance a threat', 'Reveal an unwelcome truth', 'Foreshadow trouble'];
+const OP_OBJECTIVE = ['Eliminate a threat', 'Learn the truth', 'Recover something valuable', 'Escort or deliver to safety', 'Restore something broken', 'Save an ally in peril'];
+const OP_ADVERSARY = ['a powerful organisation', 'outlaws', 'guardians', 'local inhabitants', 'an enemy horde or force', 'a new or recurring villain'];
+const OP_REWARD = ['money or valuables', 'money or valuables', 'knowledge and secrets', 'the support of an ally', 'a step on a plot arc', 'a unique item of power'];
+const OP_FEATURE = ['Unremarkable', 'A notable nature', 'An obvious physical trait', 'A quirk or mannerism', 'Unusual equipment', 'An unexpected age or origin'];
+const OP_LOCATION = ['Typical area', 'Transitional area', 'Living area or meeting place', 'Working or utility area', 'Area with a special feature', 'Location for a specialised purpose'];
+const OP_ENCOUNTER = ['none', 'none', 'hostile enemies', 'hostile enemies', 'an obstacle blocks the way', 'a unique NPC or adversary'];
+const OP_OBJECT = ['nothing, or mundane things', 'nothing, or mundane things', 'an interesting item or clue', 'a useful tool, key or device', 'something valuable', 'a rare or special item'];
+const OP_EXITS = ['a dead end', 'a dead end', '1 more exit', '1 more exit', '2 more exits', '2 more exits'];
+const OP_TERRAIN = ['Same as this hex', 'Same as this hex', 'Common terrain', 'Common terrain', 'Uncommon terrain', 'Rare terrain'];
+const OP_HEX_FEATURE = ['a notable structure', 'a dangerous hazard', 'a settlement', 'a strange natural feature', 'a new region (new terrain)', 'a dungeon entrance'];
+const OP_KINDS = ['ASK', 'HOW', 'SCENE', 'PACING', 'FAILURE', 'EVENT', 'ACTION', 'DETAIL', 'TOPIC', 'NPC', 'HOOK', 'GENERIC', 'DUNGEON', 'HEX'];
+const OP = Object.fromEntries(OP_KINDS.map((k, i) => [k, i]));
+const OP_ODDS = ['LIKELY', 'EVEN', 'UNLIKELY'], OP_NEED = [3, 4, 5];
+const RC_ODDS = ['UNLIKELY', 'EVEN', 'LIKELY'];
+const d6 = () => 1 + rnd(6);
+const opIdx = id => { const r = id % 13 + 1; return r === 1 ? 12 : r - 2; };
+const opCard = (table, id) => table[opIdx(id)];
+const opDomain = id => OP_DOMAIN[Math.floor(id / 13) & 3];
+const opD6 = (table, v) => table[(v >= 1 && v <= 6 ? v : 1) - 1];
+const lowWord = s => s && !(s[1] >= 'A' && s[1] <= 'Z') ? s[0].toLowerCase() + s.slice(1) : s;
+const opFocus = (table, id) => `${lowWord(opCard(table, id))} (${opDomain(id)})`;
+const opEvent = (a, b) => `Random event: ${opFocus(OP_ACTION, a)}, involving ${opFocus(OP_TOPIC, b)}.`;
+function consultEngine(genre, kind, odds) {
+  const o = t.oracle;
+  let joker = false;
+  // A card from 54; a joker means shuffle and add an event, and the table still needs a card.
+  const card = () => { let c = rnd(54); if (c >= 52) { joker = true; c = rnd(52); } return c; };
+  const p = [null, null, null, null, null, null];
+  const r = { genre, kind, odds, roll: 1, p };
+  if (genre === RECLUSE) {
+    r.kind = 0; p.fill(0);
+    p[0] = d6(); if (odds === 2) p[1] = d6();
+    p[2] = d6(); if (odds === 0) p[3] = d6();
+    // Equal dice: a hint for what the question got wrong, from the One Page Solo Engine's random event.
+    if (Math.max(p[0], p[1]) === Math.max(p[2], p[3])) { p[4] = card(); p[5] = card(); }
+  } else {
+    const ev = () => { p[4] = card(); p[5] = card(); };
+    switch (kind) {
+      case OP.ASK: p[0] = d6(); p[1] = d6(); break;
+      case OP.HOW: case OP.FAILURE: p[0] = d6(); break;
+      case OP.SCENE:
+        p[0] = d6(); p[1] = d6();
+        if (p[1] >= 5) { p[2] = d6(); if (p[2] === 4 || p[2] === 5) p[3] = d6(); if (p[2] === 6 || (p[2] === 5 && p[3] === 6)) ev(); }
+        break;
+      case OP.PACING: p[0] = d6(); if (p[0] === 6) ev(); break;
+      case OP.EVENT: ev(); break;
+      case OP.ACTION: case OP.DETAIL: case OP.TOPIC: p[0] = card(); break;
+      case OP.NPC: p[0] = card(); p[1] = card(); p[2] = d6(); p[3] = card(); p[4] = d6(); p[5] = card(); break;
+      case OP.HOOK: for (let i = 0; i < 3; ++i) p[i] = d6(); break;
+      case OP.GENERIC: p[0] = card(); p[1] = card(); p[2] = d6(); break;
+      case OP.DUNGEON: for (let i = 0; i < 4; ++i) p[i] = d6(); break;
+      case OP.HEX: p[0] = d6(); p[1] = d6(); if (p[1] === 6) p[2] = d6(); p[3] = d6(); if (p[3] >= 5) ev(); break;
+    }
+    r.roll = joker ? 2 : 1;
+  }
+  o.log.push(r); if (o.log.length > 50) o.log.shift();
+}
+const rcDuel = p => ({ white: Math.max(p[0], p[1]), black: Math.max(p[2], p[3]) });
+const engineKind = r => r.genre === RECLUSE ? 'RECLUSE' : OP_KINDS[r.kind];
+function engineTitle(r) {
+  const p = r.p, U = s => s.toUpperCase();
+  if (r.genre === RECLUSE) {
+    const d = rcDuel(p);
+    if (d.white === d.black) return 'THE QUESTION IS WRONG';
+    const hi = d.white >= 4 && d.black >= 4, lo = d.white <= 3 && d.black <= 3;
+    return (d.white > d.black ? 'YES' : 'NO') + (hi ? ', AND...' : lo ? ', BUT...' : '');
+  }
+  switch (r.kind) {
+    case OP.ASK: return (p[0] >= OP_NEED[r.odds % 3] ? 'YES' : 'NO') + (p[1] === 1 ? ', BUT...' : p[1] === 6 ? ', AND...' : '');
+    case OP.HOW: return U(opD6(OP_HOW, p[0]));
+    case OP.SCENE: return U(opD6(OP_COMPLICATION, p[0]));
+    case OP.PACING: return U(opD6(OP_PACING, p[0]));
+    case OP.FAILURE: return U(opD6(OP_FAILURE, p[0]));
+    case OP.EVENT: return `${U(opCard(OP_ACTION, p[4]))} / ${U(opCard(OP_TOPIC, p[5]))}`;
+    case OP.ACTION: return U(opCard(OP_ACTION, p[0]));
+    case OP.DETAIL: return U(opCard(OP_DETAIL, p[0]));
+    case OP.TOPIC: return U(opCard(OP_TOPIC, p[0]));
+    case OP.NPC: return U(opCard(OP_IDENTITY, p[0]));
+    case OP.HOOK: return U(opD6(OP_OBJECTIVE, p[0]));
+    case OP.GENERIC: return `${U(opCard(OP_ACTION, p[0]))} / ${U(opCard(OP_DETAIL, p[1]))}`;
+    case OP.DUNGEON: return U(opD6(OP_LOCATION, p[0]));
+    case OP.HEX: return U(opD6(OP_TERRAIN, p[0]));
+  }
+  return '';
+}
+function engineBody(r) {
+  const p = r.p;
+  if (r.genre === RECLUSE) {
+    const d = rcDuel(p);
+    return d.white === d.black ? `Something the question takes for granted is not so. Rethink it, then ask again. A hint: ${opFocus(OP_ACTION, p[4])}, involving ${opFocus(OP_TOPIC, p[5])}.` : '';
+  }
+  let s = '';
+  switch (r.kind) {
+    case OP.SCENE:
+      if (p[1] < 5) { s = 'The scene is as you expected.'; break; }
+      s = `Altered scene: ${opD6(OP_ALTERED, p[2])}.`;
+      if (p[2] === 4) s += ` Complication: ${lowWord(opD6(OP_COMPLICATION, p[3]))}.`;
+      else if (p[2] === 5) s += ` Pacing move: ${lowWord(opD6(OP_PACING, p[3]))}.`;
+      if (p[4] != null) s += ' ' + opEvent(p[4], p[5]);
+      break;
+    case OP.PACING: if (p[4] != null) s = opEvent(p[4], p[5]); break;
+    case OP.EVENT: s = `What happens: ${opFocus(OP_ACTION, p[4])}. Involving: ${opFocus(OP_TOPIC, p[5])}.`; break;
+    case OP.ACTION: case OP.DETAIL: case OP.TOPIC: s = `In the ${opDomain(p[0])} domain.`; break;
+    case OP.NPC:
+      s = `Wants to ${opFocus(OP_GOAL, p[1])}. ${opD6(OP_FEATURE, p[2])}: ${opFocus(OP_DETAIL, p[3])}. Attitude to you: ${lowWord(opD6(OP_HOW, p[4]))}. Talks about ${opFocus(OP_TOPIC, p[5])}.`;
+      break;
+    case OP.HOOK: s = `Against ${opD6(OP_ADVERSARY, p[1])}. Reward: ${opD6(OP_REWARD, p[2])}.`; break;
+    case OP.GENERIC: s = `What it does: ${opFocus(OP_ACTION, p[0])}. How it looks: ${opFocus(OP_DETAIL, p[1])}. How significant: ${lowWord(opD6(OP_HOW, p[2]))}.`; break;
+    case OP.DUNGEON: s = `Encounter: ${opD6(OP_ENCOUNTER, p[1])}. Object: ${opD6(OP_OBJECT, p[2])}. Exits: ${opD6(OP_EXITS, p[3])}.`; break;
+    case OP.HEX:
+      s = p[2] != null ? `Contents: ${opD6(OP_HEX_FEATURE, p[2])}.` : 'Contents: nothing notable.';
+      s += p[4] != null ? ` Event here: ${opEvent(p[4], p[5])} Then set the scene.` : ' No event here.';
+      break;
+  }
+  if (r.roll === 2) s += (s ? ' ' : '') + 'Joker drawn: shuffle, and add a random event.';
+  return s;
+}
+function engineMeta(r) {
+  const p = r.p;
+  if (r.genre === RECLUSE) return `${RC_ODDS[r.odds]}: white ${p[0]}${p[1] ? ' and ' + p[1] : ''}, black ${p[2]}${p[3] ? ' and ' + p[3] : ''}`;
+  if (r.kind === OP.ASK) return `${OP_ODDS[r.odds]} (yes on ${OP_NEED[r.odds % 3]}+): rolled ${p[0]}, then ${p[1]}`;
+  if ([OP.ACTION, OP.DETAIL, OP.TOPIC, OP.NPC].includes(r.kind)) return `Card: ${OP_RANK[p[0] % 13]} of ${OP_SUIT[Math.floor(p[0] / 13) & 3]}`;
+  return '';
+}
+function engineBrief(r) {
+  const ti = engineTitle(r);
+  if (r.genre === RECLUSE) return `Recluse, ${RC_ODDS[r.odds]}: ${ti}`;
+  if (r.kind === OP.ASK) return `${OP_ODDS[r.odds]}: ${ti}`;
+  const k = OP_KINDS[r.kind];
+  return `${k[0]}${k.slice(1).toLowerCase()}: ${ti}`;
+}
+// The credit the log owes, for the tables the oracle is on.
+const ORACLE_CREDITS = ['Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0', 'One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0', 'Recluse by Graven Utterance, CC BY 4.0'];
+const oracleCredit = g => ORACLE_CREDITS[g === ONE_PAGE ? 1 : g === RECLUSE ? 2 : 0];
 function answerOf(r) {
   const chance = ODDS[r.odds][0], line = 100 - chance;
   if (r.roll > line) { const band = Math.max(1, Math.floor(chance / 5)); return r.roll > 100 - band ? 5 : r.roll <= line + band ? 3 : 4; }
   const band = Math.max(1, Math.floor(line / 5));
   return r.roll <= band ? 0 : r.roll > line - band ? 2 : 1;
 }
-const hasEvent = r => r.roll < 100 && r.roll % 11 === 0;
-const named = r => r.kind >= 1 && r.kind <= 4;
+const hasEvent = r => !isEngine(r.genre) && r.roll < 100 && r.roll % 11 === 0;
+const named = r => !isEngine(r.genre) && r.kind >= 1 && r.kind <= 4;
 const spark = (S, v, th, shape) => SPARKS[shape % 5].replace('%v', row(S.verb, v)).replace('%t', row(S.theme, th).toLowerCase());
 function oTitle(r) {
+  if (isEngine(r.genre)) return engineTitle(r);
   const p = r.p, S = setOf(r), sf = r.genre === 1, my = r.genre === 2;
   switch (r.kind) {
     case 0: return ANSWERS[answerOf(r)];
@@ -621,6 +789,7 @@ function oTitle(r) {
   }
 }
 function oBody(r) {
+  if (isEngine(r.genre)) return engineBody(r);
   const p = r.p, S = setOf(r), sf = r.genre === 1, my = r.genre === 2;
   switch (r.kind) {
     case 0: {
@@ -650,8 +819,9 @@ function oBody(r) {
     default: return row(kindTable(S, r.kind), p[0]) + '.';
   }
 }
-const oMeta = r => r.kind === 0 ? `${ODDS[r.odds][1]}, rolled ${r.roll}` : '';
+const oMeta = r => isEngine(r.genre) ? engineMeta(r) : r.kind === 0 ? `${ODDS[r.odds][1]}, rolled ${r.roll}` : '';
 function oBrief(r) {
+  if (isEngine(r.genre)) return engineBrief(r);
   const sf = r.genre === 1;
   if (r.kind === 0) return `${ODDS[r.odds][1]}: ${oTitle(r)}${hasEvent(r) ? ' +event' : ''}`;
   if (r.kind === 3) return `${oTitle(r)}, ${low1(r.genre === 2 ? row('m_role', r.p[2]) : sf ? row('sf_role', r.p[2]) : row('role', r.p[3]))}`;
@@ -692,7 +862,7 @@ function drawOracle() {
   // The genre: paper on the black band, so it reads as a switch.
   const gname = GENRES[o.genre || 0], genW = widthOf(gname, 'button') + 36;
   fill(W - M - genW, 16, genW, 44, '#fff', 10); say(W - M - genW, 16, genW, 44, gname, 'button');
-  hit(W - M - genW, 16, genW, 44, act(() => { o.genre = ((o.genre || 0) + 1) % 3; }));
+  hit(W - M - genW, 16, genW, 44, act(() => { o.genre = ((o.genre || 0) + 1) % GENRES.length; }));
   // The newest reading.
   const cy = 96, ch = 244;
   fill(x, cy, cw, ch, '#fff', 14); stroke(x, cy, cw, ch, '#000', 2, 14);
@@ -700,17 +870,46 @@ function drawOracle() {
   if (!o.log.length) prose(ix, cy + ch / 2 - 40, iw, 80, 'Ask a question, or roll on a table.', 'ui');
   else {
     const r = o.log[o.log.length - 1], ti = oTitle(r), b = oBody(r), m = oMeta(r);
-    if (named(r)) say(ix, cy + 12, iw, 22, KINDS[r.kind], 'tile', 'left', false, true);
+    if (named(r) || (isEngine(r.genre) && r.kind !== 0)) say(ix, cy + 12, iw, 22, isEngine(r.genre) ? engineKind(r) : KINDS[r.kind], 'tile', 'left', false, true);
     say(ix, cy + 38, iw, 56, ti, fitFace(ti, iw, ['large', 'display', 'ui']), 'left');
     const lh = 27, max = Math.floor((ch - 104 - (m ? 34 : 8)) / lh);
     if (b) lines(ix, cy + 100, iw, lh, b, 'button', max);
     if (m) say(ix, cy + ch - 34, iw, 22, m, 'tile', 'left', false, true);
   }
-  // Ask: one tap asks at those odds.
   sectionLabel(352, 'ASK');
+  const last = o.log[o.log.length - 1], again = act(() => {
+    // The last reading again, from its own engine and genre.
+    if (isEngine(last.genre)) return consultEngine(last.genre, last.kind, last.odds);
+    const now = o.genre; o.genre = last.genre || 0; consult(last.kind); o.genre = now;
+  });
+  if (o.genre === ONE_PAGE) {
+    // Likely, even, unlikely and HOW; then its twelve tables, four rows of three.
+    const ow = Math.floor((cw - 3 * 8) / 4), on = i => !!last && last.genre === ONE_PAGE && (i === 3 ? last.kind === OP.HOW : last.kind === OP.ASK && last.odds === i);
+    for (let i = 0; i < 4; ++i) key(x + i * (ow + 8), 378, ow, 52, i === 3 ? 'HOW' : OP_ODDS[i], on(i), act(() => i === 3 ? consultEngine(ONE_PAGE, OP.HOW, 1) : consultEngine(ONE_PAGE, OP.ASK, i)));
+    sectionLabel(444, 'ROLL');
+    const gw = Math.floor((cw - 2 * 8) / 3);
+    for (let k = OP.SCENE; k < OP_KINDS.length; ++k) {
+      const i = k - OP.SCENE;
+      key(x + (i % 3) * (gw + 8), 470 + Math.floor(i / 3) * 50, gw, 42, OP_KINDS[k], false, act(() => consultEngine(ONE_PAGE, k, 1)));
+    }
+    bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', again, o.log.length > 0);
+    return;
+  }
+  if (o.genre === RECLUSE) {
+    // Three odds, then how to read the dice.
+    const ow = Math.floor((cw - 2 * 8) / 3);
+    for (let i = 0; i < 3; ++i) key(x + i * (ow + 8), 378, ow, 52, RC_ODDS[i], !!last && last.genre === RECLUSE && last.odds === i, act(() => consultEngine(RECLUSE, 0, i)));
+    sectionLabel(444, 'HOW IT READS');
+    lines(x, 474, cw, 30, 'White over black is yes, black over white is no. Both 4 or more: and. Both 3 or less: but. Equal dice: the question is wrong.', 'button', 5);
+    if (o.log.length > 1) hit(x, 638, cw, 72, () => { logPage = 0; go('oracleLog'); });
+    for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) oneLine(x, 643 + i * 30, cw, 30, oBrief(o.log[o.log.length - 2 - i]), 'button');
+    bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', again, o.log.length > 0);
+    return;
+  }
+  // Ask: one tap asks at those odds.
   const ow = Math.floor((cw - 4 * 8) / 5);
   ODDS.forEach(([pct, , short], i) => {
-    const bx = x + i * (ow + 8), on = o.odds === i && o.log.length > 0;
+    const bx = x + i * (ow + 8), on = o.odds === i && !!last && !isEngine(last.genre) && last.kind === 0;
     fill(bx, 378, ow, 52, on ? '#000' : '#fff', 10); stroke(bx, 378, ow, 52, '#000', 2, 10);
     say(bx, 382, ow, 26, short, 'tile', 'center', on);
     say(bx, 402, ow, 26, pct + '%', 'button', 'center', on);
@@ -723,7 +922,7 @@ function drawOracle() {
   // The last two, under the grid; tapping them opens the log.
   if (o.log.length > 1) hit(x, 638, cw, 72, () => { logPage = 0; go('oracleLog'); });
   for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) oneLine(x, 643 + i * 30, cw, 30, oBrief(o.log[o.log.length - 2 - i]), 'button');
-  bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', act(() => consult(o.log[o.log.length - 1].kind)), o.log.length > 0);
+  bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', again, o.log.length > 0);
 }
 // Left-aligned lines broken at spaces; returns them.
 function wrap(text, w, f) {
@@ -755,7 +954,7 @@ function drawOracleLog() {
   if (!o.log.length) prose(M, 300, W - 2 * M, 80, 'Nothing asked yet.', 'ui');
   let y = LOG_TOP;
   list.slice(pages ? starts[shown] : 0, pages ? (starts[shown + 1] ?? list.length) : 0).forEach(r => {
-    const head = named(r) || r.kind === 0 ? `${KINDS[r.kind]}  ${oTitle(r)}` : oTitle(r);
+    const head = isEngine(r.genre) ? `${engineKind(r)}  ${oTitle(r)}` : named(r) || r.kind === 0 ? `${KINDS[r.kind]}  ${oTitle(r)}` : oTitle(r);
     say(M, y, W - 2 * M, HEAD_H, head, fitFace(head, W - 2 * M, ['button', 'tile']), 'left');
     entryLines(r).forEach((l, i) => say(M, y + HEAD_H + i * BODY_LINE, W - 2 * M, BODY_LINE, l, 'tile', 'left'));
     const h = entryH(r);
@@ -763,7 +962,7 @@ function drawOracleLog() {
     y += h;
   });
   // CC BY asks for the credit where the tables are used.
-  say(M, CREDIT_Y, W - 2 * M, 22, 'Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0', 'tile');
+  say(M, CREDIT_Y, W - 2 * M, 22, oracleCredit(o.genre || 0), 'tile');
   if (pages > 1) bottomBar('CLEAR', act(() => { o.log = []; logPage = 0; }), shown + 1 < pages ? 'NEXT' : 'FIRST', () => { logPage++; render(); }, true);
   else bottomBar('CLEAR', act(() => { o.log = []; logPage = 0; }), 'DONE', () => go('oracle'), true);
   // Back from the log is back to the oracle.

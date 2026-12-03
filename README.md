@@ -55,7 +55,7 @@ Everything works offline. Nothing needs an account.
 | **Dice** | Any mix of d4, d6, d8, d10, d12, d20 and d100, rolled together, with the last rolls kept. |
 | **Oracle** | Ask a yes/no question at one of five odds, or roll for a spark, a detail, a twist, a person, a place, a clue, danger, chance or a fight. Each result is a readable sentence, and the last 50 are kept in a log. Fantasy and sci-fi draw on the Ironsworn, Delve and Starforged tables (CC BY 4.0); mystery uses tables written for CrossDeck. |
 | **Solo engines** | The oracle's chip also switches to two complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. |
-| **Hit points** | One counter, or two for you and a foe: big −1 and +1, −5 and +5, a starting value and the latest changes. |
+| **Hit points** | One counter, or two or three for you and your foes, each with its own reset: big −1 and +1, −5 and +5, a starting value and the latest changes. |
 | **Clocks and tracks** | Up to four at once. Clocks of 4, 6 or 8 slices for the things that will happen if you are not quick; Ironsworn-style progress tracks with ranks and a progress roll for vows, journeys and fights. |
 
 ### Solo games

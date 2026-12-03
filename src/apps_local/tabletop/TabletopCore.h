@@ -77,15 +77,15 @@ struct Dice {
   uint8_t totalsLen = 0;
 };
 
-// Hit points: one counter, or two (you and a foe). Each starts at its own
-// value and keeps the latest changes, newest last.
-constexpr int kCounters = 2;
+// Hit points: one counter, two or three (you and up to two foes). Each starts
+// at its own value; the first keeps its latest changes, newest last.
+constexpr int kCounters = 3;
 constexpr int kHpChanges = 8;
 constexpr int kHpMax = 999;
 struct HitPoints {
-  int16_t value[kCounters] = {20, 20};
-  int16_t start[kCounters] = {20, 20};
-  bool two = false;
+  int16_t value[kCounters] = {20, 20, 20};
+  int16_t start[kCounters] = {20, 20, 20};
+  uint8_t shown = 1;  // how many counters are on screen
   int16_t change[kHpChanges] = {};  // the first counter's, newest last
   uint8_t changes = 0;
 };
