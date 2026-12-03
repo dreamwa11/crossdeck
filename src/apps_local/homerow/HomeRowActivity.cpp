@@ -1,5 +1,7 @@
 #include "HomeRowActivity.h"
 
+#include <FreeInkUIIcon.h>
+
 #include <cstring>
 
 #include "../../components/UITheme.h"
@@ -90,8 +92,10 @@ void HomeRowActivity::buildScreen(UiScreen& screen) {
   const bool fav = shelfshortcuts::favoritesMode();
   const int settings = settingRows();
   const int count = listCount();
+  for (int i = 0; i < settings; ++i) rows[i].icon = fui::BitmapRef{};
   rows[0].label = "Shortcut row";
-  rows[0].value = shelfshortcuts::enabled() ? "On" : "Off";
+  rows[0].toggle = true;
+  rows[0].toggleChecked = shelfshortcuts::enabled();
   if (settings >= 2) {
     rows[1].label = "Shortcuts show";
     rows[1].value = fav ? "Favourites" : "Most recent";
@@ -107,6 +111,7 @@ void HomeRowActivity::buildScreen(UiScreen& screen) {
     const shelf::Item& it = shelf::folders()[folder].items[item];
     titleCase(it.title, names[i], kNameBytes);
     rows[i].label = names[i];
+    rows[i].icon = it.icon ? fui::bitmapFromIcon(*it.icon) : fui::BitmapRef{};
     const int at = shelfshortcuts::favoriteIndex(it.title);
     rows[i].value = at >= 0 && at < 4 ? kPlace[at] : "";
   }
