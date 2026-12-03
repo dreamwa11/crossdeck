@@ -612,9 +612,9 @@ void heartsScoreAndMenu() {
     expectAtCut(sheet, paint.target, "HEARTS", toybox::kDisplayFont);
     expectAtCut(sheet, paint.target, "RULES", toybox::kUiFont);
     expectAtCut(sheet, paint.target, model.sharp ? "TABLE: SHARP" : "TABLE: ROOKIE", toybox::kUiFont);
-    expectAtCut(sheet, paint.target, model.hasSave ? "TABLE WAITING" : "FOUR SEATS", toybox::kDisplayFont);
+    expectAtCut(sheet, paint.target, model.hasSave ? "GAME SAVED" : "FOUR SEATS", toybox::kDisplayFont);
     if (model.hasSave)
-      expectAtCut(sheet, paint.target, model.confirmingNew ? "DISCARD IT?" : "NEW GAME", toybox::kUiFont);
+      expectAtCut(sheet, paint.target, model.confirmingNew ? "SURE?" : "NEW GAME", toybox::kUiFont);
     static const char* kCells[3] = {"GAMES", "WON", "BEST"};
     for (const char* cell : kCells) expectAtCut(sheet, paint.target, cell, toybox::kSmallFont);
     expectNothingCut(sheet, paint.target, "menu");

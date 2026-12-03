@@ -871,9 +871,14 @@ function drawOracle() {
   else {
     const r = o.log[o.log.length - 1], ti = oTitle(r), b = oBody(r), m = oMeta(r);
     if (named(r) || (isEngine(r.genre) && r.kind !== 0)) say(ix, cy + 12, iw, 22, isEngine(r.genre) ? engineKind(r) : KINDS[r.kind], 'tile', 'left', false, true);
-    say(ix, cy + 38, iw, 56, ti, fitFace(ti, iw, ['large', 'display', 'ui']), 'left');
-    const lh = 27, max = Math.floor((ch - 104 - (m ? 34 : 8)) / lh);
-    if (b) lines(ix, cy + 100, iw, lh, b, 'button', max);
+    // A title too long for one line takes two; a sentence too long for the
+    // space goes down a size before it is cut.
+    let bodyTop = cy + 100;
+    if (widthOf(ti, 'ui') <= iw) say(ix, cy + 38, iw, 56, ti, fitFace(ti, iw, ['large', 'display', 'ui']), 'left');
+    else { const tl = wrap(ti, iw, 'ui').slice(0, 2); tl.forEach((l, i) => say(ix, cy + 36 + i * 34, iw, 34, l, 'ui', 'left')); bodyTop = cy + 36 + tl.length * 34 + 8; }
+    const room = cy + ch - (m ? 34 : 10) - bodyTop;
+    const bf = b && wrap(b, iw, 'button').length * 27 > room ? 'tile' : 'button', lh = bf === 'button' ? 27 : 20;
+    if (b) lines(ix, bodyTop, iw, lh, b, bf, Math.max(1, Math.floor(room / lh)));
     if (m) say(ix, cy + ch - 34, iw, 22, m, 'tile', 'left', false, true);
   }
   sectionLabel(352, 'ASK');
@@ -902,7 +907,7 @@ function drawOracle() {
     sectionLabel(444, 'HOW IT READS');
     lines(x, 474, cw, 30, 'White over black is yes, black over white is no. Both 4 or more: and. Both 3 or less: but. Equal dice: the question is wrong.', 'button', 5);
     if (o.log.length > 1) hit(x, 638, cw, 72, () => { logPage = 0; go('oracleLog'); });
-    for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) oneLine(x, 643 + i * 30, cw, 30, oBrief(o.log[o.log.length - 2 - i]), 'button');
+    for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) { const l = oBrief(o.log[o.log.length - 2 - i]); oneLine(x, 643 + i * 30, cw, 30, l, widthOf(l, 'button') <= cw ? 'button' : 'tile'); }
     bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', again, o.log.length > 0);
     return;
   }
@@ -921,7 +926,7 @@ function drawOracle() {
   GRID.forEach((k, i) => key(x + (i % 3) * (gw + 8), 470 + Math.floor(i / 3) * 54, gw, 46, KINDS[k], false, act(() => consult(k))));
   // The last two, under the grid; tapping them opens the log.
   if (o.log.length > 1) hit(x, 638, cw, 72, () => { logPage = 0; go('oracleLog'); });
-  for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) oneLine(x, 643 + i * 30, cw, 30, oBrief(o.log[o.log.length - 2 - i]), 'button');
+  for (let i = 0; i < 2 && i + 1 < o.log.length; ++i) { const l = oBrief(o.log[o.log.length - 2 - i]); oneLine(x, 643 + i * 30, cw, 30, l, widthOf(l, 'button') <= cw ? 'button' : 'tile'); }
   bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', again, o.log.length > 0);
 }
 // Left-aligned lines broken at spaces; returns them.

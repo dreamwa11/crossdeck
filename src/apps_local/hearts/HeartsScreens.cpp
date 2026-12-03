@@ -404,7 +404,7 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model, Layout& layout)
   menu.value = ButtonMenu;
   menu.styles = knockedOutStyles();
   menu.borderEdges = fui::EdgesNone;
-  screen.button(menu, fui::makeRect(kScreenW - 122, buttonY, 106, buttonH));
+  screen.button(menu, fui::makeRect(kScreenW - 146, buttonY, 130, buttonH));
 
   if (model.showConfirm) {
     fui::ButtonProps confirm;
@@ -553,12 +553,12 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
   const int16_t colW = 372;
 
   // Left: where you are, in one loud line and one quiet one.
-  label(screen, fui::makeRect(32, top, colW, 56), model.hasSave ? "TABLE WAITING" : "FOUR SEATS", toybox::kDisplayCut,
+  label(screen, fui::makeRect(32, top, colW, 56), model.hasSave ? "GAME SAVED" : "FOUR SEATS", toybox::kDisplayCut,
         toybox::kDisplayFont, fui::TextAlign::Left, false);
 
   char line[64];
   if (model.hasSave) {
-    std::snprintf(line, sizeof(line), model.savedHandDone ? "HAND %d SCORED" : "HAND %d, PART PLAYED", model.savedHand);
+    std::snprintf(line, sizeof(line), model.savedHandDone ? "HAND %d SCORED" : "HAND %d, MID-PLAY", model.savedHand);
   } else {
     // Short enough to FIT the column at the UI cut. The first version ran to
     // "SHOOT LOW. AVOID THE QUEEN." and the text layer cut it mid-word, which
@@ -672,7 +672,7 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     // border, which is a label. Both of these were tappable controls that
     // looked like captions next to the one solid button.
     fui::ButtonProps fresh;
-    fresh.label = model.confirmingNew ? "DISCARD IT?" : "NEW GAME";
+    fresh.label = model.confirmingNew ? "SURE?" : "NEW GAME";
     fresh.action = ActionButton;
     fresh.value = ButtonMenu;
     fresh.styles = toybox::rowStyles();

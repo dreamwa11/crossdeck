@@ -23,8 +23,6 @@
 #include "lobo/LoboShelfIcon.h"
 #include "jokerjail/JokerJailActivity.h"
 #include "jokerjail/JokerJailShelfIcon.h"
-#include "homerow/HomeRowActivity.h"
-#include "homerow/HomeRowShelfIcon.h"
 #include "pyramid/PyramidActivity.h"
 #include "pyramid/PyramidShelfIcon.h"
 #include "severance/SeveranceActivity.h"
@@ -74,7 +72,6 @@ constexpr shelf::Item kApps[] = {
     // Card #516. The icon is the Lucide list mark borrowed from Murdle while
     // the screens are being chosen; a Notes mark comes with the real app.
     {"NOTES", &icon_murdle_face_clues_32, &NotesActivity::create},
-    {"HOME ROW", &icon_homerow_32, &HomeRowActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

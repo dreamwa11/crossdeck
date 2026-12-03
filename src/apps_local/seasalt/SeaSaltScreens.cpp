@@ -688,7 +688,7 @@ void buildTutorial(toybox::Screen& screen, const TutorialModel& model) {
       small(448, "NEST 2 PER GULL. CAPTAIN 3 PER SAILOR.");
       break;
     case 4:
-      caption(16, "MERMAIDS COUNT COLOURS.");
+      caption(16, "THE MERMAID.");
       tileRow(74, {{9, 5, 4, 0}});
       small(254, "EACH MERMAID SCORES YOUR BIGGEST");
       small(280, "COLOUR GROUP, EACH A DIFFERENT ONE.");

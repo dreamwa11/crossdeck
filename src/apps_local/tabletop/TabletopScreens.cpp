@@ -703,7 +703,9 @@ void label(toybox::Screen& screen, const int y, const char* text) {
   screen.target().fill(rect(toybox::kMargin + tw + 12, y + 10, w - 2 * toybox::kMargin - tw - 12, 2), kBlack);
 }
 
-// The newest reading, large: its title, the sentence, the dice under it.
+// The newest reading, large: its title, the sentence, the dice under it. A
+// title too long for one line takes two; a sentence too long for the space
+// goes down a size before it is cut.
 void readingCard(toybox::Screen& screen, const fui::Rect& r, const tt::Oracle& o) {
   screen.target().fill(r, kWhite, 14);
   screen.target().stroke(r, kBlack, 2, 14);
@@ -725,13 +727,26 @@ void readingCard(toybox::Screen& screen, const fui::Rect& r, const tt::Oracle& o
     const char* kind = engine ? tt::engineKindName(last) : tt::kindName(static_cast<tt::Kind>(last.kind));
     sayGrey(screen, rect(in.x, r.y + 12, widthOf(screen, kind, Face::Tile) + 2, 22), kind, Face::Tile);
   }
-  const Face tf = fit(screen, t, in.width, {Face::Large, Face::Display, Face::Ui});
-  say(screen, rect(in.x, r.y + 38, in.width, 56), t, tf, fui::TextAlign::Left);
-  constexpr int kLine = 27;
-  const int lines = (r.height - 104 - (m[0] ? 34 : 8)) / kLine;
+  auto& tg = screen.target();
+  int bodyTop = r.y + 100;
+  if (widthOf(screen, t, Face::Ui) <= in.width) {
+    const Face tf = fit(screen, t, in.width, {Face::Large, Face::Display, Face::Ui});
+    say(screen, rect(in.x, r.y + 38, in.width, 56), t, tf, fui::TextAlign::Left);
+  } else {
+    fui::TextStyle ts = face(Face::Ui, fui::TextAlign::Left);
+    ts.maxLines = 2;
+    const int th = fui::measureWrappedText(tg, t, ts, in.width).height;
+    tg.text(rect(in.x, r.y + 38, in.width, th), t, ts);
+    bodyTop = r.y + 38 + th + 10;
+  }
+  const int room = r.bottom() - (m[0] ? 34 : 10) - bodyTop;
   fui::TextStyle st = face(Face::Button, fui::TextAlign::Left);
+  st.maxLines = 16;  // measure every line
+  if (fui::measureWrappedText(tg, b, st, in.width).height > room) st = face(Face::Tile, fui::TextAlign::Left);
+  const int lineH = tg.lineHeight(st.font);
+  const int lines = lineH > 0 ? room / lineH : 1;
   st.maxLines = static_cast<uint8_t>(lines > 0 ? lines : 1);
-  screen.target().text(rect(in.x, r.y + 100, in.width, lines * kLine), b, st);
+  tg.text(rect(in.x, bodyTop, in.width, st.maxLines * lineH), b, st);
   if (m[0]) sayGrey(screen, rect(in.x, r.bottom() - 34, widthOf(screen, m, Face::Tile) + 2, 22), m, Face::Tile);
 }
 
@@ -739,7 +754,8 @@ void readingCard(toybox::Screen& screen, const fui::Rect& r, const tt::Oracle& o
 void logLine(toybox::Screen& screen, const fui::Rect& r, const tt::Reading& rd, const Face f) {
   char line[128];
   tt::brief(rd, line, sizeof(line));
-  fui::TextStyle st = face(f, fui::TextAlign::Left);
+  // A line too long at its face goes down to the smallest before it is cut.
+  fui::TextStyle st = face(widthOf(screen, line, f) <= r.width ? f : Face::Tile, fui::TextAlign::Left);
   st.maxLines = 1;
   screen.target().text(r, line, st);
 }

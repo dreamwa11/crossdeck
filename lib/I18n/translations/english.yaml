@@ -584,6 +584,7 @@ STR_WIKI_EMPTY: "Nothing on this card yet"
 
 STR_HOME_SHORTCUT: "Home"
 STR_HOME_BUTTON: "Home Button Gestures"
+STR_HOME_ROW: "Home Shortcuts"
 STR_CONFIGURE: "Configure"
 STR_HOME_BUTTON_TAP: "Tap"
 STR_HOME_BUTTON_DOUBLE_TAP: "Double Tap"

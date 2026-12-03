@@ -11,8 +11,9 @@
 
 class HomeRowActivity final : public Activity {
  public:
-  HomeRowActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("HomeRow", renderer, mappedInput) {}
+  // Opened from Settings, Back returns there rather than to the shelf.
+  HomeRowActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool fromSettings = false)
+      : Activity("HomeRow", renderer, mappedInput), fromSettings(fromSettings) {}
   static std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
@@ -20,6 +21,9 @@ class HomeRowActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
+  void leave();
+
+  bool fromSettings;
   int page = 0;
   char note[64] = "";
   toybox::Interactions interactions;

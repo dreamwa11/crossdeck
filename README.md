@@ -77,7 +77,7 @@ want can be hidden from the lists on the device.
 ### Made for one hand and a quick look
 
 - **Home shortcuts**: four games or apps sit under the Home menu, one tap
-  away. Pick your favourites in APPS > HOME ROW (Tabletop comes first out of
+  away. Pick your favourites in Settings > Display > Home Shortcuts (Tabletop comes first out of
   the box), and choose whether spare spots stay empty or fill with recent
   ones; or switch the whole row to the ones you opened most recently.
 - **Everything saves**: leave any game or tool mid-way and it is there when

@@ -198,11 +198,13 @@ void buildQueue(toybox::Screen& screen, const QueueModel& model) {
     // panel the two lines touched. The simulator never showed it because this
     // screen -- the one a new user meets first -- had never been rendered:
     // the host test asserts the words are present, not where they land.
-    const int16_t headlineH = screen.target().lineHeight(toybox::kDisplayFont);
+    // The headline takes two lines where one is too narrow for it.
+    fui::TextStyle headline = plain(toybox::kDisplayFont, fui::TextAlign::Center);
+    headline.maxLines = 2;
+    const int16_t headlineH = fui::measureWrappedText(screen.target(), "NOTHING TO READ", headline, width).height;
     const int16_t bodyH = screen.target().lineHeight(toybox::kUiFont);
     const int16_t top = static_cast<int16_t>(kBodyTop + toybox::kMargin * 2);
-    screen.target().text(fui::makeRect(toybox::kMargin, top, width, headlineH), "NOTHING TO READ",
-                         plain(toybox::kDisplayFont, fui::TextAlign::Center));
+    screen.target().text(fui::makeRect(toybox::kMargin, top, width, headlineH), "NOTHING TO READ", headline);
     screen.target().text(fui::makeRect(toybox::kMargin, static_cast<int16_t>(top + headlineH + toybox::kGutter), width,
                                        static_cast<int16_t>(bodyH * 2)),
                          "Save something to Instapaper, then sync.",

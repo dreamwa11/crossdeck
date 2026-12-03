@@ -209,7 +209,7 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model, Layout& layout)
   undo.enabled = game.canUndo();
   undo.styles = game.canUndo() ? knockedOutStyles() : outlinedOnBlackStyles();
   undo.borderEdges = fui::EdgesNone;
-  screen.button(undo, fui::makeRect(band.width - 228, buttonY, 100, buttonH));
+  screen.button(undo, fui::makeRect(band.width - 252, buttonY, 124, buttonH));
 
   fui::ButtonProps fresh;
   fresh.label = "NEW";

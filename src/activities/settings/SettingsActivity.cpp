@@ -1,5 +1,7 @@
 #include "SettingsActivity.h"
 
+#include "../../apps_local/homerow/HomeRowActivity.h"  // FORK CHANGE
+
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -141,6 +143,9 @@ void SettingsActivity::rebuildSettingsLists() {
   readerSettings.insert(readerSettings.begin() + 1,
                         SettingInfo::Action(StrId::STR_MANAGE_FONTS, SettingAction::DownloadFonts));
   readerSettings.push_back(SettingInfo::Action(StrId::STR_CUSTOMISE_STATUS_BAR, SettingAction::CustomiseStatusBar));
+  // FORK CHANGE: the four shortcuts under Home's menu, after every upstream
+  // Display row (see LOCAL_SCOPE.md).
+  displaySettings.push_back(SettingInfo::Action(StrId::STR_HOME_ROW, SettingAction::HomeRow));
 
   // Update currentSettings pointer and count for the active category
   switch (selectedCategoryIndex) {
@@ -387,6 +392,15 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         return;
       }
+      case SettingAction::HomeRow: {
+        auto activity = makeUniqueNoThrow<HomeRowActivity>(renderer, mappedInput, true);
+        if (!activity) {
+          LOG_ERR("SET", "OOM: Home row");
+          return;
+        }
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+        return;
+      }
       case SettingAction::RemapFrontButtons:
         startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -534,7 +548,7 @@ void SettingsActivity::openSleepTimeoutPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
-  if (setting.action == SettingAction::HomeButton) return tr(STR_CONFIGURE);
+  if (setting.action == SettingAction::HomeButton || setting.action == SettingAction::HomeRow) return tr(STR_CONFIGURE);
   if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     // Guard like the valueGetter branch below: a corrupt/migrated settings
     // byte must not index past the enum table.

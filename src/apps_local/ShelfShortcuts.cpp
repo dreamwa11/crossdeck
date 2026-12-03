@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "Shelf.h"
+#include "fontIds.h"
 #include "ShelfState.h"
 #include "ui/ToyboxFonts.h"
 #include "ui/ToyboxTheme.h"
@@ -198,7 +199,20 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
     t.fill(r, white, 12);
     t.stroke(r, black, 2, 12);
     if (it.icon) iconTwice(t, *it.icon, r.x + (tw - 2 * it.icon->w) / 2, r.y + 8, black);
-    fitLabel(t, rect(r.x + 4, r.y + h - 34, tw - 8, 28), it.title);
+    // A name too wide for the smallest Toybox cut (SCOUNDREL, CALCULATOR)
+    // takes the theme's narrower small face instead of losing its end.
+    const fui::Rect name = rect(r.x + 2, r.y + h - 34, tw - 4, 28);
+    t.setFont(kSlot, toybox::kTileFontId);
+    fui::TextStyle tileStyle;
+    tileStyle.font = kSlot;
+    if (t.measureText(kSlot, it.title, tileStyle).width <= name.width) {
+      fitLabel(t, name, it.title);
+    } else {
+      const int nw = renderer.getTextWidth(SMALL_FONT_ID, it.title, EpdFontFamily::BOLD);
+      const int nh = renderer.getLineHeight(SMALL_FONT_ID);
+      renderer.drawText(SMALL_FONT_ID, name.x + (name.width - nw) / 2, name.y + (name.height - nh) / 2, it.title, true,
+                        EpdFontFamily::BOLD);
+    }
   }
 }
 

@@ -1396,7 +1396,7 @@ void heartsMenuFillsItsPanel() {
   model.sharp = true;
   heartsui::buildMenu(screen, model);
   CHECK(menu.target.drew("HEARTS"));
-  CHECK(menu.target.drew("TABLE WAITING"));
+  CHECK(menu.target.drew("GAME SAVED"));
   CHECK(menu.target.drew("RESUME"));
   CHECK(menu.target.drew("TABLE: SHARP"));
   // The door to the rules is on the menu, and it is a label that cannot

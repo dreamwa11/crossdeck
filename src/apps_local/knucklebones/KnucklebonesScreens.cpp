@@ -330,7 +330,7 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
   // and page three described destroying their dice while showing a die in your
   // own grid. A diagram that contradicts its caption is worse than none.
   static const char* const kLines[] = {
-      "TWO BOARDS FACING. ROLL A DIE, DROP IT IN ONE OF YOUR THREE COLUMNS.",
+      "ROLL A DIE. DROP IT IN ONE OF YOUR THREE COLUMNS.",
       "MATCHING DICE MULTIPLY. THREE 4s SCORE 36, NOT 12.",
       "YOUR 5 DESTROYS EVERY 5 IN THEIR FACING COLUMN.",
   };

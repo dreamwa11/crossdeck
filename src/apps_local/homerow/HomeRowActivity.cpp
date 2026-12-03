@@ -73,6 +73,14 @@ std::unique_ptr<Activity> HomeRowActivity::create(GfxRenderer& renderer, MappedI
   return makeUniqueNoThrow<HomeRowActivity>(renderer, mappedInput);
 }
 
+void HomeRowActivity::leave() {
+  if (fromSettings) {
+    finish();
+  } else {
+    shelf::leave(renderer, mappedInput);
+  }
+}
+
 void HomeRowActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
@@ -81,7 +89,7 @@ void HomeRowActivity::onEnter() {
 
 void HomeRowActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    shelf::leave(renderer, mappedInput);
+    leave();
     return;
   }
   int tapX = 0;
@@ -114,7 +122,7 @@ void HomeRowActivity::loop() {
       page = event.value;
       break;
     case ActionBack:
-      shelf::leave(renderer, mappedInput);
+      leave();
       return;
     default:
       return;
@@ -138,7 +146,7 @@ void HomeRowActivity::render(RenderLock&&) {
   const int w = pk::kW;
   const int m = pk::kM;
 
-  pk::topBar(screen, "HOME ROW", nullptr);
+  pk::topBar(screen, "HOME SHORTCUTS", nullptr);
   // Which the row shows.
   const bool fav = shelfshortcuts::favoritesMode();
   pk::say(screen, rect(m, 56, w - 2 * m, 28), "THE FOUR SHORTCUTS UNDER HOME'S MENU SHOW", Face::Tile,

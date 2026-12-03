@@ -640,7 +640,7 @@ void buildTutorial(toybox::Screen& screen, const TutorialModel& model) {
       // The board also says most of them at the moment they matter: the capsule
       // dims and states the rule it is failing rather than a price it will not
       // honour.
-      pageTitle(screen, body, "THE SMALL PRINT");
+      pageTitle(screen, body, "FINE PRINT");
       int16_t y = static_cast<int16_t>(body.y + kDiagramTop);
       y = smallPrint(screen, body, y, "SEVEN CARDS IN HAND, NO MORE. CAMELS SIT IN YOUR HERD AND NEVER COUNT.");
       y = smallPrint(screen, body, y, "DIAMOND, GOLD AND SILVER GO TWO OR MORE AT A TIME. NEVER ONE ON ITS OWN.");

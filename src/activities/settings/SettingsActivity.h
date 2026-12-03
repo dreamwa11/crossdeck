@@ -30,6 +30,7 @@ enum class SettingAction {
   KeyboardLayouts,
   HomeButton,
   About,
+  HomeRow,  // FORK CHANGE: CrossDeck's Home shortcut row (src/apps_local/homerow)
 };
 
 struct SettingInfo {
