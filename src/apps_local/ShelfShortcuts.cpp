@@ -38,6 +38,7 @@ constexpr char kPath[] = "/.crosspoint/shelf-favorites.cfg";
 constexpr int kTitleBytes = shelf::MAX_ITEM_TITLE + 1;
 bool loaded = false;
 bool favMode = true;
+bool rowOn = true;
 bool fill = true;
 char favs[kFavorites][kTitleBytes] = {};
 int nFavs = 0;
@@ -56,6 +57,7 @@ void ensureLoaded() {
   char* end = std::strchr(line, '\n');
   if (end) *end = '\0';
   favMode = std::strncmp(line, "recent", 6) != 0;
+  rowOn = std::strstr(line, " off") == nullptr;
   fill = std::strstr(line, "empty") == nullptr;
   nFavs = 0;
   for (line = end ? end + 1 : nullptr; line && *line && nFavs < kFavorites;) {
@@ -70,7 +72,8 @@ void ensureLoaded() {
 void store() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   char out[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
-  int used = std::snprintf(out, sizeof(out), "%s %s\n", favMode ? "favorites" : "recent", fill ? "fill" : "empty");
+  int used = std::snprintf(out, sizeof(out), "%s %s%s\n", favMode ? "favorites" : "recent", fill ? "fill" : "empty",
+                           rowOn ? "" : " off");
   for (int i = 0; i < nFavs; ++i) used += std::snprintf(out + used, sizeof(out) - used, "%s\n", favs[i]);
   Storage.writeFile(kPath, String(out));
 #endif
@@ -171,9 +174,28 @@ void iconTwice(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x
 
 }  // namespace
 
-int reserve() { return 104 + 12; }
+int reserve() {
+  ensureLoaded();
+  return rowOn ? 104 + 12 : 0;
+}
+
+bool enabled() {
+  ensureLoaded();
+  return rowOn;
+}
+
+void setEnabled(const bool on) {
+  ensureLoaded();
+  if (rowOn == on) return;
+  rowOn = on;
+  store();
+}
 
 void draw(GfxRenderer& renderer, const int x, const int y, const int w, const int h) {
+  if (!enabled()) {
+    nTiles = 0;
+    return;
+  }
   int folders[kMax];
   int items[kMax];
   nTiles = pick(folders, items);

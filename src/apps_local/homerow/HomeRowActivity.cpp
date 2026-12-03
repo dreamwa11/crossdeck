@@ -47,11 +47,16 @@ constexpr const char* kPlace[] = {"1st", "2nd", "3rd", "4th"};
 
 }  // namespace
 
-int HomeRowActivity::settingRows() const { return shelfshortcuts::favoritesMode() ? 2 : 1; }
+// On/off, then (when on) the mode, then (in favourites mode) empty spots.
+int HomeRowActivity::settingRows() const {
+  if (!shelfshortcuts::enabled()) return 1;
+  return shelfshortcuts::favoritesMode() ? 3 : 2;
+}
 
 int HomeRowActivity::listCount() const {
   // Most recent needs no picks, so the games and apps only list for favourites.
-  if (!shelfshortcuts::favoritesMode()) return 1;
+  if (!shelfshortcuts::enabled()) return 1;
+  if (!shelfshortcuts::favoritesMode()) return 2;
   const int n = settingRows() + entryCount();
   return n < kMaxRows ? n : kMaxRows;
 }
@@ -63,8 +68,10 @@ void HomeRowActivity::activateIndex(const int index) {
   nav.selected = index;
   full = false;
   if (index == 0) {
+    shelfshortcuts::setEnabled(!shelfshortcuts::enabled());
+  } else if (index == 1) {
     shelfshortcuts::setFavoritesMode(!shelfshortcuts::favoritesMode());
-  } else if (index == 1 && settingRows() == 2) {
+  } else if (index == 2 && settingRows() == 3) {
     shelfshortcuts::setFillEmpty(!shelfshortcuts::fillEmpty());
   } else {
     int folder = 0;
@@ -83,11 +90,15 @@ void HomeRowActivity::buildScreen(UiScreen& screen) {
   const bool fav = shelfshortcuts::favoritesMode();
   const int settings = settingRows();
   const int count = listCount();
-  rows[0].label = "Shortcuts show";
-  rows[0].value = fav ? "Favourites" : "Most recent";
-  if (settings == 2) {
-    rows[1].label = "Empty spots";
-    rows[1].value = shelfshortcuts::fillEmpty() ? "Recent apps" : "Stay empty";
+  rows[0].label = "Shortcut row";
+  rows[0].value = shelfshortcuts::enabled() ? "On" : "Off";
+  if (settings >= 2) {
+    rows[1].label = "Shortcuts show";
+    rows[1].value = fav ? "Favourites" : "Most recent";
+  }
+  if (settings == 3) {
+    rows[2].label = "Empty spots";
+    rows[2].value = shelfshortcuts::fillEmpty() ? "Recent apps" : "Stay empty";
   }
   for (int i = settings; i < count; ++i) {
     int folder = 0;

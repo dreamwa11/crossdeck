@@ -9,7 +9,7 @@
 // is topped up from what was opened last, or left with empty spots.
 //
 // Kept in /.crosspoint/shelf-favorites.cfg: "favorites" or "recent" on the
-// first line, then "fill" or "empty" after a space, then a favourite's title per line. Titles, not rows, for the
+// first line, then "fill" or "empty" after a space and " off" when the row is hidden, then a favourite's title per line. Titles, not rows, for the
 // reason ShelfHidden.h gives. No file means favourites, starting with Tabletop.
 
 class GfxRenderer;
@@ -22,6 +22,10 @@ int reserve();
 void draw(GfxRenderer& renderer, int x, int y, int w, int h);
 // The shortcut under a tap, if any; opens nothing.
 bool hit(int x, int y, int& folder, int& item);
+
+// The row can be switched off; Home then gives its space back to the menu.
+bool enabled();
+void setEnabled(bool on);
 
 constexpr int kFavorites = 4;
 bool favoritesMode();
