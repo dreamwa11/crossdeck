@@ -277,10 +277,14 @@ inline SettingInfo buildDoublePowerButtonSetting() {
 }
 
 inline std::vector<StrId> homeThemeValues() {
-  static constexpr StrId VALUES[] = {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED,
-                                     StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID};
-  const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : std::size(VALUES) - 1;
-  return {VALUES, VALUES + count};
+  // FORK CHANGE (CrossDeck): its own three Home themes after CrossPlay's. The
+  // setting stores an index, so Cover Grid stays listed on boards without it
+  // (UITheme::setTheme shows Lyra there) to keep the three at 5, 6 and 7.
+  static constexpr StrId VALUES[] = {StrId::STR_THEME_CLASSIC,    StrId::STR_THEME_LYRA,
+                                     StrId::STR_THEME_LYRA_EXTENDED, StrId::STR_THEME_ROUNDEDRAFF,
+                                     StrId::STR_THEME_COVER_GRID, StrId::STR_THEME_MINIMAL,
+                                     StrId::STR_THEME_DASHBOARD,  StrId::STR_THEME_CAROUSEL};
+  return {VALUES, VALUES + std::size(VALUES)};
 }
 
 using SettingVisitor = void (*)(void* context, SettingInfo& info);

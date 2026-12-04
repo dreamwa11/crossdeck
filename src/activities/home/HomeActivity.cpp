@@ -24,6 +24,7 @@
 #include "HomeMenuFit.h"    // fork-local seam
 #include "HomeShelfRows.h"  // fork-local
 #include "../../apps_local/ShelfShortcuts.h"  // fork-local
+#include "../../apps_local/homethemes/HomeThemes.h"  // fork-local
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -430,6 +431,15 @@ void HomeActivity::loop() {
       shelf::openItem(folder, item, renderer, mappedInput);
       return;
     }
+    // fork-local seam: Carousel draws the current book in the middle, so its
+    // covers are not the column grid below.
+    const int book = mappedInput.wasScreenTapped(tapX, tapY) ? homethemes::coverAt(tapX, tapY) : -1;
+    if (book >= 0 && book < static_cast<int>(recentBooks.size())) {
+      selectorIndex = book;
+      haptic_feedback::touchAction();
+      activateSelection();
+      return;
+    }
   }
 
   if (coverGridUi) {
@@ -488,8 +498,12 @@ void HomeActivity::loop() {
   const int recentCount = std::min(static_cast<int>(recentBooks.size()), coverColumnCount);
   const int coverColumnWidth = (content.width - 2 * metrics.contentSidePadding) / coverColumnCount;
   int touchedBook = -1;
-  const auto coverTouch = mappedInput.colTouch(touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth,
-                                               recentCount, metrics.homeTopPadding, coverBottomDrawn, coverColumnWidth);
+  // fork-local seam: Carousel's covers answer above, not by column.
+  const auto coverTouch =
+      homethemes::ownsCovers()
+          ? MappedInputManager::RowTouch::None
+          : mappedInput.colTouch(touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth, recentCount,
+                                 metrics.homeTopPadding, coverBottomDrawn, coverColumnWidth);
   if (coverTouch != MappedInputManager::RowTouch::None) {
     if (coverTouch == MappedInputManager::RowTouch::Down) {
       if (selectorIndex != touchedBook) {

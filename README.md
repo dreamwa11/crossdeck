@@ -76,6 +76,12 @@ want can be hidden from the lists on the device.
 
 ### Made for one hand and a quick look
 
+- **Home themes**: besides CrossPlay's, three of CrossDeck's own in
+  Settings > Display > UI Theme, after [CrossInk](https://github.com/uxjulia/CrossInk)'s:
+  **Minimal** (one large cover, its reading time and progress, a plain text
+  menu), **Dashboard** (the cover beside the book's progress, reading time and
+  sessions, with your streak and week under it) and **Carousel** (your last
+  three books side by side). The numbers come from Reading Stats.
 - **Home shortcuts**: four games or apps sit under the Home menu, one tap
   away. Pick your favourites in Settings > Display > Home Shortcuts (Tabletop comes first out of
   the box), and choose whether spare spots stay empty or fill with recent
