@@ -6,7 +6,7 @@
 // ported, so a CrossPlay update does not have to be merged into them.
 //
 //   Minimal    one large cover with the book's reading time and progress
-//              under it, and a plain text menu in a single outlined panel.
+//              under it, and a plain centred text menu.
 //   Dashboard  the cover beside the book's numbers (progress, time, sessions,
 //              when it was started) and a line of your streak and week.
 //   Carousel   the last three books side by side, the current one raised in

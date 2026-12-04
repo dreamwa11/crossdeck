@@ -188,12 +188,10 @@ void MinimalHomeTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, co
   const auto& metrics = MinimalHomeMetrics::values;
   const int rowH = rowHeight > 0 ? rowHeight : metrics.menuRowHeight;
   const int gap = rowSpacing >= 0 ? rowSpacing : metrics.menuSpacing;
-  // One outlined panel, narrower than the screen; rows exactly where the
-  // touch grid has them.
+  // A centred column of plain text, narrower than the screen; rows exactly
+  // where the touch grid has them.
   const int panelW = std::min(rect.width - 2 * metrics.contentSidePadding, 320);
   const int panelX = rect.x + (rect.width - panelW) / 2;
-  const int panelH = buttonCount * rowH + (buttonCount - 1) * gap;
-  renderer.drawRoundedRect(panelX, rect.y, panelW, panelH, 1, 10, true);
   const int lineH = renderer.getLineHeight(UI_12_FONT_ID);
   for (int i = 0; i < buttonCount; ++i) {
     const int rowY = rect.y + i * (rowH + gap);
