@@ -37,7 +37,9 @@ git remote add crossplay https://github.com/ma-r-s/crossplay.git
 git fetch crossplay xteink
 BASE=$(grep -v '^#' .crossplay-sync | tr -d '[:space:]')
 git switch -c sync/crossplay-$(git rev-parse --short crossplay/xteink)
-git diff --binary "$BASE" crossplay/xteink | git apply --3way --exclude='.github/workflows/*'
+git diff --binary "$BASE" crossplay/xteink > up.patch
+python3 tools_local/sync/filter_patch.py up.patch take.patch   # drops workflows and files CrossDeck deleted
+git apply --3way take.patch
 git submodule update --init   # CrossPlay moves freeink-sdk too
 ```
 

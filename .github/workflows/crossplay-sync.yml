@@ -65,17 +65,11 @@ jobs:
           git config user.email "crossdeck-sync@users.noreply.github.com"
           git switch -q -c "$BRANCH"
           git diff --binary "$BASE" "$NEW" > /tmp/up.patch
-          # CrossDeck keeps its own workflows, and has deleted some files
-          # CrossPlay still changes; a patch to a file that is not here would
-          # stop the whole apply, so each such path is left out and the apply
-          # retried.
-          EXCLUDES=(--exclude='.github/workflows/*')
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if git apply --3way "${EXCLUDES[@]}" /tmp/up.patch 2> /tmp/apply.err; then break; fi
-            MISSING=$(sed -n 's/^error: \(.*\): does not exist in index$/\1/p' /tmp/apply.err)
-            if [ -z "$MISSING" ]; then break; fi
-            while read -r path; do EXCLUDES+=(--exclude="$path"); echo "left out: $path"; done <<< "$MISSING"
-          done
+          # CrossDeck keeps its own workflows and has deleted some files
+          # CrossPlay still changes; those parts are dropped and named, since
+          # one of them would stop the whole apply.
+          python3 tools_local/sync/filter_patch.py /tmp/up.patch /tmp/take.patch
+          git apply --3way /tmp/take.patch 2> /tmp/apply.err || true
           cat /tmp/apply.err || true
           CONFLICTS=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
           echo "conflicts=$CONFLICTS" >> "$GITHUB_OUTPUT"
