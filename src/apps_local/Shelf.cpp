@@ -34,6 +34,7 @@
 #include "player/PlayerActivity.h"
 #include "scoundrel/ScoundrelActivity.h"
 #include "scoundrel/ScoundrelShelfIcon.h"
+#include "readingstats/ReadingStatsActivity.h"
 #include "seasalt/SeaSaltActivity.h"
 #include "solitaire/SolitaireActivity.h"
 #include "ui/ToyboxIcons.h"
@@ -72,6 +73,10 @@ constexpr shelf::Item kApps[] = {
     // Card #516. The icon is the Lucide list mark borrowed from Murdle while
     // the screens are being chosen; a Notes mark comes with the real app.
     {"NOTES", &icon_murdle_face_clues_32, &NotesActivity::create},
+    // Card #762. Appended, so no row above it moves. (CrossDeck leaves RSS and
+    // Weather out: they are built on Hacker News, which this fork does not
+    // compile.)
+    {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

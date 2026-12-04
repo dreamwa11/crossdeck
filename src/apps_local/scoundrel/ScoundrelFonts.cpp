@@ -22,13 +22,15 @@ EpdFont value(&scnd_value);
 EpdFont valueBig(&scnd_value_big);
 EpdFont logo(&scnd_logo);
 EpdFont title(&scnd_title);
-EpdFontFamily smallFamily(&small);
-EpdFontFamily bodyFamily(&body);
-EpdFontFamily largeFamily(&large);
-EpdFontFamily valueFamily(&value);
-EpdFontFamily valueBigFamily(&valueBig);
-EpdFontFamily logoFamily(&logo);
-EpdFontFamily titleFamily(&title);
+// Point sizes give the line height each cut was made for (advanceY at
+// FONT_RASTER_DPI).
+EpdFontFamily smallFamily(9, &small);
+EpdFontFamily bodyFamily(12, &body);
+EpdFontFamily largeFamily(14, &large);
+EpdFontFamily valueFamily(23, &value);
+EpdFontFamily valueBigFamily(31, &valueBig);
+EpdFontFamily logoFamily(27, &logo);
+EpdFontFamily titleFamily(42, &title);
 bool registered = false;
 
 }  // namespace
