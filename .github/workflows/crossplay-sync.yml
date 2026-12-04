@@ -1,0 +1,127 @@
+# Brings CrossPlay's newest changes to a branch here, once a week.
+#
+# CrossDeck began as a copy of CrossPlay, not a fork with shared history, so
+# git cannot merge CrossPlay in. Instead this applies CrossPlay's diff from the
+# commit in .crossplay-sync to its newest commit, three-way, on a new branch
+# sync/crossplay-<commit>. It never touches main.
+#
+# - Applied cleanly: it starts the firmware build on that branch and opens an
+#   issue saying so. If the build is green, merging the branch is the update.
+# - Conflicts: it commits the branch with the conflict markers in and lists the
+#   files in the issue. Those are CrossDeck's own changes to CrossPlay's files
+#   (marked FORK CHANGE in the code) and need resolving by hand.
+#
+# See docs/syncing-crossplay.md.
+name: CrossPlay sync
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'  # Mondays, 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch CrossPlay
+        id: fetch
+        run: |
+          set -e
+          git remote add crossplay https://github.com/ma-r-s/crossplay.git
+          git fetch -q crossplay xteink
+          BASE=$(grep -v '^#' .crossplay-sync | tr -d '[:space:]')
+          NEW=$(git rev-parse crossplay/xteink)
+          BRANCH="sync/crossplay-${NEW:0:7}"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          if [ "$BASE" = "$NEW" ]; then
+            echo "CrossPlay has nothing new since ${BASE:0:7}."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "$BRANCH already exists; nothing to do until CrossPlay moves again."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply CrossPlay's changes on a branch
+        id: apply
+        if: steps.fetch.outputs.skip != '1'
+        env:
+          BASE: ${{ steps.fetch.outputs.base }}
+          NEW: ${{ steps.fetch.outputs.new }}
+          BRANCH: ${{ steps.fetch.outputs.branch }}
+        run: |
+          set -e
+          git config user.name "crossdeck-sync"
+          git config user.email "crossdeck-sync@users.noreply.github.com"
+          git switch -q -c "$BRANCH"
+          git diff --binary "$BASE" "$NEW" > /tmp/up.patch
+          # CrossDeck keeps its own workflows, and has deleted some files
+          # CrossPlay still changes; a patch to a file that is not here would
+          # stop the whole apply, so each such path is left out and the apply
+          # retried.
+          EXCLUDES=(--exclude='.github/workflows/*')
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if git apply --3way "${EXCLUDES[@]}" /tmp/up.patch 2> /tmp/apply.err; then break; fi
+            MISSING=$(sed -n 's/^error: \(.*\): does not exist in index$/\1/p' /tmp/apply.err)
+            if [ -z "$MISSING" ]; then break; fi
+            while read -r path; do EXCLUDES+=(--exclude="$path"); echo "left out: $path"; done <<< "$MISSING"
+          done
+          cat /tmp/apply.err || true
+          CONFLICTS=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+          echo "conflicts=$CONFLICTS" >> "$GITHUB_OUTPUT"
+          { echo "# The CrossPlay (ma-r-s/crossplay, branch xteink) commit CrossDeck last took"
+            echo "# its changes from. The next sync applies CrossPlay's diff from here to its"
+            echo "# newest commit; see docs/syncing-crossplay.md."
+            echo "$NEW"; } > .crossplay-sync
+          git add -A
+          git commit -q -m "Take CrossPlay's changes from ${BASE:0:7} to ${NEW:0:7}" \
+            -m "${CONFLICTS:+Conflicts left to resolve: $CONFLICTS}"
+          git push -q origin "$BRANCH"
+
+      - name: Build the branch when it applied cleanly
+        if: steps.fetch.outputs.skip != '1' && steps.apply.outputs.conflicts == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run papermono.yml --ref "${{ steps.fetch.outputs.branch }}"
+
+      - name: Open an issue
+        if: steps.fetch.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.fetch.outputs.base }}
+          NEW: ${{ steps.fetch.outputs.new }}
+          BRANCH: ${{ steps.fetch.outputs.branch }}
+          CONFLICTS: ${{ steps.apply.outputs.conflicts }}
+        run: |
+          set -e
+          COUNT=$(git rev-list --count "$BASE..$NEW")
+          {
+            echo "CrossPlay has **$COUNT new commits** since the last sync (\`${BASE:0:7}\` → \`${NEW:0:7}\`). They are on the branch \`$BRANCH\`."
+            echo
+            if [ -z "$CONFLICTS" ]; then
+              echo "**Applied cleanly.** The firmware build has started on the branch: check the Actions tab. If it is green, merge the branch into main to update CrossDeck."
+            else
+              echo "**Conflicts to resolve by hand** (CrossDeck's own changes to these CrossPlay files):"
+              echo
+              for f in $CONFLICTS; do echo "- \`$f\`"; done
+              echo
+              echo "The branch has the conflict markers in it. Resolve them, build, then merge."
+            fi
+            echo
+            echo "<details><summary>What changed in CrossPlay</summary>"
+            echo
+            git log --format='- %s' "$BASE..$NEW" | head -150
+            echo
+            echo "</details>"
+          } > /tmp/body.md
+          gh issue create --title "CrossPlay update: $COUNT commits (${NEW:0:7})" --body-file /tmp/body.md
