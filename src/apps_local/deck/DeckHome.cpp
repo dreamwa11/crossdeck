@@ -91,31 +91,29 @@ void drawEmpty(const GfxRenderer& renderer, const Rect& area) {
                      tr(STR_DECK_NO_BOOKS_HINT));
 }
 
-// The title, then "author · bar · percent" centred under it.
-void drawBookLine(const GfxRenderer& renderer, const RecentBook& book, const int y, const int width) {
+// The title, the author under it, and under that the progress bar with the
+// percent beside it, all centred. Returns the height used.
+int drawBookLine(const GfxRenderer& renderer, const RecentBook& book, const int y, const int width) {
   const int titleH = renderer.getLineHeight(UI_12_FONT_ID);
-  deck::drawCentered(renderer, UI_12_FONT_ID, Rect{24, y, width - 48, titleH}, book.title.c_str(), true);
-  const int pct = progressOf(book);
-  const int lineY = y + titleH + 6;
   const int smallH = renderer.getLineHeight(UI_10_FONT_ID);
-  char percent[8] = "";
-  if (pct >= 0) std::snprintf(percent, sizeof(percent), "%d%%", pct);
-  const std::string author = renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), (width - 48) / 2);
-  const int authorW = book.author.empty() ? 0 : renderer.getTextWidth(UI_10_FONT_ID, author.c_str());
+  deck::drawCentered(renderer, UI_12_FONT_ID, Rect{24, y, width - 48, titleH}, book.title.c_str(), true);
+  int lineY = y + titleH + 4;
+  if (!book.author.empty()) {
+    deck::drawCentered(renderer, UI_10_FONT_ID, Rect{24, lineY, width - 48, smallH}, book.author.c_str());
+    lineY += smallH + 6;
+  }
   // The bar is there even before Reading Stats has a session for the book;
   // the percent only once it knows.
-  const int barW = 90;
+  const int pct = progressOf(book);
+  char percent[8] = "";
+  if (pct >= 0) std::snprintf(percent, sizeof(percent), "%d%%", pct);
+  constexpr int kBarW = 160;
+  constexpr int kGap = 12;
   const int pctW = pct >= 0 ? renderer.getTextWidth(UI_10_FONT_ID, percent) : 0;
-  const int gap = 12;
-  const int total = authorW + (authorW ? gap : 0) + barW + (pctW ? gap + pctW : 0);
-  int x = (width - total) / 2;
-  if (authorW) {
-    renderer.drawText(UI_10_FONT_ID, x, lineY, author.c_str());
-    x += authorW + gap;
-  }
-  deck::drawProgress(renderer, x, lineY + (smallH - 8) / 2, barW, std::max(pct, 0));
-  x += barW + gap;
-  if (pctW) renderer.drawText(UI_10_FONT_ID, x, lineY, percent);
+  int x = (width - kBarW - (pctW ? kGap + pctW : 0)) / 2;
+  deck::drawProgress(renderer, x, lineY + (smallH - 8) / 2, kBarW, std::max(pct, 0));
+  if (pctW) renderer.drawText(UI_10_FONT_ID, x + kBarW + kGap, lineY, percent);
+  return lineY + smallH + 6 - y;
 }
 
 // A cover card turned by `degrees` about a point below its middle, the way a
@@ -222,8 +220,7 @@ int drawHand(const GfxRenderer& renderer, const std::vector<RecentBook>& books, 
   if (selector < n) deck::drawSelection(renderer, frontCard, 12);
 
   int y = frontCard.y + frontCard.height + 16;
-  drawBookLine(renderer, books[front], y, width);
-  y += renderer.getLineHeight(UI_12_FONT_ID) + 6 + renderer.getLineHeight(UI_10_FONT_ID) + 6;
+  y += drawBookLine(renderer, books[front], y, width);
   if (n > 1) {
     char count[40];
     std::snprintf(count, sizeof(count), tr(STR_DECK_OPEN_BOOKS), front + 1, n);
