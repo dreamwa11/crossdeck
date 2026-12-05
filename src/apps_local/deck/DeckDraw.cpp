@@ -128,6 +128,73 @@ void drawLabel(const GfxRenderer& renderer, const int x, const int y, const char
   }
 }
 
+std::vector<std::string> wrapName(const GfxRenderer& renderer, const int font, const char* name, const int width,
+                                  const int maxLines) {
+  constexpr auto kStyle = EpdFontFamily::BOLD;
+  const auto fits = [&](const std::string& t) { return renderer.getTextWidth(font, t.c_str(), kStyle) <= width; };
+  // Words, with any word too wide cut into pieces that fit.
+  std::vector<std::string> pieces;
+  std::string word;
+  const auto flush = [&] {
+    while (!word.empty() && !fits(word)) {
+      // After a joining mark first: "D&" "Diagrams".
+      size_t cut = std::string::npos;
+      for (size_t i = word.size() - 1; i >= 1; --i) {
+        const char c = word[i - 1];
+        if ((c == '&' || c == '/' || c == '-') && fits(word.substr(0, i))) {
+          cut = i;
+          break;
+        }
+      }
+      if (cut != std::string::npos) {
+        pieces.push_back(word.substr(0, cut));
+        word.erase(0, cut);
+        continue;
+      }
+      // Then a hyphen, as late as fits.
+      size_t at = 0;
+      for (size_t i = 3; i + 3 <= word.size(); ++i) {
+        if (fits(word.substr(0, i) + "-")) at = i;
+      }
+      if (at == 0) break;  // nothing sensible: let the line run over
+      pieces.push_back(word.substr(0, at) + "-");
+      word.erase(0, at);
+    }
+    if (!word.empty()) pieces.push_back(word);
+    word.clear();
+  };
+  for (const char* c = name;; ++c) {
+    if (*c == ' ' || *c == '\0') {
+      flush();
+      if (*c == '\0') break;
+    } else {
+      word += *c;
+    }
+  }
+  // Pieces back into lines; a piece that ended in a joining mark or hyphen
+  // runs straight on, the others take a space.
+  std::vector<std::string> lines;
+  std::string line;
+  bool joined = false;
+  for (const auto& piece : pieces) {
+    const std::string next = line.empty() ? piece : line + (joined ? "" : " ") + piece;
+    if (line.empty() || fits(next)) {
+      line = next;
+    } else {
+      lines.push_back(line);
+      line = piece;
+    }
+    const char last = piece.back();
+    joined = last == '&' || last == '/' || last == '-';
+  }
+  if (!line.empty()) lines.push_back(line);
+  if (static_cast<int>(lines.size()) > maxLines) {
+    lines.resize(maxLines);
+    lines.back() = renderer.truncatedText(font, (lines.back() + "...").c_str(), width, kStyle);
+  }
+  return lines;
+}
+
 void titleCase(const char* in, char* out, const int size) {
   bool start = true;
   int n = 0;

@@ -300,7 +300,7 @@ void DeckShelfActivity::render(RenderLock&&) {
     // The larger cut unless one of the words will not fit a line of it.
     const int font = pageFont;
     const int lineH = renderer.getLineHeight(font);
-    const auto lines = renderer.wrappedText(font, label, textW, 2, EpdFontFamily::BOLD);
+    const auto lines = deck::wrapName(renderer, font, label, textW, 2);
     int ly = card.y + card.height - 12 - static_cast<int>(lines.size()) * lineH;
     for (const auto& line : lines) {
       deck::drawCentered(renderer, font, Rect{card.x + 7, ly, textW, lineH}, line.c_str(), true);

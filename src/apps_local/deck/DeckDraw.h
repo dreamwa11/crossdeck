@@ -8,6 +8,9 @@
 #include <GfxRenderer.h>
 #include <Icon.h>
 
+#include <string>
+#include <vector>
+
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"  // Rect
 
@@ -38,6 +41,11 @@ void drawCentered(const GfxRenderer& renderer, int font, const Rect& box, const 
 
 // Small capitals over a section: "YOUR HAND", "ALSO OPEN".
 void drawLabel(const GfxRenderer& renderer, int x, int y, const char* text);
+
+// A name in at most `maxLines` lines of `width`, for a card. Words wrap at
+// spaces; a word too wide for a line breaks after an "&", "/" or "-" in it,
+// and only failing that is hyphenated, keeping three letters on each side.
+std::vector<std::string> wrapName(const GfxRenderer& renderer, int font, const char* name, int width, int maxLines);
 
 // Title Case for a shelf title kept in capitals: "JOKER JAILBREAK" reads
 // "Joker Jailbreak", "D&DIAGRAMS" reads "D&Diagrams".
