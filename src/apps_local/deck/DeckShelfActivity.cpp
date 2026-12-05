@@ -244,13 +244,44 @@ void DeckShelfActivity::render(RenderLock&&) {
 
   // The cards.
   const int gridY = pillY + pillH + 22;
-  constexpr int kGap = 14;
-  constexpr int kRowGap = 18;
-  constexpr int kCardH = 196;
+  constexpr int kGap = 12;
+  constexpr int kRowGap = 14;
+  // As tall as the rows fit between the tabs and the page marks.
+  const int cardFloor =
+      deck::bar() == deck::Bar::Suits ? deck::barTop(renderer) : deck::barTop(renderer) + deck::barHeight();
+  const int kCardH = std::min(188, (cardFloor - gridY - 40 - (kRows - 1) * kRowGap) / kRows);
   const int cardW = (width - 2 * side - (kColumns - 1) * kGap) / kColumns;
   const int first = page * kPerPage;
   const int n = std::min(kPerPage, count(tab) - first);
   cardCount = 0;
+  // One cut for the page's names: the largest every word on it fits a line of.
+  const int textW = cardW - 14;
+  int pageFont = UI_12_FONT_ID;
+  for (int i = 0; i < n; ++i) {
+    char name[32];
+    if (tab == deckshelf::kTools) {
+      std::snprintf(name, sizeof(name), "%s", I18N.get(kTools[first + i].name));
+    } else {
+      deck::titleCase(shelf::folders()[tab].items[shelf::shownItem(tab, first + i)].title, name, sizeof(name));
+    }
+    char word[32];
+    int wn = 0;
+    for (const char* c = name;; ++c) {
+      if (*c == ' ' || *c == '\0') {
+        word[wn] = '\0';
+        if (wn) {
+          if (pageFont == UI_12_FONT_ID && renderer.getTextWidth(UI_12_FONT_ID, word, EpdFontFamily::BOLD) > textW)
+            pageFont = UI_10_FONT_ID;
+          if (pageFont == UI_10_FONT_ID && renderer.getTextWidth(UI_10_FONT_ID, word, EpdFontFamily::BOLD) > textW)
+            pageFont = SMALL_FONT_ID;
+        }
+        wn = 0;
+        if (*c == '\0') break;
+      } else if (wn + 1 < static_cast<int>(sizeof(word))) {
+        word[wn++] = *c;
+      }
+    }
+  }
   for (int i = 0; i < n; ++i) {
     const int index = first + i;
     const Rect card{side + (i % kColumns) * (cardW + kGap), gridY + (i / kColumns) * (kCardH + kRowGap), cardW, kCardH};
@@ -265,29 +296,14 @@ void DeckShelfActivity::render(RenderLock&&) {
       icon = item.icon;
       deck::titleCase(item.title, label, sizeof(label));
     }
-    if (icon) deck::drawIcon(renderer, *icon, card.x + (card.width - 2 * icon->w) / 2, card.y + 36, 2);
+    if (icon) deck::drawIcon(renderer, *icon, card.x + (card.width - 2 * icon->w) / 2, card.y + 28, 2);
     // The larger cut unless one of the words will not fit a line of it.
-    const int textW = card.width - 18;
-    int font = UI_12_FONT_ID;
-    {
-      char word[32];
-      int wn = 0;
-      for (const char* c = label;; ++c) {
-        if (*c == ' ' || *c == '\0') {
-          word[wn] = '\0';
-          if (wn && renderer.getTextWidth(UI_12_FONT_ID, word, EpdFontFamily::BOLD) > textW) font = UI_10_FONT_ID;
-          wn = 0;
-          if (*c == '\0') break;
-        } else if (wn + 1 < static_cast<int>(sizeof(word))) {
-          word[wn++] = *c;
-        }
-      }
-    }
+    const int font = pageFont;
     const int lineH = renderer.getLineHeight(font);
     const auto lines = renderer.wrappedText(font, label, textW, 2, EpdFontFamily::BOLD);
-    int ly = card.y + card.height - 14 - static_cast<int>(lines.size()) * lineH;
+    int ly = card.y + card.height - 12 - static_cast<int>(lines.size()) * lineH;
     for (const auto& line : lines) {
-      deck::drawCentered(renderer, font, Rect{card.x + 9, ly, textW, lineH}, line.c_str(), true);
+      deck::drawCentered(renderer, font, Rect{card.x + 7, ly, textW, lineH}, line.c_str(), true);
       ly += lineH;
     }
     cards[cardCount++] = {card.x, card.y, card.width, card.height};

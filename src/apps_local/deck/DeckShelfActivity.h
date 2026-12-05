@@ -1,7 +1,7 @@
 #pragma once
 
 // Games & Apps, while CrossDeck is the UI theme: every game, app and tool as a
-// portrait card with a corner index and its icon, six to a page, under three
+// portrait card with a corner index and its icon, twelve to a page, under three
 // tabs. The shelf opens this in place of its folder list (Shelf.cpp), so an
 // app still leaves back to the tab it was opened from.
 
@@ -29,8 +29,8 @@ class DeckShelfActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  static constexpr int kColumns = 3;
-  static constexpr int kRows = 2;
+  static constexpr int kColumns = 4;
+  static constexpr int kRows = 3;
   static constexpr int kPerPage = kColumns * kRows;
 
   int count(int tab) const;

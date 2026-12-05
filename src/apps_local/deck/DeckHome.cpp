@@ -2,8 +2,11 @@
 
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "Deck.h"
@@ -97,61 +100,128 @@ void drawBookLine(const GfxRenderer& renderer, const RecentBook& book, const int
   const int smallH = renderer.getLineHeight(UI_10_FONT_ID);
   char percent[8] = "";
   if (pct >= 0) std::snprintf(percent, sizeof(percent), "%d%%", pct);
-  const std::string author =
-      renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), pct >= 0 ? (width - 48) / 2 : width - 48);
+  const std::string author = renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), (width - 48) / 2);
   const int authorW = book.author.empty() ? 0 : renderer.getTextWidth(UI_10_FONT_ID, author.c_str());
-  const int barW = pct >= 0 ? 90 : 0;
+  // The bar is there even before Reading Stats has a session for the book;
+  // the percent only once it knows.
+  const int barW = 90;
   const int pctW = pct >= 0 ? renderer.getTextWidth(UI_10_FONT_ID, percent) : 0;
   const int gap = 12;
-  const int total = authorW + (authorW && barW ? gap : 0) + barW + (barW ? gap + pctW : 0);
+  const int total = authorW + (authorW ? gap : 0) + barW + (pctW ? gap + pctW : 0);
   int x = (width - total) / 2;
   if (authorW) {
     renderer.drawText(UI_10_FONT_ID, x, lineY, author.c_str());
     x += authorW + gap;
   }
-  if (barW) {
-    deck::drawProgress(renderer, x, lineY + (smallH - 8) / 2, barW, pct);
-    x += barW + gap;
-    renderer.drawText(UI_10_FONT_ID, x, lineY, percent);
+  deck::drawProgress(renderer, x, lineY + (smallH - 8) / 2, barW, std::max(pct, 0));
+  x += barW + gap;
+  if (pctW) renderer.drawText(UI_10_FONT_ID, x, lineY, percent);
+}
+
+// A cover card turned by `degrees` about a point below its middle, the way a
+// card in a hand turns about the wrist. Drawn upright at the foot of the
+// screen first (everything there is drawn later), read back, and set down
+// turned; returns the box it covers, for taps.
+Rect turnedCoverCard(const GfxRenderer& renderer, const RecentBook& book, const int x, const int y, const int coverW,
+                     const int coverH, const int pad, const float degrees) {
+  const int cw = coverW + 2 * pad;
+  const int ch = coverH + 2 * pad;
+  if (degrees == 0.0f) return coverCard(renderer, book, x, y, coverW, coverH, pad);
+  const int scratchY = renderer.getScreenHeight() - ch - 2;
+  const int rowBytes = (cw + 7) / 8;
+  auto bits = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(rowBytes) * ch);
+  if (!bits) {
+    LOG_ERR("DECK", "OOM: turned cover");
+    return coverCard(renderer, book, x, y, coverW, coverH, pad);
   }
+  renderer.fillRect(0, scratchY, cw, ch, false);
+  coverCard(renderer, book, 0, scratchY, coverW, coverH, pad);
+  for (int r = 0; r < ch; ++r) {
+    uint8_t* row = bits.get() + r * rowBytes;
+    for (int c = 0; c < cw; ++c)
+      if (renderer.readPixel(c, scratchY + r)) row[c / 8] |= static_cast<uint8_t>(0x80 >> (c % 8));
+  }
+  renderer.fillRect(0, scratchY, cw, ch, false);
+
+  const float rad = degrees * 3.14159265f / 180.0f;
+  const float cs = std::cos(rad);
+  const float sn = std::sin(rad);
+  const float px = x + cw / 2.0f;  // the turning point
+  const float py = y + ch * 1.2f;
+  // The turned card's bounding box.
+  float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+  const float cornersX[4] = {0.0f, static_cast<float>(cw), static_cast<float>(cw), 0.0f};
+  const float cornersY[4] = {0.0f, 0.0f, static_cast<float>(ch), static_cast<float>(ch)};
+  for (int i = 0; i < 4; ++i) {
+    const float vx = x + cornersX[i] - px;
+    const float vy = y + cornersY[i] - py;
+    const float tx = px + vx * cs - vy * sn;
+    const float ty = py + vx * sn + vy * cs;
+    minX = std::min(minX, tx);
+    maxX = std::max(maxX, tx);
+    minY = std::min(minY, ty);
+    maxY = std::max(maxY, ty);
+  }
+  constexpr int kRadius = 8;
+  for (int dy = static_cast<int>(minY); dy <= static_cast<int>(maxY); ++dy) {
+    for (int dx = static_cast<int>(minX); dx <= static_cast<int>(maxX); ++dx) {
+      const float vx = dx + 0.5f - px;
+      const float vy = dy + 0.5f - py;
+      const int u = static_cast<int>(std::floor(px + vx * cs + vy * sn - x));
+      const int v = static_cast<int>(std::floor(py - vx * sn + vy * cs - y));
+      if (u < 0 || v < 0 || u >= cw || v >= ch) continue;
+      // Outside the card's rounded corners stays whatever was there.
+      const int cu = u < kRadius ? kRadius - u : (u >= cw - kRadius ? u - (cw - 1 - kRadius) : 0);
+      const int cv = v < kRadius ? kRadius - v : (v >= ch - kRadius ? v - (ch - 1 - kRadius) : 0);
+      if (cu * cu + cv * cv > kRadius * kRadius) continue;
+      const bool ink = (bits[v * rowBytes + u / 8] >> (7 - u % 8)) & 1;
+      renderer.drawPixel(dx, dy, ink);
+    }
+  }
+  return Rect{static_cast<int>(minX), static_cast<int>(minY), static_cast<int>(maxX - minX) + 1,
+              static_cast<int>(maxY - minY) + 1};
 }
 
 // Open books fanned like a hand of cards: the selected one raised in front,
-// the rest staggered behind it to either side.
+// the rest turned out behind it, two to the left and one to the right.
 int drawHand(const GfxRenderer& renderer, const std::vector<RecentBook>& books, const int selector, const int top) {
   const int width = renderer.getScreenWidth();
   const int n = bookCount(books);
   const int front = selector < n ? selector : 0;
   constexpr int kFrontW = 150;
   constexpr int kFrontH = 226;
-  constexpr int kSideW = 112;
-  constexpr int kSideH = 168;
+  constexpr int kSideW = 124;
+  constexpr int kSideH = 186;
   int others[kMaxBooks - 1];
   int otherCount = 0;
   for (int i = 0; i < n; ++i)
     if (i != front) others[otherCount++] = i;
   const int cx = width / 2;
-  // Back to front: far left, near right, near left.
+  // Where each card behind goes, nearest first: left, right, far left.
   struct Spot {
     int x;
     int y;
+    float degrees;
   };
-  const Spot spots[3] = {{cx - 112 - kSideW / 2 - 10, top + 40},   // near left
-                         {cx + 112 - kSideW / 2 - 10, top + 40},   // near right
-                         {cx - 196 - kSideW / 2 + 30, top + 62}};  // far left
+  const Spot spots[3] = {{cx - 120, top + 30, -7.0f}, {cx + 36, top + 30, 7.0f}, {cx - 176, top + 34, -14.0f}};
+  // Drawn far ones first, so the nearer ones lie on top.
+  constexpr int kOrder[3] = {2, 0, 1};
   bookHitCount = 0;
-  for (int k = otherCount - 1; k >= 0; --k) {
-    const Rect card = coverCard(renderer, books[others[k]], spots[k].x, spots[k].y, kSideW, kSideH, 5);
-    bookHits[bookHitCount++] = {card, others[k]};
+  Hit behind[kMaxBooks - 1];
+  int behindCount = 0;
+  for (const int k : kOrder) {
+    if (k >= otherCount) continue;
+    const Rect box =
+        turnedCoverCard(renderer, books[others[k]], spots[k].x, spots[k].y, kSideW, kSideH, 5, spots[k].degrees);
+    behind[behindCount++] = {box, others[k]};
   }
   const Rect frontCard = coverCard(renderer, books[front], cx - kFrontW / 2 - 7, top, kFrontW, kFrontH, 7);
-  // The front card is tested first: it lies on top.
-  for (int i = bookHitCount; i > 0; --i) bookHits[i] = bookHits[i - 1];
-  bookHits[0] = {frontCard, front};
-  ++bookHitCount;
+  // Taps try the top card first: the front one, then the nearer ones.
+  bookHits[bookHitCount++] = {frontCard, front};
+  for (int i = behindCount - 1; i >= 0; --i) bookHits[bookHitCount++] = behind[i];
   if (selector < n) deck::drawSelection(renderer, frontCard, 12);
 
-  int y = frontCard.y + frontCard.height + 14;
+  int y = frontCard.y + frontCard.height + 16;
   drawBookLine(renderer, books[front], y, width);
   y += renderer.getLineHeight(UI_12_FONT_ID) + 6 + renderer.getLineHeight(UI_10_FONT_ID) + 6;
   if (n > 1) {
