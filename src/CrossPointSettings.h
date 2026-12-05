@@ -210,7 +210,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   // UI Theme
   // FORK CHANGE (CrossDeck): MINIMAL, DASHBOARD and CAROUSEL are CrossDeck's
-  // own Home themes (src/apps_local/homethemes), after CrossInk's.
+  // own Home themes (src/apps_local/homethemes), after CrossInk's; DECK is
+  // CrossDeck's own interface (src/apps_local/deck) and the default.
   enum UI_THEME {
     CLASSIC = 0,
     LYRA = 1,
@@ -219,7 +220,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     COVER_GRID = 4,
     MINIMAL = 5,
     DASHBOARD = 6,
-    CAROUSEL = 7
+    CAROUSEL = 7,
+    DECK = 8
   };
 
   // Image rendering in EPUB reader. IMAGES_DISPLAY_BW lays images out like
@@ -371,7 +373,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Defaults to Disabled so shortcut-based bookmark toggling remains opt-in.
   uint8_t longPressMenuFunction = LP_MENU_DISABLED;
   // UI Theme
-  uint8_t uiTheme = LYRA;
+  uint8_t uiTheme = DECK;  // FORK CHANGE (CrossDeck): its own interface by default
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.

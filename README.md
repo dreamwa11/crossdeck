@@ -76,6 +76,14 @@ want can be hidden from the lists on the device.
 
 ### Made for one hand and a quick look
 
+- **The CrossDeck interface** (the default UI theme): Home shows your open
+  books, either fanned like a **hand of books** with the current one in front
+  or as a **lead and row** (the current book large, the others in a row), your
+  four shortcuts dealt as cards, and three buttons: Library, Games & Apps and
+  Settings. **Games & Apps** lays every game, app and tool out as a card with
+  its icon, six to a page, under Games, Apps and Tools tabs. **Settings** puts
+  its sections in tabs. Pick the Home layout, and three buttons or a bar of
+  suit tabs (Read, Play, Tools, Settings), in Settings > Display.
 - **Home themes**: besides CrossPlay's, three of CrossDeck's own in
   Settings > Display > UI Theme, after [CrossInk](https://github.com/uxjulia/CrossInk)'s:
   **Minimal** (one large cover, its reading time and progress, a plain text

@@ -8,6 +8,9 @@
 
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "activities/ActivityManager.h"
+#include "apps_local/deck/Deck.h"          // FORK CHANGE (CrossDeck)
+#include "apps_local/deck/DeckSettings.h"  // FORK CHANGE (CrossDeck)
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
@@ -31,6 +34,16 @@ void SettingsListActivity::onEnter() {
   // dithered areas.
   cleanNextRefresh = BoardConfig::isEegoA4();
   rebuildRows();
+  // FORK CHANGE (CrossDeck): its Settings is the tabs; this list stays hidden
+  // and opens the tab last left.
+  if (deck::active() && pendingSection == SettingsSection::End)
+    pendingSection = static_cast<SettingsSection>(deck::settingsTab());
+}
+
+// FORK CHANGE (CrossDeck): nothing of this list is shown under its tabs.
+void SettingsListActivity::render(RenderLock&& lock) {
+  if (deck::active()) return;
+  UiListActivity::render(std::move(lock));
 }
 
 void SettingsListActivity::onExit() {
@@ -96,6 +109,17 @@ void SettingsListActivity::openSection(const SettingsSection section) {
     return;
   }
   startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    // FORK CHANGE (CrossDeck): leaving a tab opens the one it asked for, or
+    // goes Home.
+    if (deck::active()) {
+      const int next = deck::takeSettingsTab();
+      if (next >= 0 && next < static_cast<int>(SETTINGS_SECTION_COUNT)) {
+        pendingSection = static_cast<SettingsSection>(next);
+      } else {
+        activityManager.goHome();
+      }
+      return;
+    }
     rebuildRows();
     // A theme change inside the section must restyle this screen too.
     resetUi();

@@ -3,6 +3,8 @@
 #include <array>
 #include <utility>
 
+#include "apps_local/deck/Deck.h"  // FORK CHANGE (CrossDeck)
+
 void forEachBaseSetting(SettingVisitor visit, void* context) {
   // Load and save walk this list, so every condition here must be fixed before
   // settings load. Runtime probes belong in isHiddenOnDevice().
@@ -52,6 +54,17 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                          StrId::STR_CAT_DISPLAY));
+  // FORK CHANGE (CrossDeck): its interface's two choices, kept in its own file.
+  emit(SettingInfo::DynamicEnum(
+      StrId::STR_DECK_HOME_LAYOUT, {StrId::STR_DECK_LAYOUT_HAND, StrId::STR_DECK_LAYOUT_ROW},
+      [] { return static_cast<uint8_t>(deck::layout()); },
+      [](uint8_t v) { deck::setLayout(v == 1 ? deck::Layout::Row : deck::Layout::Hand); }, "deckHomeLayout",
+      StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::DynamicEnum(
+      StrId::STR_DECK_BOTTOM_BAR, {StrId::STR_DECK_BAR_BUTTONS, StrId::STR_DECK_BAR_SUITS},
+      [] { return static_cast<uint8_t>(deck::bar()); },
+      [](uint8_t v) { deck::setBar(v == 1 ? deck::Bar::Suits : deck::Bar::Buttons); }, "deckBottomBar",
+      StrId::STR_CAT_DISPLAY));
   if (!BoardConfig::hasTouch()) {
     auto fadingFix = SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                                          StrId::STR_CAT_DISPLAY);

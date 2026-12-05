@@ -1,7 +1,5 @@
 #include "SettingsActivity.h"
 
-#include "../../apps_local/homerow/HomeRowActivity.h"  // FORK CHANGE
-
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
@@ -16,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../../apps_local/homerow/HomeRowActivity.h"  // FORK CHANGE
 #include "AboutActivity.h"
 #include "BleSettingsActivity.h"
 #include "ButtonRemapActivity.h"
@@ -39,6 +38,8 @@
 #include "TextSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
+#include "apps_local/deck/Deck.h"          // FORK CHANGE (CrossDeck)
+#include "apps_local/deck/DeckSettings.h"  // FORK CHANGE (CrossDeck)
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
@@ -307,7 +308,36 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
 }
 
 bool SettingsActivity::handleCustomInput() {
+  // FORK CHANGE (CrossDeck): a tab, tapped or stepped to, opens that section.
+  if (deckTabs() && !optionPopup.isActive()) {
+    const int current = static_cast<int>(section);
+    int next = -1;
+    int tapX = 0;
+    int tapY = 0;
+    if (mappedInput.wasScreenTapped(tapX, tapY)) next = deck::settingsTabAt(tapX, tapY);
+    if (mappedInput.wasReleased(MappedInputManager::Button::Right)) next = (current + 1) % SETTINGS_SECTION_COUNT;
+    if (mappedInput.wasReleased(MappedInputManager::Button::Left))
+      next = (current + SETTINGS_SECTION_COUNT - 1) % SETTINGS_SECTION_COUNT;
+    if (next >= 0 && next != current) {
+      deck::requestSettingsTab(next);
+      finish();
+      return true;
+    }
+    if (next == current) return true;
+  }
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+}
+
+// FORK CHANGE (CrossDeck): its Settings shows the sections as tabs.
+bool SettingsActivity::deckTabs() const { return deck::active() && controlsGroup == ControlsGroup::Root; }
+
+void SettingsActivity::drawChrome() {
+  if (!deckTabs()) {
+    UiListActivity::drawChrome();
+    return;
+  }
+  deck::rememberSettingsTab(static_cast<int>(section));
+  deck::drawSettingsTabs(renderer, static_cast<int>(section));
 }
 
 void SettingsActivity::toggleSelectedSetting() {
@@ -661,8 +691,10 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
 void SettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+  // FORK CHANGE (CrossDeck): under its tabs rather than the header band.
+  const int contentTop = deckTabs() ? deck::settingsTabsBottom() : metrics.topPadding + metrics.headerHeight;
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(contentTop), 0, static_cast<int16_t>(metrics.buttonHintsHeight), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // rowItems_ (label/actionValue) was built by rebuildRowItems(); only the

@@ -13,10 +13,11 @@
 
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "apps_local/deck/DeckTheme.h"         // FORK CHANGE (CrossDeck)
+#include "apps_local/homethemes/HomeThemes.h"  // FORK CHANGE (CrossDeck)
 #include "components/CoverGridHomeUi.h"
 #include "components/themes/BaseTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
-#include "apps_local/homethemes/HomeThemes.h"  // FORK CHANGE (CrossDeck)
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
 
@@ -77,6 +78,10 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
     case CrossPointSettings::UI_THEME::CAROUSEL:
       currentTheme = std::make_unique<CarouselHomeTheme>();
       currentMetrics = &CarouselHomeMetrics::values;
+      break;
+    case CrossPointSettings::UI_THEME::DECK:
+      currentTheme = std::make_unique<DeckTheme>();
+      currentMetrics = &DeckMetrics::values;
       break;
     case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
       LOG_DBG("UI", "Using Lyra 3 Covers theme");

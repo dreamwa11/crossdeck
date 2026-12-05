@@ -17,14 +17,17 @@
 #include <cstring>
 #include <vector>
 
-#include "../../apps_local/Shelf.h"  // fork-local seam
+#include "../../apps_local/Shelf.h"                   // fork-local seam
+#include "../../apps_local/ShelfShortcuts.h"          // fork-local
+#include "../../apps_local/deck/Deck.h"               // fork-local
+#include "../../apps_local/deck/DeckHome.h"           // fork-local
+#include "../../apps_local/deck/DeckShelfActivity.h"  // fork-local
+#include "../../apps_local/homethemes/HomeThemes.h"   // fork-local
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
 #include "HomeMenuFit.h"    // fork-local seam
 #include "HomeShelfRows.h"  // fork-local
-#include "../../apps_local/ShelfShortcuts.h"  // fork-local
-#include "../../apps_local/homethemes/HomeThemes.h"  // fork-local
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -348,6 +351,40 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  // fork-local seam: CrossDeck answers its own Home (src/apps_local/deck).
+  if (deck::active()) {
+    const deckhome::Action action = deckhome::input(mappedInput, recentBooks, selectorIndex);
+    switch (action.kind) {
+      case deckhome::Action::Redraw:
+        requestUpdate();
+        break;
+      case deckhome::Action::Book:
+        if (action.a >= 0 && action.a < static_cast<int>(recentBooks.size())) {
+          haptic_feedback::touchAction();
+          onRecentBookSelected(recentBooks[action.a].path);
+        }
+        break;
+      case deckhome::Action::Shortcut:
+        haptic_feedback::touchAction();
+        shelf::openItem(action.a, action.b, renderer, mappedInput);
+        break;
+      case deckhome::Action::Library:
+        onLibraryOpen();
+        break;
+      case deckhome::Action::GamesApps:
+        shelf::openFolder(0, renderer, mappedInput);
+        break;
+      case deckhome::Action::Tools:
+        deckshelf::open(renderer, mappedInput, deckshelf::kTools);
+        break;
+      case deckhome::Action::Settings:
+        onSettingsOpen();
+        break;
+      case deckhome::Action::None:
+        break;
+    }
+    return;
+  }
   const int menuCount = getMenuItemCount();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
@@ -561,6 +598,23 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
+  // fork-local seam: CrossDeck draws its own Home (src/apps_local/deck).
+  if (deck::active()) {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
+                   nullptr, nullptr, false);
+    deckhome::render(renderer, recentBooks, selectorIndex);
+    const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
+                                              tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
+                                                                   : HalDisplay::FAST_REFRESH);
+    firstRenderDone = true;
+    if (!recentsLoaded && !recentsLoading) {
+      recentsLoading = true;
+      loadRecentCovers(deckhome::kThumbHeight);
+    }
+    return;
+  }
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();

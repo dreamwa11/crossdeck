@@ -2,7 +2,6 @@
 
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
-
 #include <HalStorage.h>
 
 #include <cstdio>
@@ -156,14 +155,13 @@ void fitLabel(fui::GfxRendererTarget& t, const fui::Rect& box, const char* text,
   fui::TextStyle s;
   s.font = kSlot;
   const bool fits = t.measureText(kSlot, text, s).width <= box.width;
-  label(t, box, text, fits ? toybox::kButtonFontId : toybox::kTileFontId,
-        fits ? toybox::kButtonCut : toybox::kTileCut, align);
+  label(t, box, text, fits ? toybox::kButtonFontId : toybox::kTileFontId, fits ? toybox::kButtonCut : toybox::kTileCut,
+        align);
 }
 
 // An icon at twice its size, pixel for pixel: the 32px shelf marks are too
 // small to be a tap target's whole face.
-void iconTwice(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x, const int y,
-               const fui::Paint& ink) {
+void iconTwice(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x, const int y, const fui::Paint& ink) {
   const int rowBytes = (icon.w + 7) / 8;
   for (int r = 0; r < icon.h; ++r) {
     for (int c = 0; c < icon.w; ++c) {
@@ -228,6 +226,8 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
     }
   }
 }
+
+int pickItems(int* folders, int* items) { return enabled() ? pick(folders, items) : 0; }
 
 bool hit(const int x, const int y, int& folder, int& item) {
   for (int k = 0; k < nTiles; ++k) {

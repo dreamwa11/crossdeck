@@ -22,6 +22,7 @@ class SettingsListActivity final : public UiListActivity {
   void activateIndex(int index) override;
   void onBackButton() override;
   void drawChrome() override;
+  void render(RenderLock&& lock) override;  // FORK CHANGE (CrossDeck)
 
  public:
   explicit SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

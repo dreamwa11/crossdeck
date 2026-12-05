@@ -5,8 +5,8 @@
 #include <strings.h>
 
 #include <cstdio>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 #include "../activities/ActivityManager.h"
@@ -14,29 +14,31 @@
 #include "ShelfHidden.h"
 #include "ShelfState.h"
 #include "calculator/CalculatorActivity.h"
+#include "deck/Deck.h"
+#include "deck/DeckShelfActivity.h"
 #include "dungeon/DungeonActivity.h"
 #include "hearts/HeartsActivity.h"
 #include "instapaper/InstapaperActivity.h"
 #include "jaipur/JaipurActivity.h"
+#include "jokerjail/JokerJailActivity.h"
+#include "jokerjail/JokerJailShelfIcon.h"
 #include "knucklebones/KnucklebonesActivity.h"
 #include "lobo/LoboActivity.h"
 #include "lobo/LoboShelfIcon.h"
-#include "jokerjail/JokerJailActivity.h"
-#include "jokerjail/JokerJailShelfIcon.h"
-#include "pyramid/PyramidActivity.h"
-#include "pyramid/PyramidShelfIcon.h"
-#include "severance/SeveranceActivity.h"
-#include "severance/SeveranceShelfIcon.h"
-#include "tabletop/TabletopActivity.h"
-#include "tabletop/TabletopShelfIcon.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "player/PlayerActivity.h"
+#include "pyramid/PyramidActivity.h"
+#include "pyramid/PyramidShelfIcon.h"
+#include "readingstats/ReadingStatsActivity.h"
 #include "scoundrel/ScoundrelActivity.h"
 #include "scoundrel/ScoundrelShelfIcon.h"
-#include "readingstats/ReadingStatsActivity.h"
 #include "seasalt/SeaSaltActivity.h"
+#include "severance/SeveranceActivity.h"
+#include "severance/SeveranceShelfIcon.h"
 #include "solitaire/SolitaireActivity.h"
+#include "tabletop/TabletopActivity.h"
+#include "tabletop/TabletopShelfIcon.h"
 #include "ui/ToyboxIcons.h"
 #include "underhand/UnderhandActivity.h"
 #include "wallpapers/WallpapersActivity.h"
@@ -378,7 +380,6 @@ int recentItems(int* folders, int* items, const int max) {
   return n;
 }
 
-
 const Folder* folders() { return kFolders; }
 
 int folderCount() { return kFolderCount; }
@@ -396,6 +397,11 @@ void openFolder(const int index, GfxRenderer& renderer, MappedInputManager& mapp
   ensureLoaded();
   saveIfChanged(index, state.resumeRow[index]);
   setOpenTitle(nullptr);
+  // CrossDeck shows the folder as its Games & Apps cards, on this folder's tab.
+  if (deck::active()) {
+    replaceWith(deckshelf::create(renderer, mappedInput, index, resumeRowIn(index)), kFolders[index].title);
+    return;
+  }
   replaceWith(ShelfFolderActivity::create(renderer, mappedInput, index), kFolders[index].title);
 }
 

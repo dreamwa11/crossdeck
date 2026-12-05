@@ -221,6 +221,8 @@ class SettingsActivity final : public UiListActivity {
   bool handleCustomInput() override;
   const char* headerTitle() const override;
   void drawFooter() override;
+  void drawChrome() override;  // FORK CHANGE (CrossDeck): its Settings tabs
+  bool deckTabs() const;       // FORK CHANGE (CrossDeck)
 
  public:
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
