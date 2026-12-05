@@ -296,12 +296,17 @@ void DeckShelfActivity::render(RenderLock&&) {
       icon = item.icon;
       deck::titleCase(item.title, label, sizeof(label));
     }
-    if (icon) deck::drawIcon(renderer, *icon, card.x + (card.width - 2 * icon->w) / 2, card.y + 28, 2);
     // The larger cut unless one of the words will not fit a line of it.
     const int font = pageFont;
     const int lineH = renderer.getLineHeight(font);
     const auto lines = deck::wrapName(renderer, font, label, textW, 2);
     int ly = card.y + card.height - 12 - static_cast<int>(lines.size()) * lineH;
+    // The icon in the middle of the space between the corner index and the name.
+    if (icon) {
+      const int spaceTop = card.y + 32;
+      const int iconY = spaceTop + std::max(0, (ly - 4 - spaceTop - 2 * icon->h) / 2);
+      deck::drawIcon(renderer, *icon, card.x + (card.width - 2 * icon->w) / 2, iconY, 2);
+    }
     for (const auto& line : lines) {
       deck::drawCentered(renderer, font, Rect{card.x + 7, ly, textW, lineH}, line.c_str(), true);
       ly += lineH;
