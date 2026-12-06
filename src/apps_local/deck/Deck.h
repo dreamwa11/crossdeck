@@ -22,6 +22,9 @@ namespace deck {
 
 // True while CrossDeck is the UI theme.
 bool active();
+// Home wears CrossDeck's bottom bar (CrossDeck, and Cover Grid), so Games &
+// Apps opens as CrossDeck's card grid.
+bool barHome();
 
 enum class Layout : uint8_t { Hand = 0, Row = 1 };
 enum class Bar : uint8_t { Buttons = 0, Suits = 1 };

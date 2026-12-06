@@ -16,6 +16,10 @@ struct Rect;
 
 class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
+  // fork-local seam: Cover Grid wears CrossDeck's bottom bar; the place the
+  // front Left/Right buttons have picked on it, or -1.
+  int coverBarSelected = -1;
+  bool openDeckBarPlace(int target);
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;

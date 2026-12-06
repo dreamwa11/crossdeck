@@ -65,7 +65,9 @@ int drawSettingsTabs(const GfxRenderer& renderer, const int current) {
     const freeink::Icon& icon = *kIcons[i];
     const int iconY = y + (h - icon.h - labelH - 4) / 2;
     drawIcon(renderer, icon, x + (tabW - icon.w) / 2, iconY);
-    const char* name = I18N.get(SETTINGS_SECTION_TITLES[i]);
+    // "Connections" is wider than a sixth of the screen; the tab says Connect.
+    const char* name = i == static_cast<int>(SettingsSection::Network) ? tr(STR_DECK_TAB_CONNECT)
+                                                                       : I18N.get(SETTINGS_SECTION_TITLES[i]);
     const auto style = open ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const std::string fitted = renderer.truncatedText(SMALL_FONT_ID, name, tabW - 4, style);
     const int nw = renderer.getTextWidth(SMALL_FONT_ID, fitted.c_str(), style);

@@ -374,9 +374,22 @@ void SettingsActivity::toggleSelectedSetting() {
     const auto enumLabels = setting.enumLabels();
     if (enumLabels.size() > 2) {
       const auto valuePtr = setting.valuePtr;
-      optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), currentValue,
-                       [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
-                         SETTINGS.*valuePtr = idx;
+      // FORK CHANGE (CrossDeck): the theme list leaves out the themes no longer
+      // offered; `shown` maps a row back to the stored value.
+      std::vector<StrId> labels;
+      std::vector<uint8_t> shown;
+      labels.reserve(enumLabels.size());
+      shown.reserve(enumLabels.size());
+      int current = currentValue;
+      for (size_t i = 0; i < enumLabels.size(); ++i) {
+        if (valuePtr == &CrossPointSettings::uiTheme && !homeThemeOffered(static_cast<uint8_t>(i))) continue;
+        if (i == currentValue) current = static_cast<int>(shown.size());
+        labels.push_back(enumLabels[i]);
+        shown.push_back(static_cast<uint8_t>(i));
+      }
+      optionPopup.show(setting.nameId, labels.data(), static_cast<int>(labels.size()), current,
+                       [this, valuePtr, shown, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
+                         SETTINGS.*valuePtr = idx >= 0 && idx < static_cast<int>(shown.size()) ? shown[idx] : idx;
                          syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
                          SETTINGS.saveToFile();
                          rebuildSettings();

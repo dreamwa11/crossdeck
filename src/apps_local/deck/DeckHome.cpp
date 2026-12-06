@@ -54,7 +54,7 @@ Shortcuts shortcuts() {
 }
 
 int totalPlaces(const int books, const int shortcutCount) {
-  return books + shortcutCount + deck::barCount(deck::Target::Read);
+  return books + shortcutCount + deck::barCount(deck::Target::None);
 }
 
 void clampSelector(int& selector, const int total) {
@@ -255,7 +255,7 @@ int drawLeadAndRow(const GfxRenderer& renderer, const std::vector<RecentBook>& b
   const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, books[0].title.c_str(), w, 3, EpdFontFamily::BOLD);
   const int pct = progressOf(books[0]);
   const int blockH = 18 + static_cast<int>(titleLines.size()) * titleH + (books[0].author.empty() ? 0 : smallH) +
-                     (pct >= 0 ? 14 + smallH : 0);
+                     (pct >= 0 ? 8 + 2 * smallH : 0);
   int y = lead.y + lead.height - blockH;
   deck::drawLabel(renderer, x, y, tr(STR_DECK_CONTINUE));
   y += 18;
@@ -269,17 +269,19 @@ int drawLeadAndRow(const GfxRenderer& renderer, const std::vector<RecentBook>& b
     y += smallH;
   }
   if (pct >= 0) {
-    deck::drawProgress(renderer, x, y + 6, w, pct);
-    char line[40];
+    // The bar on its own line under the author, its percent beside it as in
+    // the Hand layout; the time read under that.
+    y += 8;
+    char percent[8];
+    std::snprintf(percent, sizeof(percent), "%d%%", pct);
+    const int pctW = renderer.getTextWidth(UI_10_FONT_ID, percent);
+    deck::drawProgress(renderer, x, y + (smallH - 8) / 2, std::max(40, w - pctW - 12), pct);
+    renderer.drawText(UI_10_FONT_ID, x + std::max(40, w - pctW - 12) + 12, y, percent);
+    y += smallH;
     const homestats::Book stats = homestats::book(books[0].path);
     char time[16] = "";
     if (stats.any) homestats::formatDuration(stats.seconds, time, sizeof(time));
-    if (time[0]) {
-      std::snprintf(line, sizeof(line), "%d%%  \xC2\xB7  %s", pct, time);
-    } else {
-      std::snprintf(line, sizeof(line), "%d%%", pct);
-    }
-    renderer.drawText(UI_10_FONT_ID, x, y + 14, line);
+    if (time[0]) renderer.drawText(UI_10_FONT_ID, x, y, time);
   }
 
   y = lead.y + lead.height + 18;
@@ -359,7 +361,7 @@ void render(const GfxRenderer& renderer, const std::vector<RecentBook>& books, i
   drawShortcuts(renderer, s, selector, n, handY, handH);
 
   const int barSelected = selector - n - s.count;
-  deck::drawBar(renderer, deck::Target::Read, barSelected);
+  deck::drawBar(renderer, deck::Target::None, barSelected);
 }
 
 Action input(MappedInputManager& mappedInput, const std::vector<RecentBook>& books, int& selector) {
@@ -382,8 +384,9 @@ Action input(MappedInputManager& mappedInput, const std::vector<RecentBook>& boo
       action.b = s.items[place - n];
       return action;
     }
-    switch (deck::barTarget(place - n - s.count, deck::Target::Read)) {
+    switch (deck::barTarget(place - n - s.count, deck::Target::None)) {
       case deck::Target::Library:
+      case deck::Target::Read:
         action.kind = Action::Library;
         break;
       case deck::Target::GamesApps:
@@ -425,8 +428,8 @@ Action input(MappedInputManager& mappedInput, const std::vector<RecentBook>& boo
       if (inside(shortcutHits[i].rect, tapX, tapY)) return activate(n + shortcutHits[i].index);
     }
     const deck::Target target = deck::barAt(tapX, tapY);
-    for (int i = 0; i < deck::barCount(deck::Target::Read); ++i) {
-      if (target != deck::Target::None && deck::barTarget(i, deck::Target::Read) == target)
+    for (int i = 0; i < deck::barCount(deck::Target::None); ++i) {
+      if (target != deck::Target::None && deck::barTarget(i, deck::Target::None) == target)
         return activate(n + s.count + i);
     }
     return {};

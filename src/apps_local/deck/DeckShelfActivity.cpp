@@ -155,7 +155,7 @@ void DeckShelfActivity::loop() {
     }
     switch (deck::barAt(x, y)) {
       case deck::Target::Read:
-        activityManager.goHome();
+        activityManager.goToLibrary();
         return;
       case deck::Target::Play:
         showTab(deckshelf::kGames);

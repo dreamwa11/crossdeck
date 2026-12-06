@@ -13,6 +13,7 @@
 
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "SettingsList.h"
 #include "apps_local/deck/DeckTheme.h"         // FORK CHANGE (CrossDeck)
 #include "apps_local/homethemes/HomeThemes.h"  // FORK CHANGE (CrossDeck)
 #include "components/CoverGridHomeUi.h"
@@ -41,6 +42,8 @@ void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
+  // FORK CHANGE (CrossDeck): themes no longer offered are read as Lyra.
+  if (!homeThemeOffered(type)) type = CrossPointSettings::LYRA;
 
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:

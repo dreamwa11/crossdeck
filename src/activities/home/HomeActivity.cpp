@@ -20,6 +20,7 @@
 #include "../../apps_local/Shelf.h"                   // fork-local seam
 #include "../../apps_local/ShelfShortcuts.h"          // fork-local
 #include "../../apps_local/deck/Deck.h"               // fork-local
+#include "../../apps_local/deck/DeckDraw.h"           // fork-local
 #include "../../apps_local/deck/DeckHome.h"           // fork-local
 #include "../../apps_local/deck/DeckShelfActivity.h"  // fork-local
 #include "../../apps_local/homethemes/HomeThemes.h"   // fork-local
@@ -480,6 +481,31 @@ void HomeActivity::loop() {
   }
 
   if (coverGridUi) {
+    // fork-local seam: CrossDeck's bottom bar, tapped or picked with Left/Right.
+    {
+      int tapX = 0;
+      int tapY = 0;
+      if (mappedInput.wasScreenTapped(tapX, tapY) && openDeckBarPlace(static_cast<int>(deck::barAt(tapX, tapY)))) {
+        haptic_feedback::touchAction();
+        return;
+      }
+      const int places = deck::barCount(deck::Target::None);
+      const bool right = mappedInput.wasReleased(MappedInputManager::Button::Right);
+      if (right || mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+        coverBarSelected =
+            coverBarSelected < 0 ? (right ? 0 : places - 1) : (coverBarSelected + (right ? 1 : places - 1)) % places;
+        requestUpdate();
+        return;
+      }
+      if (coverBarSelected >= 0 && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+        openDeckBarPlace(static_cast<int>(deck::barTarget(coverBarSelected, deck::Target::None)));
+        return;
+      }
+      if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
+          mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+        coverBarSelected = -1;
+      }
+    }
     const int touched = coverGridUi->selectedAction(mappedInput);
     if (touched >= 0 && touched < menuCount) {
       selectorIndex = touched;
@@ -509,14 +535,6 @@ void HomeActivity::loop() {
                                          [&cycleBand, bookCount] { cycleBand(0, bookCount, -1); });
     buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down},
                                          [&cycleBand, bookCount] { cycleBand(0, bookCount, +1); });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, -1);
-    });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, +1);
-    });
     return;
   }
 
@@ -620,6 +638,7 @@ void HomeActivity::render(RenderLock&&) {
       renderer.clearScreen();
       coverGridUi->setSelection(selectorIndex);
       UITheme::getInstance().drawCoverGridHome(*coverGridUi);
+      deck::drawBar(renderer, deck::Target::None, coverBarSelected);  // fork-local seam
       // Front Left/Right walk the tabs, so their hints read Left/Right; the
       // side page buttons (unhinted) walk the covers.
       const auto labels = mappedInput.mapLabels(hasContinueReading ? tr(STR_RESUME) : "", tr(STR_SELECT),
@@ -781,6 +800,28 @@ void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
 void HomeActivity::onLibraryOpen() { activityManager.goToLibrary(); }
 
 void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
+
+// fork-local seam: what a place on CrossDeck's bottom bar opens from Cover Grid.
+bool HomeActivity::openDeckBarPlace(const int target) {
+  switch (static_cast<deck::Target>(target)) {
+    case deck::Target::Library:
+    case deck::Target::Read:
+      onLibraryOpen();
+      return true;
+    case deck::Target::GamesApps:
+    case deck::Target::Play:
+      shelf::openFolder(0, renderer, mappedInput);
+      return true;
+    case deck::Target::Tools:
+      deckshelf::open(renderer, mappedInput, deckshelf::kTools);
+      return true;
+    case deck::Target::Settings:
+      onSettingsOpen();
+      return true;
+    default:
+      return false;
+  }
+}
 
 void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 

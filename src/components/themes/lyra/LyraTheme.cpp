@@ -11,7 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "../../icons/shelfIcons.h"  // fork-local seam
+#include "../../icons/shelfIcons.h"         // fork-local seam
+#include "../../icons/shelfTabletopIcon.h"  // fork-local seam
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "components/icons/blocks.h"
@@ -53,6 +54,8 @@ const uint8_t* iconForName(UIIcon icon) {
       return ShelfGamesIcon;
     case UIIcon::Apps:
       return ShelfAppsIcon;
+    case UIIcon::Tabletop:
+      return ShelfTabletopIcon;
     case UIIcon::Transfer:
       return TransferIcon;
     case UIIcon::Library:

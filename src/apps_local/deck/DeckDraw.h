@@ -61,7 +61,8 @@ int barHeight();
 int barTop(const GfxRenderer& renderer);
 
 // How many selectable places the bar has, and what place `i` leads to. Suit
-// tabs leave out the tab the screen already is.
+// tabs leave out the tab the screen already is; Home is none of them, so it
+// has all four. Read is the Library.
 int barCount(Target current);
 Target barTarget(int i, Target current);
 

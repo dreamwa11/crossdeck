@@ -17,7 +17,7 @@
 namespace homefit {
 
 constexpr int kMinRowGap = 4;
-constexpr int kMinRowHeight = 40;
+constexpr int kMinRowHeight = 34;
 constexpr int kMinBottomMargin = 12;
 
 struct Input {

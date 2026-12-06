@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "CrossPointSettings.h"
+#include "components/UITheme.h"
 
 namespace deck {
 
@@ -38,6 +39,8 @@ void store() {
 }  // namespace
 
 bool active() { return SETTINGS.uiTheme == CrossPointSettings::DECK; }
+
+bool barHome() { return active() || UITheme::getInstance().hasCoverGridHome(); }
 
 Layout layout() {
   ensureLoaded();

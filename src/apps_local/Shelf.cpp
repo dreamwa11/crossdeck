@@ -100,8 +100,8 @@ constexpr shelf::Item kTabletop[] = {
 constexpr shelf::Folder kFolders[] = {
     {"Games", UIIcon::Games, &icon_games_32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item)), true},
     {"Apps", UIIcon::Apps, &icon_apps_32, kApps, static_cast<int>(sizeof(kApps) / sizeof(shelf::Item)), false},
-    {"Tabletop", UIIcon::Apps, &icon_tabletop_32, kTabletop, static_cast<int>(sizeof(kTabletop) / sizeof(shelf::Item)),
-     false},
+    {"Tabletop", UIIcon::Tabletop, &icon_tabletop_32, kTabletop,
+     static_cast<int>(sizeof(kTabletop) / sizeof(shelf::Item)), false},
 };
 
 constexpr int kFolderCount = static_cast<int>(sizeof(kFolders) / sizeof(kFolders[0]));
@@ -426,7 +426,7 @@ void openFolder(const int index, GfxRenderer& renderer, MappedInputManager& mapp
   saveIfChanged(index, state.resumeRow[index]);
   setOpenTitle(nullptr);
   // CrossDeck shows the folder as its Games & Apps cards, on this folder's tab.
-  if (deck::active()) {
+  if (deck::barHome()) {
     replaceWith(deckshelf::create(renderer, mappedInput, index, resumeRowIn(index)), kFolders[index].title);
     return;
   }

@@ -92,7 +92,8 @@ void drawCover(const GfxRenderer& renderer, const RecentBook& book, const Rect& 
       }
     }
     const int lineH = renderer.getLineHeight(font);
-    auto lines = renderer.wrappedText(font, book.title.c_str(), textW, std::max(1, (slot.height - 20) / lineH));
+    // Hyphenated where a word will not fit a line, as card names are.
+    auto lines = wrapName(renderer, font, book.title.c_str(), textW, std::max(1, (slot.height - 20) / lineH));
     int y = slot.y + (slot.height - static_cast<int>(lines.size()) * lineH) / 2;
     for (const auto& line : lines) {
       const int w = renderer.getTextWidth(font, line.c_str());

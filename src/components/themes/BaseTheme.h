@@ -154,7 +154,8 @@ enum UIIcon {
   // FORK: appended after every upstream value, so adding one upstream never
   // renumbers theirs. See LOCAL_SCOPE.md.
   Games,
-  Apps
+  Apps,
+  Tabletop
 };
 
 // Default theme implementation (Classic Theme)

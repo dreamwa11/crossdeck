@@ -287,6 +287,15 @@ inline std::vector<StrId> homeThemeValues() {
   return {VALUES, VALUES + std::size(VALUES)};
 }
 
+// FORK CHANGE (CrossDeck): Classic, RoundedRaff and Minimal are no longer offered. Their
+// cover tiles leave too little room for Home's menu once the shelf's three
+// folders and the shortcut row are under it. The values stay (the setting
+// stores an index) and are read as Lyra.
+inline bool homeThemeOffered(const uint8_t value) {
+  return value != CrossPointSettings::CLASSIC && value != CrossPointSettings::ROUNDEDRAFF &&
+         value != CrossPointSettings::MINIMAL;
+}
+
 using SettingVisitor = void (*)(void* context, SettingInfo& info);
 
 // Visits synchronously in list order. Borrowed references are valid only during

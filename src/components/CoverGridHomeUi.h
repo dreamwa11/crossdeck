@@ -65,6 +65,6 @@ class CoverGridHomeUi final : public UiAppHost {
   freeink::ui::TabBarProps tabs;
   // fork-local seam: room for the shelf's folders (GAMES, APPS) after
   // upstream's five tabs. See drawTabs().
-  static constexpr int SHELF_TABS = 2;
+  static constexpr int SHELF_TABS = 3;
   std::array<freeink::ui::TabItem, 5 + SHELF_TABS> tabItems;
 };

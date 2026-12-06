@@ -8,7 +8,8 @@
 #include <cstdio>
 #include <utility>
 
-#include "../apps_local/Shelf.h"  // fork-local seam
+#include "../apps_local/Shelf.h"          // fork-local seam
+#include "../apps_local/deck/DeckDraw.h"  // fork-local seam
 #include "MappedInputManager.h"
 #include "UITheme.h"
 #include "icons/blocks.h"
@@ -16,7 +17,8 @@
 #include "icons/folder.h"
 #include "icons/library.h"
 #include "icons/settings2.h"
-#include "icons/shelfIcons.h"  // fork-local seam
+#include "icons/shelfIcons.h"         // fork-local seam
+#include "icons/shelfTabletopIcon.h"  // fork-local seam
 #include "icons/transfer.h"
 #include "util/BookProgress.h"
 
@@ -117,22 +119,14 @@ void CoverGridHomeUi::draw(UiScreen& screen) {
   screen.takeTop(UITheme::getInstance().getMetrics().batteryBarHeight, theme.spaceSm);
   // Button boards run tighter above the tabs to make room for the top step.
   const int16_t tabGap = BoardConfig::hasTouch() ? theme.spaceSm : static_cast<int16_t>(4);
-  const auto& board = BoardConfig::ACTIVE;
-  auto tabRect = screen.takeBottom(UITheme::getInstance().getMetrics().coverGridTabBarHeight, tabGap);
-  // The board's tab height sits at the bottom of the theme's slot, then its
-  // offset lower; the slot itself is unchanged, so the grid keeps its size.
-  const auto tabHeight = static_cast<int16_t>(tabRect.height * board.tabBarHeightPct / 100);
-  tabRect.y = static_cast<int16_t>(tabRect.y + tabRect.height - tabHeight + board.tabBarOffsetY);
-  tabRect.height = tabHeight;
-  // The board's share of the row the tabs spread across, centered.
-  const auto fitTabWidth = [&board](fui::Rect rect) {
-    const auto width = static_cast<int16_t>(rect.width * board.tabBarWidthPct / 100);
-    rect.x = static_cast<int16_t>(rect.x + (rect.width - width) / 2);
-    rect.width = width;
-    return rect;
-  };
+  // fork-local seam: CrossDeck's bottom bar (HomeActivity draws it over this
+  // frame) stands where upstream's icon tabs were; the grid ends above it.
+  {
+    const fui::Rect b = screen.body();
+    const int reserve = b.y + b.height - deck::barTop(renderer);
+    if (reserve > 0) screen.takeBottom(static_cast<int16_t>(reserve), tabGap);
+  }
   if (books->empty()) {
-    drawTabs(screen, fitTabWidth(tabRect.inset(fui::Insets{0, COVER_CELL_INSET, 0, COVER_CELL_INSET})));
     drawEmpty(screen);
     drawHeaderBand();
     return;
@@ -150,9 +144,6 @@ void CoverGridHomeUi::draw(UiScreen& screen) {
                                                      screen.target().lineHeight(theme.smallText.font) * 2 + 32));
   drawCurrent(screen, screen.takeTop(featuredHeight, theme.spaceSm), coverRowHeight);
   drawGrid(screen);
-  tabRect.x = gridBounds.x + grid.cellInset.left;
-  tabRect.width = gridBounds.width - grid.cellInset.left - grid.cellInset.right;
-  drawTabs(screen, fitTabWidth(tabRect));
   drawHeaderBand();
 }
 
@@ -321,8 +312,10 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     const int upstreamTabs = self.slotTab == SlotTab::NONE ? 4 : 5;
     if (index >= upstreamTabs) {
       const UIIcon folder = shelf::folders()[index - upstreamTabs].icon;
-      self.renderer.drawIcon(folder == UIIcon::Games ? ShelfGamesIcon : ShelfAppsIcon, iconRect.x, iconRect.y,
-                             iconRect.width);
+      self.renderer.drawIcon(folder == UIIcon::Games      ? ShelfGamesIcon
+                             : folder == UIIcon::Tabletop ? ShelfTabletopIcon
+                                                          : ShelfAppsIcon,
+                             iconRect.x, iconRect.y, iconRect.width);
       return true;
     }
     const int icon = self.slotTab == SlotTab::NONE && index >= 2 ? index + 1 : index;

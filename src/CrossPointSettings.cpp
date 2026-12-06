@@ -193,6 +193,12 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   };
   forEachBaseSetting(visit);
 
+  // FORK CHANGE (CrossDeck): a theme no longer offered becomes Lyra.
+  if (!homeThemeOffered(uiTheme)) {
+    uiTheme = LYRA;
+    needsResave = true;
+  }
+
   // Keep landscape swapping opt-in when loading older settings.
   if (doc["sideButtonFollowOrientation"].isNull()) {
     sideButtonFollowOrientation = 0;
