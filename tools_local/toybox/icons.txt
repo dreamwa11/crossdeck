@@ -484,3 +484,6 @@ readingstats = chart-column
 
 # Two dice, so it reads apart from knucklebones' single die.
 yahtzee = dices
+
+# A page with a pencil: it is where you write.
+notes = file-pen-line

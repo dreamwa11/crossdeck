@@ -74,7 +74,7 @@ constexpr shelf::Item kApps[] = {
     {"CALCULATOR", &icon_calculator_32, &CalculatorActivity::create},
     // Card #516. The icon is the Lucide list mark borrowed from Murdle while
     // the screens are being chosen; a Notes mark comes with the real app.
-    {"NOTES", &icon_murdle_face_clues_32, &NotesActivity::create},
+    {"NOTES", &icon_notes_32, &NotesActivity::create},
     // Card #762. Appended, so no row above it moves. (CrossDeck leaves RSS and
     // Weather out: they are built on Hacker News, which this fork does not
     // compile.)

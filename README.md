@@ -17,6 +17,8 @@
 
 ![CrossDeck on the M5Stack PaperMono: Home, Tabletop, the oracle, clocks and tracks, hit points and Pyramid](docs/images/crossdeck/screens.png)
 
+![The CrossDeck interface: Home as a hand of books, Home as lead and row, Games & Apps, Apps, and Settings in tabs](docs/images/crossdeck/interface.png)
+
 CrossDeck is firmware for the **M5Stack PaperMono** and the **Xteink X4 Pro**,
 small e-ink devices with a 480 × 800 touch screen. It is a fork of
 [CrossPlay](https://github.com/ma-r-s/crossplay), which is itself built on the
