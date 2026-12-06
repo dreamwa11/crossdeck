@@ -17,6 +17,7 @@
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "apps_local/ShelfShortcuts.h"  // FORK CHANGE (CrossDeck)
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -124,6 +125,8 @@ void FileBrowserActivity::loadFiles() {
 
     if (isDirectory) {
       files.emplace_back(std::string(fileNameBuffer.get()) + "/");
+    } else if (mode == Mode::PickFolder) {
+      continue;
     } else {
       std::string_view filename{fileNameBuffer.get()};
       if (mode == Mode::PickFirmware) {
@@ -326,7 +329,9 @@ void FileBrowserActivity::activateIndex(const int index) {
 void FileBrowserActivity::onRowLongPress(const int index) {
   (void)index;  // base already synced nav.selected to the pressed row
   app.clearTapFlash();
-  if (mode == Mode::Books) {
+  if (mode == Mode::PickFolder) {
+    pickHeldFolder();
+  } else if (mode == Mode::Books) {
     showEntryActions();
   } else {
     activateSelected();
@@ -350,7 +355,7 @@ void FileBrowserActivity::activateSelected() {
   bool isDirectory = (entry.back() == '/');
 
   // Firmware picker: select file -> return path; navigate into directories normally.
-  if (mode == Mode::PickFirmware && !isDirectory) {
+  if ((mode == Mode::PickFirmware || mode == Mode::PickBook) && !isDirectory) {
     std::string cleanBasePath = basepath;
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     ActivityResult res{FilePathResult{cleanBasePath + entry}};
@@ -381,6 +386,20 @@ void FileBrowserActivity::activateSelected() {
   }
 }
 
+// FORK CHANGE (CrossDeck): the folder under the selection, returned to the
+// caller (Home's shortcut picker).
+void FileBrowserActivity::pickHeldFolder() {
+  if (files.empty() || nav.selected < 0 || nav.selected >= listCount()) return;
+  const std::string& entry = files[nav.selected];
+  if (entry.back() != '/') return;
+  std::string dir = basepath;
+  if (dir.back() != '/') dir += "/";
+  ActivityResult res{FilePathResult{dir + entry.substr(0, entry.length() - 1)}};
+  res.isCancelled = false;
+  setResult(std::move(res));
+  finish();
+}
+
 void FileBrowserActivity::showEntryActions() {
   if (mode != Mode::Books || files.empty() || optionPopup.isActive() || nav.selected < 0 ||
       nav.selected >= listCount()) {
@@ -388,18 +407,36 @@ void FileBrowserActivity::showEntryActions() {
   }
 
   const bool isDirectory = files[nav.selected].back() == '/';
-  static constexpr StrId FILE_OPTIONS[] = {StrId::STR_OPEN, StrId::STR_DELETE, StrId::STR_RENAME};
-  static constexpr StrId DIRECTORY_OPTIONS[] = {StrId::STR_OPEN, StrId::STR_DELETE};
-  optionPopup.show(StrId::STR_FILENAME, isDirectory ? DIRECTORY_OPTIONS : FILE_OPTIONS, isDirectory ? 2 : 3, 0,
-                   [this](const int index) {
-                     if (index == 0) {
-                       activateSelected();
-                     } else if (index == 1) {
-                       deleteSelected();
-                     } else if (index == 2) {
-                       startRename();
-                     }
-                   });
+  // FORK CHANGE (CrossDeck): a book or folder can be one of Home's shortcuts.
+  // On a full row it takes the last spot.
+  std::string full = basepath;
+  if (full.back() != '/') full += "/";
+  full += isDirectory ? files[nav.selected].substr(0, files[nav.selected].length() - 1) : files[nav.selected];
+  const std::string key = isDirectory ? shelfshortcuts::dirKey(full) : shelfshortcuts::bookKey(full);
+  const bool onHome = shelfshortcuts::favoriteIndex(key.c_str()) >= 0;
+  const bool homeOption = true;
+  StrId options[4] = {StrId::STR_OPEN, StrId::STR_DELETE, StrId::STR_RENAME, StrId::STR_OPEN};
+  int count = isDirectory ? 2 : 3;
+  const int homeIndex = homeOption ? count : -1;
+  if (homeOption) options[count++] = onHome ? StrId::STR_DECK_REMOVE_HOME : StrId::STR_DECK_ADD_HOME;
+  optionPopup.show(StrId::STR_FILENAME, options, count, 0, [this, isDirectory, homeIndex, key](const int index) {
+    if (index == homeIndex) {
+      if (shelfshortcuts::favoriteIndex(key.c_str()) < 0 && shelfshortcuts::isFull()) {
+        const std::string last = shelfshortcuts::favoriteTitle(shelfshortcuts::favoriteCount() - 1);
+        shelfshortcuts::toggleFavorite(last.c_str());
+      }
+      if (shelfshortcuts::toggleFavorite(key.c_str()) && !shelfshortcuts::favoritesMode())
+        shelfshortcuts::setFavoritesMode(true);
+      if (!shelfshortcuts::enabled()) shelfshortcuts::setEnabled(true);
+      requestUpdate();
+    } else if (index == 0) {
+      activateSelected();
+    } else if (index == 1) {
+      deleteSelected();
+    } else if (index == 2 && !isDirectory) {
+      startRename();
+    }
+  });
   requestUpdate();
 }
 
@@ -549,6 +586,10 @@ bool FileBrowserActivity::handleButtons() {
     showEntryActions();
     return true;
   }
+  if (mode == Mode::PickFolder && mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, GO_HOME_MS)) {
+    pickHeldFolder();
+    return true;
+  }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     activateSelected();
@@ -577,7 +618,7 @@ bool FileBrowserActivity::handleButtons() {
         }
 
         requestUpdate();
-      } else if (mode == Mode::PickFirmware) {
+      } else if (mode != Mode::Books) {
         // Firmware picker at root: cancel back to caller instead of going home.
         ActivityResult res;
         res.isCancelled = true;
@@ -684,8 +725,10 @@ void FileBrowserActivity::drawChrome() {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   std::string folderName =
-      (mode == Mode::PickFirmware)
-          ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
+      (mode == Mode::PickFirmware) ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
+      : (mode == Mode::PickBook)   ? std::string(tr(STR_DECK_PICK_BOOK))
+      : (mode == Mode::PickFolder)
+          ? std::string(tr(STR_DECK_PICK_FOLDER))
           : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
@@ -693,7 +736,7 @@ void FileBrowserActivity::drawChrome() {
 }
 
 void FileBrowserActivity::drawFooter() {
-  const char* backLabel = (basepath == "/") ? (mode == Mode::PickFirmware ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
+  const char* backLabel = (basepath == "/") ? (mode != Mode::Books ? tr(STR_BACK) : tr(STR_HOME)) : tr(STR_BACK);
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
   const bool selectingFirmwareFile = mode == Mode::PickFirmware && !files.empty() && nav.selected >= 0 &&

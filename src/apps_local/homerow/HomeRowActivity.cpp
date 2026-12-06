@@ -1,11 +1,16 @@
 #include "HomeRowActivity.h"
 
 #include <FreeInkUIIcon.h>
+#include <I18n.h>
 
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <string>
 
+#include "../../activities/home/FileBrowserActivity.h"
 #include "../../components/UITheme.h"
+#include "../../components/icons/listIcons.h"
 #include "../Shelf.h"
 #include "../ShelfShortcuts.h"
 
@@ -62,11 +67,44 @@ int HomeRowActivity::settingRows() const {
   return shelfshortcuts::favoritesMode() ? 3 : 2;
 }
 
+bool isCardKey(const char* key) { return std::strncmp(key, "book:", 5) == 0 || std::strncmp(key, "dir:", 4) == 0; }
+
+int HomeRowActivity::cardRows() const {
+  if (settingRows() != 3) return 0;
+  int n = 2;
+  for (int i = 0; i < shelfshortcuts::favoriteCount(); ++i) n += isCardKey(shelfshortcuts::favoriteTitle(i)) ? 1 : 0;
+  return n;
+}
+
+int HomeRowActivity::cardFavorite(const int row) const {
+  int k = 2;
+  for (int i = 0; i < shelfshortcuts::favoriteCount(); ++i) {
+    if (!isCardKey(shelfshortcuts::favoriteTitle(i))) continue;
+    if (k++ == row) return i;
+  }
+  return -1;
+}
+
+void HomeRowActivity::pick(const bool folder) {
+  startActivityForResult(std::make_unique<FileBrowserActivity>(
+                             renderer, mappedInput, "/",
+                             folder ? FileBrowserActivity::Mode::PickFolder : FileBrowserActivity::Mode::PickBook),
+                         [this, folder](const ActivityResult& result) {
+                           const auto* path = std::get_if<FilePathResult>(&result.data);
+                           if (result.isCancelled || !path) return;
+                           const std::string key =
+                               folder ? shelfshortcuts::dirKey(path->path) : shelfshortcuts::bookKey(path->path);
+                           if (shelfshortcuts::favoriteIndex(key.c_str()) < 0)
+                             full = !shelfshortcuts::toggleFavorite(key.c_str());
+                           requestUpdate();
+                         });
+}
+
 int HomeRowActivity::listCount() const {
   // Most recent needs no picks, so the games and apps only list for favourites.
   if (!shelfshortcuts::enabled()) return 1;
   if (!shelfshortcuts::favoritesMode()) return 2;
-  const int n = settingRows() + entryCount();
+  const int n = settingRows() + cardRows() + entryCount();
   return n < kMaxRows ? n : kMaxRows;
 }
 
@@ -82,10 +120,26 @@ void HomeRowActivity::activateIndex(const int index) {
     shelfshortcuts::setFavoritesMode(!shelfshortcuts::favoritesMode());
   } else if (index == 2 && settingRows() == 3) {
     shelfshortcuts::setFillEmpty(!shelfshortcuts::fillEmpty());
+  } else if (index - settingRows() < cardRows()) {
+    const int row = index - settingRows();
+    if (row < 2) {
+      if (shelfshortcuts::isFull()) {
+        full = true;
+      } else {
+        pick(row == 1);
+        return;
+      }
+    } else {
+      const int fav = cardFavorite(row);
+      if (fav >= 0) {
+        const std::string key = shelfshortcuts::favoriteTitle(fav);
+        shelfshortcuts::toggleFavorite(key.c_str());
+      }
+    }
   } else {
     int folder = 0;
     int item = 0;
-    if (!entryAt(index - settingRows(), folder, item)) return;
+    if (!entryAt(index - settingRows() - cardRows(), folder, item)) return;
     full = !shelfshortcuts::toggleFavorite(item < 0 ? shelf::folders()[folder].title
                                                     : shelf::folders()[folder].items[item].title);
   }
@@ -112,10 +166,29 @@ void HomeRowActivity::buildScreen(UiScreen& screen) {
     rows[2].label = "Empty spots";
     rows[2].value = shelfshortcuts::fillEmpty() ? "Recent apps" : "Stay empty";
   }
-  for (int i = settings; i < count; ++i) {
+  const int cards = cardRows();
+  for (int i = settings; i < settings + cards && i < count; ++i) {
+    const int row = i - settings;
+    rows[i].toggle = false;
+    if (row < 2) {
+      rows[i].label = row == 0 ? tr(STR_DECK_ADD_BOOK) : tr(STR_DECK_ADD_FOLDER);
+      rows[i].icon = fui::bitmapFromIcon(row == 0 ? icon_book_32 : icon_folder_32);
+      rows[i].value = "+";
+      continue;
+    }
+    const int fav = cardFavorite(row);
+    const char* key = shelfshortcuts::favoriteTitle(fav);
+    const bool isBook = key[0] == 'b';
+    const int f = isBook ? shelfshortcuts::kBook : shelfshortcuts::kDir;
+    std::snprintf(names[i], kNameBytes, "%s", shelfshortcuts::shortcutName(f, fav).c_str());
+    rows[i].label = names[i];
+    rows[i].icon = fui::bitmapFromIcon(isBook ? icon_book_32 : icon_folder_32);
+    rows[i].value = fav >= 0 && fav < 4 ? kPlace[fav] : "";
+  }
+  for (int i = settings + cards; i < count; ++i) {
     int folder = 0;
     int item = 0;
-    entryAt(i - settings, folder, item);
+    entryAt(i - settings - cards, folder, item);
     const char* title = item < 0 ? shelf::folders()[folder].title : shelf::folders()[folder].items[item].title;
     if (item < 0) {
       std::snprintf(names[i], kNameBytes, "%s folder", title);

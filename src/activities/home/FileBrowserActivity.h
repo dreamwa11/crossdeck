@@ -10,12 +10,16 @@
 class FileBrowserActivity final : public UiListActivity {
  public:
   // Books = standard reader browser; PickFirmware = filter to .bin only and return path via ActivityResult.
-  enum class Mode { Books, PickFirmware };
+  // FORK CHANGE (CrossDeck): PickBook returns a book's path the same way, and
+  // PickFolder lists folders only and returns the one held down (Home's
+  // shortcut picker).
+  enum class Mode { Books, PickFirmware, PickBook, PickFolder };
 
  private:
   // File actions
   bool removeDirFile(const std::string& fullPath);
   void showEntryActions();
+  void pickHeldFolder();
   void startRename();
   void renameSelectedFile(const std::string& oldPath, const std::string& oldEntry, const std::string& newStem,
                           const std::string& extension);

@@ -12,7 +12,7 @@ class HomeRowActivity final : public UiListActivity {
   HomeRowActivity(GfxRenderer& renderer, MappedInputManager& input) : UiListActivity("HomeRow", renderer, input) {}
 
  private:
-  static constexpr int kMaxRows = 40;
+  static constexpr int kMaxRows = 48;
   static constexpr int kNameBytes = 24;
 
   freeink::ui::ListItem rows[kMaxRows]{};
@@ -22,6 +22,11 @@ class HomeRowActivity final : public UiListActivity {
   // Rows above the games and apps: the mode, and in favourites mode what an
   // empty spot shows.
   int settingRows() const;
+  // In favourites mode, after the settings: "Add a book", "Add a folder", then
+  // the books and folders already on the row (a tap takes one off).
+  int cardRows() const;
+  int cardFavorite(int row) const;  // the favourite index behind a card row
+  void pick(bool folder);
   int listCount() const override;
   const char* headerTitle() const override;
   void buildScreen(UiScreen& screen) override;

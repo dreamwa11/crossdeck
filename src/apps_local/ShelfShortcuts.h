@@ -11,6 +11,12 @@
 // Kept in /.crosspoint/shelf-favorites.cfg: "favorites" or "recent" on the
 // first line, then "fill" or "empty" after a space and " off" when the row is hidden, then a favourite's title per
 // line. Titles, not rows, for the reason ShelfHidden.h gives. No file means favourites, starting with Tabletop.
+//
+// A favourite can also be a book or a folder on the card: "book:<path>" or
+// "dir:<path>". The row hands those out as folder kBook or kDir, with the
+// favourite's index as the item.
+
+#include <string>
 
 class GfxRenderer;
 
@@ -31,6 +37,18 @@ bool enabled();
 void setEnabled(bool on);
 
 constexpr int kFavorites = 4;
+constexpr int kBook = -2;  // a shortcut's folder when it is a book on the card
+constexpr int kDir = -3;   // ... or a folder of books
+constexpr int kPathBytes = 128;
+// The path a book or folder shortcut points at, or "" for anything else.
+const char* shortcutPath(int folder, int item);
+// What a book or folder shortcut is called: the file or folder's name, the
+// extension dropped.
+std::string shortcutName(int folder, int item);
+// The favourite's key for a book or a folder on the card.
+std::string bookKey(const std::string& path);
+std::string dirKey(const std::string& path);
+bool isFull();
 bool favoritesMode();
 void setFavoritesMode(bool on);
 // Whether favourites mode fills its empty spots with recent items.

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "RecentBooksStore.h"
 #include "Shelf.h"
 #include "ShelfState.h"
 #include "ui/ToyboxFonts.h"
@@ -35,7 +36,7 @@ Tile tiles[kMax];
 int nTiles = 0;
 
 constexpr char kPath[] = "/.crosspoint/shelf-favorites.cfg";
-constexpr int kTitleBytes = shelf::MAX_ITEM_TITLE + 1;
+constexpr int kTitleBytes = kPathBytes + 5;  // "book:" and a path, or a title
 bool loaded = false;
 bool favMode = true;
 bool rowOn = true;
@@ -51,7 +52,9 @@ void ensureLoaded() {
   for (const char* d : kDefaults) std::snprintf(favs[nFavs++], kTitleBytes, "%s", d);
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   if (!Storage.exists(kPath)) return;
-  char buffer[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
+  // Static: a few hundred bytes, too many for the stack.
+  static char buffer[16 + kFavorites * (kTitleBytes + 1) + 1];
+  std::memset(buffer, 0, sizeof(buffer));
   if (Storage.readFileToBuffer(kPath, buffer, sizeof(buffer) - 1) == 0) return;
   char* line = buffer;
   char* end = std::strchr(line, '\n');
@@ -71,7 +74,8 @@ void ensureLoaded() {
 
 void store() {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
-  char out[16 + kFavorites * (kTitleBytes + 1) + 1] = {};
+  static char out[16 + kFavorites * (kTitleBytes + 1) + 1];
+  std::memset(out, 0, sizeof(out));
   int used = std::snprintf(out, sizeof(out), "%s %s%s\n", favMode ? "favorites" : "recent", fill ? "fill" : "empty",
                            rowOn ? "" : " off");
   for (int i = 0; i < nFavs; ++i) used += std::snprintf(out + used, sizeof(out) - used, "%s\n", favs[i]);
@@ -116,6 +120,12 @@ int pick(int* folders, int* items) {
     for (int k = 0; k < nFavs && n < kMax; ++k) {
       int f = 0;
       int i = 0;
+      if (std::strncmp(favs[k], "book:", 5) == 0 || std::strncmp(favs[k], "dir:", 4) == 0) {
+        folders[n] = favs[k][0] == 'b' ? kBook : kDir;
+        items[n] = k;
+        ++n;
+        continue;
+      }
       if (findTitle(favs[k], f, i) && !shelf::isHidden(f, i) && !seenIn(folders, items, n, f, i)) {
         folders[n] = f;
         items[n] = i;
@@ -170,13 +180,19 @@ void fitLabel(fui::GfxRendererTarget& t, const fui::Rect& box, const char* text,
 
 // An icon at twice its size, pixel for pixel: the 32px shelf marks are too
 // small to be a tap target's whole face.
-void iconTwice(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x, const int y, const fui::Paint& ink) {
+void iconAt(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x, const int y, const fui::Paint& ink,
+            const int scale) {
   const int rowBytes = (icon.w + 7) / 8;
   for (int r = 0; r < icon.h; ++r) {
     for (int c = 0; c < icon.w; ++c) {
-      if (((icon.bits[r * rowBytes + c / 8] >> (7 - c % 8)) & 1) == 0) t.fill(rect(x + 2 * c, y + 2 * r, 2, 2), ink);
+      if (((icon.bits[r * rowBytes + c / 8] >> (7 - c % 8)) & 1) == 0)
+        t.fill(rect(x + scale * c, y + scale * r, scale, scale), ink);
     }
   }
+}
+
+void iconTwice(fui::GfxRendererTarget& t, const freeink::Icon& icon, const int x, const int y, const fui::Paint& ink) {
+  iconAt(t, icon, x, y, ink, 2);
 }
 
 }  // namespace
@@ -214,8 +230,11 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
   constexpr int kGap = 10;
   for (int k = 0; k < nTiles; ++k) {
     const freeink::Icon* icon = shelf::shortcutIcon(folders[k], items[k]);
-    const char* title =
-        items[k] < 0 ? shelf::folders()[folders[k]].title : shelf::folders()[folders[k]].items[items[k]].title;
+    const bool onCard = folders[k] < 0;
+    const std::string cardName = onCard ? shortcutName(folders[k], items[k]) : std::string();
+    const char* title = onCard         ? cardName.c_str()
+                        : items[k] < 0 ? shelf::folders()[folders[k]].title
+                                       : shelf::folders()[folders[k]].items[items[k]].title;
     Tile& tile = tiles[k];
     tile.folder = folders[k];
     tile.item = items[k];
@@ -230,7 +249,12 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
     t.stroke(r, black, 2, 12);
     // Icons only, like a phone's dock: the four are ones you picked or just
     // opened, and a name long enough to matter (JOKER JAILBREAK) never fit.
-    if (icon) {
+    if (onCard) {
+      // A book or folder: its mark, and its name under it, since "a book"
+      // alone does not say which.
+      if (icon) iconAt(t, *icon, r.x + (tw - icon->w) / 2, r.y + 12, black, 1);
+      fitLabel(t, rect(r.x + 4, r.y + 12 + 32, tw - 8, h - 12 - 32 - 8), title);
+    } else if (icon) {
       iconTwice(t, *icon, r.x + (tw - 2 * icon->w) / 2, r.y + (h - 2 * icon->h) / 2, black);
     } else {
       fitLabel(t, rect(r.x + 4, r.y, tw - 8, h), title);
@@ -274,6 +298,41 @@ void setFillEmpty(const bool on) {
   if (fill == on) return;
   fill = on;
   store();
+}
+
+const char* shortcutPath(const int folder, const int item) {
+  ensureLoaded();
+  if ((folder != kBook && folder != kDir) || item < 0 || item >= nFavs) return "";
+  const char* f = favs[item];
+  if (std::strncmp(f, "book:", 5) == 0) return f + 5;
+  if (std::strncmp(f, "dir:", 4) == 0) return f + 4;
+  return "";
+}
+
+std::string shortcutName(const int folder, const int item) {
+  std::string path = shortcutPath(folder, item);
+  // A book that has been opened goes by its title.
+  if (folder == kBook) {
+    for (const auto& r : RECENT_BOOKS.getBooks())
+      if (r.path == path && !r.title.empty()) return r.title;
+  }
+  while (path.size() > 1 && path.back() == '/') path.pop_back();
+  const size_t slash = path.rfind('/');
+  std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+  if (folder == kBook) {
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos && dot > 0) name.resize(dot);
+  }
+  if (name.empty()) name = "/";
+  return name;
+}
+
+std::string bookKey(const std::string& path) { return "book:" + path; }
+std::string dirKey(const std::string& path) { return "dir:" + path; }
+
+bool isFull() {
+  ensureLoaded();
+  return nFavs >= kFavorites;
 }
 
 int favoriteCount() {

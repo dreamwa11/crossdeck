@@ -12,10 +12,12 @@
 #include "Deck.h"
 #include "DeckDraw.h"
 #include "MappedInputManager.h"
+#include "RecentBooksStore.h"
 #include "apps_local/Shelf.h"
 #include "apps_local/ShelfShortcuts.h"
 #include "apps_local/homethemes/HomeStats.h"
 #include "components/UITheme.h"
+#include "components/icons/listIcons.h"
 #include "fontIds.h"
 
 namespace deckhome {
@@ -324,6 +326,38 @@ void drawShortcuts(const GfxRenderer& renderer, const Shortcuts& s, const int se
     const Rect card{side + k * (cardW + kGap), cardsY, cardW, h};
     const bool selected = selector == firstPlace + k;
     deck::drawCard(renderer, card, deck::rankFor(k), selected);
+    if (s.folders[k] == shelfshortcuts::kBook) {
+      // A book shows its cover (from the recent list, which knows where the
+      // cover lives), or a black card with its name.
+      const std::string path = shelfshortcuts::shortcutPath(s.folders[k], s.items[k]);
+      RecentBook book;
+      for (const auto& r : RECENT_BOOKS.getBooks()) {
+        if (r.path == path) {
+          book = r;
+          break;
+        }
+      }
+      if (book.path.empty()) {
+        book.path = path;
+        book.title = shelfshortcuts::shortcutName(s.folders[k], s.items[k]);
+      }
+      deck::drawCover(renderer, book, Rect{card.x + 12, card.y + 34, card.width - 24, card.height - 44}, kThumbHeight);
+      shortcutHits[shortcutHitCount++] = {card, k};
+      continue;
+    }
+    if (s.folders[k] == shelfshortcuts::kDir) {
+      // A folder: its mark, and its name under it.
+      const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
+      const int iconY = card.y + 22 + (card.height - 22 - 64 - labelH - 6) / 2;
+      deck::drawIcon(renderer, icon_folder_32, card.x + (card.width - 64) / 2, iconY, 2);
+      const auto lines = deck::wrapName(
+          renderer, SMALL_FONT_ID, shelfshortcuts::shortcutName(s.folders[k], s.items[k]).c_str(), card.width - 10, 1);
+      if (!lines.empty())
+        deck::drawCentered(renderer, SMALL_FONT_ID, Rect{card.x + 5, iconY + 64 + 6, card.width - 10, labelH},
+                           lines[0].c_str());
+      shortcutHits[shortcutHitCount++] = {card, k};
+      continue;
+    }
     const freeink::Icon* icon = shelf::shortcutIcon(s.folders[k], s.items[k]);
     if (icon) {
       const int scale = cardW - 16 >= 2 * icon->w ? 2 : 1;

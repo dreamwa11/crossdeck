@@ -12,8 +12,10 @@
 #include "../activities/ActivityManager.h"
 #include "ShelfFolderActivity.h"
 #include "ShelfHidden.h"
+#include "ShelfShortcuts.h"
 #include "ShelfState.h"
 #include "calculator/CalculatorActivity.h"
+#include "components/icons/listIcons.h"
 #include "deck/Deck.h"
 #include "deck/DeckShelfActivity.h"
 #include "dungeon/DungeonActivity.h"
@@ -399,12 +401,29 @@ const Folder* folders() { return kFolders; }
 int folderCount() { return kFolderCount; }
 
 const freeink::Icon* shortcutIcon(const int folder, const int item) {
+  if (folder == shelfshortcuts::kBook) return &icon_book_32;
+  if (folder == shelfshortcuts::kDir) return &icon_folder_32;
   if (folder < 0 || folder >= kFolderCount) return nullptr;
   if (item < 0) return kFolders[folder].mark;
   return item < kFolders[folder].count ? kFolders[folder].items[item].icon : nullptr;
 }
 
 void openShortcut(const int folder, const int item, GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  // A book opens where it was left; a folder opens in the file browser.
+  if (folder == shelfshortcuts::kBook || folder == shelfshortcuts::kDir) {
+    const std::string path = shelfshortcuts::shortcutPath(folder, item);
+    if (path.empty()) return;
+    if (!Storage.exists(path.c_str())) {
+      LOG_ERR("SHELF", "Shortcut target gone: %s", path.c_str());
+      return;
+    }
+    if (folder == shelfshortcuts::kBook) {
+      activityManager.goToReader(path);
+    } else {
+      activityManager.goToFileBrowser(path);
+    }
+    return;
+  }
   if (item < 0) {
     openFolder(folder, renderer, mappedInput);
   } else {
