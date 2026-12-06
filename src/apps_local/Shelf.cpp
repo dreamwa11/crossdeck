@@ -39,6 +39,7 @@
 #include "solitaire/SolitaireActivity.h"
 #include "tabletop/TabletopActivity.h"
 #include "tabletop/TabletopShelfIcon.h"
+#include "tabletop/TabletopToolIcons.h"
 #include "ui/ToyboxIcons.h"
 #include "underhand/UnderhandActivity.h"
 #include "wallpapers/WallpapersActivity.h"
@@ -67,7 +68,6 @@ constexpr shelf::Item kGames[] = {
     {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},
 };
 constexpr shelf::Item kApps[] = {
-    {"TABLETOP", &icon_tabletop_32, &TabletopActivity::create},
     {"INSTAPAPER", &icon_instapaper_32, &InstapaperActivity::create},
     {"WALLPAPERS", &icon_wallpapers_32, &WallpapersActivity::create},
     {"WIKIPEDIA", &icon_wikipedia_32, &WikipediaActivity::create},
@@ -81,13 +81,27 @@ constexpr shelf::Item kApps[] = {
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
 };
 
-// The two rows Home grows, in reading order. Titles are Title Case because
+// Tabletop's six tools, each an app of its own so any of them can be a Home
+// shortcut. They share one table on the card (TabletopCore), so a counter set
+// in Hit Points is the counter Tabletop's own menu shows.
+constexpr shelf::Item kTabletop[] = {
+    {"CARDS", &icon_ttcards_32, &TabletopActivity::createCards},
+    {"TAROT", &icon_ttarot_32, &TabletopActivity::createTarot},
+    {"DICE", &icon_ttdice_32, &TabletopActivity::createDice},
+    {"ORACLE", &icon_ttoracle_32, &TabletopActivity::createOracle},
+    {"HIT POINTS", &icon_ttlife_32, &TabletopActivity::createHitPoints},
+    {"CLOCKS", &icon_ttclocks_32, &TabletopActivity::createClocks},
+};
+
+// The rows Home grows, in reading order. Titles are Title Case because
 // these sit in upstream's Home list and have to look like it; the folder screen
 // shouts its own header, which is our side of the line. A third folder is one row here and
 // nothing else: the Home hook counts this table rather than knowing its length.
 constexpr shelf::Folder kFolders[] = {
     {"Games", UIIcon::Games, &icon_games_32, kGames, static_cast<int>(sizeof(kGames) / sizeof(shelf::Item)), true},
     {"Apps", UIIcon::Apps, &icon_apps_32, kApps, static_cast<int>(sizeof(kApps) / sizeof(shelf::Item)), false},
+    {"Tabletop", UIIcon::Apps, &icon_tabletop_32, kTabletop, static_cast<int>(sizeof(kTabletop) / sizeof(shelf::Item)),
+     false},
 };
 
 constexpr int kFolderCount = static_cast<int>(sizeof(kFolders) / sizeof(kFolders[0]));
@@ -383,6 +397,20 @@ int recentItems(int* folders, int* items, const int max) {
 const Folder* folders() { return kFolders; }
 
 int folderCount() { return kFolderCount; }
+
+const freeink::Icon* shortcutIcon(const int folder, const int item) {
+  if (folder < 0 || folder >= kFolderCount) return nullptr;
+  if (item < 0) return kFolders[folder].mark;
+  return item < kFolders[folder].count ? kFolders[folder].items[item].icon : nullptr;
+}
+
+void openShortcut(const int folder, const int item, GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  if (item < 0) {
+    openFolder(folder, renderer, mappedInput);
+  } else {
+    openItem(folder, item, renderer, mappedInput);
+  }
+}
 
 void openFolder(const int index, GfxRenderer& renderer, MappedInputManager& mappedInput) {
   if (index < 0 || index >= kFolderCount) {

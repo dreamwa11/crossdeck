@@ -1,19 +1,23 @@
 #pragma once
 
 // Games & Apps, while CrossDeck is the UI theme: every game, app and tool as a
-// portrait card with a corner index and its icon, twelve to a page, under three
-// tabs. The shelf opens this in place of its folder list (Shelf.cpp), so an
+// portrait card with a corner index and its icon, twelve to a page, under four
+// tabs. Tabletop's six tools get bigger cards, six to a page, each with what
+// it holds now (the last roll, the hit points). The shelf opens this in place of its folder list (Shelf.cpp), so an
 // app still leaves back to the tab it was opened from.
 
 #include <memory>
 
 #include "../../activities/Activity.h"
+#include "../tabletop/TabletopCore.h"
 
 namespace deckshelf {
 
 constexpr int kGames = 0;  // the shelf's folders keep their index
 constexpr int kApps = 1;
-constexpr int kTools = 2;  // ours: the device's own screens
+constexpr int kTabletop = 2;
+constexpr int kTools = 3;  // ours: the device's own screens
+constexpr int kTabs = 4;
 
 std::unique_ptr<Activity> create(GfxRenderer& renderer, MappedInputManager& mappedInput, int tab, int row = 0);
 void open(GfxRenderer& renderer, MappedInputManager& mappedInput, int tab);
@@ -29,9 +33,12 @@ class DeckShelfActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  static constexpr int kColumns = 4;
-  static constexpr int kRows = 3;
-  static constexpr int kPerPage = kColumns * kRows;
+  static constexpr int kMaxPerPage = 12;
+
+  // The grid for a tab: Tabletop's cards are bigger and say more.
+  int columns() const;
+  int rows() const;
+  int perPage() const { return columns() * rows(); }
 
   int count(int tab) const;
   int pageCount() const;
@@ -48,8 +55,11 @@ class DeckShelfActivity final : public Activity {
     int x = 0, y = 0, w = 0, h = 0;
   };
   Hit title;
-  Hit tabs[3];
-  Hit cards[kPerPage];
+  Hit tabs[deckshelf::kTabs];
+  Hit cards[kMaxPerPage];
   int cardCount = 0;
   Hit dots;
+
+  tabletop::Table table{};  // for the Tabletop tab's lines
+  bool tableLoaded = false;
 };

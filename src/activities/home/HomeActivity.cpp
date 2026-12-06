@@ -366,7 +366,7 @@ void HomeActivity::loop() {
         break;
       case deckhome::Action::Shortcut:
         haptic_feedback::touchAction();
-        shelf::openItem(action.a, action.b, renderer, mappedInput);
+        shelf::openShortcut(action.a, action.b, renderer, mappedInput);
         break;
       case deckhome::Action::Library:
         onLibraryOpen();
@@ -465,7 +465,7 @@ void HomeActivity::loop() {
     int item = 0;
     if (mappedInput.wasScreenTapped(tapX, tapY) && shelfshortcuts::hit(tapX, tapY, folder, item)) {
       haptic_feedback::touchAction();
-      shelf::openItem(folder, item, renderer, mappedInput);
+      shelf::openShortcut(folder, item, renderer, mappedInput);
       return;
     }
     // fork-local seam: Carousel draws the current book in the middle, so its

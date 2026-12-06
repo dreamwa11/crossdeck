@@ -2,6 +2,7 @@
 
 #include <FreeInkUIIcon.h>
 
+#include <cstdio>
 #include <cstring>
 
 #include "../../components/UITheme.h"
@@ -12,9 +13,15 @@ namespace fui = freeink::ui;
 
 namespace {
 
-// Every game and app, GAMES first: index n is folder and item.
+// The folders first (item -1: the whole folder as one shortcut), then every
+// game and app, GAMES first: index n is folder and item.
 bool entryAt(const int n, int& folder, int& item) {
-  int k = 0;
+  if (n < shelf::folderCount()) {
+    folder = n;
+    item = -1;
+    return true;
+  }
+  int k = shelf::folderCount();
   for (int f = 0; f < shelf::folderCount(); ++f) {
     const shelf::Folder& fo = shelf::folders()[f];
     if (n < k + fo.count) {
@@ -28,7 +35,7 @@ bool entryAt(const int n, int& folder, int& item) {
 }
 
 int entryCount() {
-  int n = 0;
+  int n = shelf::folderCount();
   for (int f = 0; f < shelf::folderCount(); ++f) n += shelf::folders()[f].count;
   return n;
 }
@@ -79,7 +86,8 @@ void HomeRowActivity::activateIndex(const int index) {
     int folder = 0;
     int item = 0;
     if (!entryAt(index - settingRows(), folder, item)) return;
-    full = !shelfshortcuts::toggleFavorite(shelf::folders()[folder].items[item].title);
+    full = !shelfshortcuts::toggleFavorite(item < 0 ? shelf::folders()[folder].title
+                                                    : shelf::folders()[folder].items[item].title);
   }
   requestUpdate();
 }
@@ -108,11 +116,16 @@ void HomeRowActivity::buildScreen(UiScreen& screen) {
     int folder = 0;
     int item = 0;
     entryAt(i - settings, folder, item);
-    const shelf::Item& it = shelf::folders()[folder].items[item];
-    titleCase(it.title, names[i], kNameBytes);
+    const char* title = item < 0 ? shelf::folders()[folder].title : shelf::folders()[folder].items[item].title;
+    if (item < 0) {
+      std::snprintf(names[i], kNameBytes, "%s folder", title);
+    } else {
+      titleCase(title, names[i], kNameBytes);
+    }
     rows[i].label = names[i];
-    rows[i].icon = it.icon ? fui::bitmapFromIcon(*it.icon) : fui::BitmapRef{};
-    const int at = shelfshortcuts::favoriteIndex(it.title);
+    const freeink::Icon* icon = shelf::shortcutIcon(folder, item);
+    rows[i].icon = icon ? fui::bitmapFromIcon(*icon) : fui::BitmapRef{};
+    const int at = shelfshortcuts::favoriteIndex(title);
     rows[i].value = at >= 0 && at < 4 ? kPlace[at] : "";
   }
   for (int i = 0; i < count; ++i) rows[i].actionValue = static_cast<int16_t>(i);

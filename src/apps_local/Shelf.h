@@ -92,6 +92,11 @@ struct Folder {
 const Folder* folders();
 int folderCount();
 
+// A Home shortcut is an item, or a whole folder when `item` is -1: its mark,
+// and opening it (the folder's list, or the item).
+const freeink::Icon* shortcutIcon(int folder, int item);
+void openShortcut(int folder, int item, GfxRenderer& renderer, MappedInputManager& mappedInput);
+
 // Open folder `index` from Home. Out of range is a no-op and logged.
 void openFolder(int index, GfxRenderer& renderer, MappedInputManager& mappedInput);
 

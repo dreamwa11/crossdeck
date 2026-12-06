@@ -322,11 +322,11 @@ void drawShortcuts(const GfxRenderer& renderer, const Shortcuts& s, const int se
     const Rect card{side + k * (cardW + kGap), cardsY, cardW, h};
     const bool selected = selector == firstPlace + k;
     deck::drawCard(renderer, card, deck::rankFor(k), selected);
-    const shelf::Item& item = shelf::folders()[s.folders[k]].items[s.items[k]];
-    if (item.icon) {
-      const int scale = cardW - 16 >= 2 * item.icon->w ? 2 : 1;
-      deck::drawIcon(renderer, *item.icon, card.x + (card.width - scale * item.icon->w) / 2,
-                     card.y + 14 + (card.height - 14 - scale * item.icon->h) / 2, scale);
+    const freeink::Icon* icon = shelf::shortcutIcon(s.folders[k], s.items[k]);
+    if (icon) {
+      const int scale = cardW - 16 >= 2 * icon->w ? 2 : 1;
+      deck::drawIcon(renderer, *icon, card.x + (card.width - scale * icon->w) / 2,
+                     card.y + 14 + (card.height - 14 - scale * icon->h) / 2, scale);
     }
     shortcutHits[shortcutHitCount++] = {card, k};
   }

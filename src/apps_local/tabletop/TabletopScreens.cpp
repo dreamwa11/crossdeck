@@ -1,15 +1,14 @@
 #include "TabletopScreens.h"
 
 #include <FreeInkUIIcon.h>
+#include <InflateStream.h>
+#include <Logging.h>
+#include <Memory.h>
 
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-
-#include <InflateStream.h>
-#include <Logging.h>
-#include <Memory.h>
 
 #include "TabletopArt.h"
 #include "TabletopRws.h"
@@ -166,7 +165,8 @@ void bottomBar(toybox::Screen& screen, const char* middle, const fui::ActionId m
   const int room = w - toybox::kMargin - x;
   const int half = (room - toybox::kGutter) / 2;
   screen.button(pill(middle, middleAction, false), rect(x, kButtonsY, half, toybox::kPillHeight));
-  const fui::Rect loud = rect(x + half + toybox::kGutter, kButtonsY, room - half - toybox::kGutter, toybox::kPillHeight);
+  const fui::Rect loud =
+      rect(x + half + toybox::kGutter, kButtonsY, room - half - toybox::kGutter, toybox::kPillHeight);
   if (lastEnabled) {
     screen.button(pill(last, lastAction), loud);
   } else {
@@ -204,7 +204,7 @@ struct BackArt {
   const freeink::Icon* art;
 };
 const BackArt kBackArt[] = {
-    {0, &icon_tt_back0_224x318}, {0, &icon_tt_back0_70x104}, {1, &icon_tt_back1_224x318},
+    {0, &icon_tt_back0_224x318}, {0, &icon_tt_back0_70x104},  {1, &icon_tt_back1_224x318},
     {1, &icon_tt_back1_70x104},  {2, &icon_tt_back2_224x348},
 };
 
@@ -294,9 +294,10 @@ void drawRws(toybox::Screen& screen, const int x, const int y, const tabletopart
 }
 
 const freeink::Icon& tarotSuitArt(const int suit, const int size, const bool turned) {
-#define SUIT(n) \
-  (size >= 128 ? (turned ? icon_tt_##n##_128_r : icon_tt_##n##_128) \
-              : size >= 64 ? (turned ? icon_tt_##n##_64_r : icon_tt_##n##_64) : icon_tt_##n##_40)
+#define SUIT(n)                                                      \
+  (size >= 128  ? (turned ? icon_tt_##n##_128_r : icon_tt_##n##_128) \
+   : size >= 64 ? (turned ? icon_tt_##n##_64_r : icon_tt_##n##_64)   \
+                : icon_tt_##n##_40)
   switch (suit & 3) {
     case 0:
       return SUIT(wands);
@@ -425,6 +426,70 @@ void useFonts(FontBinder* binder) { gFonts = binder; }
 
 // ---- menu ---------------------------------------------------------------------------
 
+// What a tool's door says about it: a line and, for some, a second one.
+void status(const tt::Table& t, const Screen tool, char* line, const size_t lineSize, char* sub, const size_t subSize) {
+  line[0] = '\0';
+  sub[0] = '\0';
+  switch (tool) {
+    case Screen::Cards:
+      std::snprintf(line, lineSize, "%d of %d left", t.cards.left, t.cards.size);
+      std::snprintf(sub, subSize, "%s", t.jokers ? "With jokers" : "No jokers");
+      break;
+    case Screen::Tarot:
+      std::snprintf(line, lineSize, "%d of %d left", t.tarot.left, t.tarot.size);
+      std::snprintf(sub, subSize, "%s", t.spread ? "Three-card spread" : "One at a time");
+      break;
+    case Screen::Dice: {
+      const tt::Dice& d = t.dice;
+      formula(d, sub, static_cast<int>(subSize));
+      if (d.rolled) {
+        std::snprintf(line, lineSize, "Last roll: %d", tt::total(d));
+      } else {
+        std::snprintf(line, lineSize, "%s", d.count ? "Ready to roll" : "No dice picked");
+      }
+      break;
+    }
+    case Screen::Oracle:
+    case Screen::OracleLog: {
+      const tt::Oracle& o = t.oracle;
+      if (o.len) {
+        tt::title(o.log[o.len - 1], line, static_cast<int>(lineSize));
+      } else {
+        std::snprintf(line, lineSize, "Ask a question");
+      }
+      std::snprintf(sub, subSize, "%s",
+                    o.genre == tt::Genre::SciFi     ? "Sci-fi"
+                    : o.genre == tt::Genre::Mystery ? "Mystery"
+                                                    : "Fantasy");
+      break;
+    }
+    case Screen::HitPoints: {
+      const tt::HitPoints& h = t.hp;
+      if (h.shown == 3) {
+        std::snprintf(line, lineSize, "%d / %d / %d", h.value[0], h.value[1], h.value[2]);
+      } else if (h.shown == 2) {
+        std::snprintf(line, lineSize, "%d / %d", h.value[0], h.value[1]);
+      } else {
+        std::snprintf(line, lineSize, "%d", h.value[0]);
+      }
+      break;
+    }
+    case Screen::Clocks: {
+      const tt::Trackers& k = t.trackers;
+      if (k.n == 0) {
+        std::snprintf(line, lineSize, "none yet");
+      } else {
+        int full = 0;
+        for (int i = 0; i < k.n; ++i) full += tt::isFull(k.item[i]) ? 1 : 0;
+        std::snprintf(line, lineSize, full ? "%d, %d full" : "%d running", k.n, full);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
 void buildMenu(toybox::Screen& screen, const tt::Table& t) {
   header(screen, "TABLETOP", nullptr);
   const int16_t w = screen.device().width;
@@ -482,8 +547,10 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
                                                     : "Fantasy");
     }
     say(screen, rect(r.x + 8, r.y + kTileH - 106, r.width - 16, 44), title, Face::Display);
-    say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line, fit(screen, line, r.width - 16, {Face::Ui, Face::Button, Face::Tile}));
-    say(screen, rect(r.x + 8, r.y + kTileH - 34, r.width - 16, 24), sub, fit(screen, sub, r.width - 16, {Face::Button, Face::Tile}));
+    say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line,
+        fit(screen, line, r.width - 16, {Face::Ui, Face::Button, Face::Tile}));
+    say(screen, rect(r.x + 8, r.y + kTileH - 34, r.width - 16, 24), sub,
+        fit(screen, sub, r.width - 16, {Face::Button, Face::Tile}));
   }
   // Two bands under the doors: hit points, and clocks and tracks.
   const int bandY = 90 + 2 * (kTileH + kGap);
@@ -682,8 +749,8 @@ void buildDice(toybox::Screen& screen, const tt::Table& t) {
 
 namespace {
 
-constexpr tt::Kind kTables[] = {tt::Kind::Spark,  tt::Kind::Detail, tt::Kind::Twist,  tt::Kind::Person, tt::Kind::Place,
-                                tt::Kind::Clue,   tt::Kind::Danger, tt::Kind::Chance, tt::Kind::Fight};
+constexpr tt::Kind kTables[] = {tt::Kind::Spark, tt::Kind::Detail, tt::Kind::Twist,  tt::Kind::Person, tt::Kind::Place,
+                                tt::Kind::Clue,  tt::Kind::Danger, tt::Kind::Chance, tt::Kind::Fight};
 constexpr int kTableCount = sizeof(kTables) / sizeof(kTables[0]);
 
 // A button with its label shrunk to fit.
@@ -774,7 +841,8 @@ void oddsRow(toybox::Screen& screen, const tt::Oracle& o, const int y, const int
     char pct[8];
     std::snprintf(pct, sizeof(pct), "%d%%", tt::chanceOf(odds));
     say(screen, rect(r.x, r.y + 4, r.width, r.height / 2), tt::oddsShort(odds), Face::Tile, fui::TextAlign::Center, on);
-    say(screen, rect(r.x, r.y + r.height / 2 - 2, r.width, r.height / 2), pct, Face::Button, fui::TextAlign::Center, on);
+    say(screen, rect(r.x, r.y + r.height / 2 - 2, r.width, r.height / 2), pct, Face::Button, fui::TextAlign::Center,
+        on);
   }
 }
 
@@ -813,8 +881,7 @@ void buildOracle(toybox::Screen& screen, const tt::Table& t) {
     const int ow = (cw - 3 * kGap) / 4;
     for (int i = 0; i < 4; ++i) {
       const bool on = last && last->genre == static_cast<uint8_t>(tt::Genre::OnePage) &&
-                      (i == 3 ? last->kind == static_cast<uint8_t>(tt::Opse::How)
-                              : last->kind == 0 && last->odds == i);
+                      (i == 3 ? last->kind == static_cast<uint8_t>(tt::Opse::How) : last->kind == 0 && last->odds == i);
       key(screen, rect(x + i * (ow + kGap), 378, ow, 52), i == 3 ? "HOW" : tt::opseOddsName(i), on, ActionAsk, i);
     }
     label(screen, 444, "ROLL");
@@ -925,8 +992,8 @@ int logEntry(toybox::Screen& screen, const tt::Reading& rd, const int x, const i
   }
   int lines = b[0] ? wrapped(screen, x, y + kHeadH, width, kBodyLine, b, Face::Tile, draw) : 0;
   if (m[0]) {
-    if (draw) say(screen, rect(x, y + kHeadH + lines * kBodyLine, width, kBodyLine), m, Face::Tile,
-                  fui::TextAlign::Left);
+    if (draw)
+      say(screen, rect(x, y + kHeadH + lines * kBodyLine, width, kBodyLine), m, Face::Tile, fui::TextAlign::Left);
     ++lines;
   }
   return kHeadH + lines * kBodyLine + kEntryGap;
@@ -984,7 +1051,6 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
   }
 }
 
-
 // ---- hit points ----------------------------------------------------------------------
 
 namespace {
@@ -998,7 +1064,7 @@ void box(toybox::Screen& screen, const fui::Rect& r, const bool solid = false) {
 
 // A square-ish key with a label, tappable.
 void hpKey(toybox::Screen& screen, const fui::Rect& r, const char* label, const fui::ActionId action, const int value,
-         const Face f = Face::Display, const bool solid = false) {
+           const Face f = Face::Display, const bool solid = false) {
   hotspot(screen, r, action, value);
   box(screen, r, solid);
   say(screen, r, label, f, fui::TextAlign::Center, solid);
@@ -1054,7 +1120,8 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
     const fui::Rect plus = rect(p.right() - 10 - sideW, p.y + pad, sideW, minus.height);
     hpKey(screen, minus, "-1", ActionHp, hpValue(c, -1), Face::Large, true);
     hpKey(screen, plus, "+1", ActionHp, hpValue(c, 1), Face::Large);
-    hpKey(screen, rect(minus.x, minus.bottom() + pad, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display, true);
+    hpKey(screen, rect(minus.x, minus.bottom() + pad, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display,
+          true);
     hpKey(screen, rect(plus.x, plus.bottom() + pad, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
     const int mx = minus.right() + 8;
     const int mw = plus.x - 8 - mx;
@@ -1076,7 +1143,6 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
   }
   bottomHp(screen, h);
 }
-
 
 // ---- clocks and tracks ---------------------------------------------------------------
 
@@ -1180,7 +1246,9 @@ void statusLine(const tt::Tracker& k, char* out, const int size) {
     return;
   }
   if (k.result != tt::Progress::None) {
-    const char* r = k.result == tt::Progress::Strong ? "STRONG HIT" : k.result == tt::Progress::Weak ? "WEAK HIT" : "MISS";
+    const char* r = k.result == tt::Progress::Strong ? "STRONG HIT"
+                    : k.result == tt::Progress::Weak ? "WEAK HIT"
+                                                     : "MISS";
     std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
     return;
   }
@@ -1215,7 +1283,8 @@ void moveRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, c
 
 void addRow(toybox::Screen& screen, const fui::Rect& r) {
   const int half = (r.width - 10) / 2;
-  chip(screen, rect(r.x, r.y, half, r.height), "+ CLOCK", false, ActionTrackAdd, static_cast<int>(tt::TrackKind::Clock));
+  chip(screen, rect(r.x, r.y, half, r.height), "+ CLOCK", false, ActionTrackAdd,
+       static_cast<int>(tt::TrackKind::Clock));
   chip(screen, rect(r.right() - half, r.y, half, r.height), "+ TRACK", false, ActionTrackAdd,
        static_cast<int>(tt::TrackKind::Track));
 }

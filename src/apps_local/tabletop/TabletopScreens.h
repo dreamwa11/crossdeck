@@ -27,12 +27,12 @@ enum : fui::ActionId {
   ActionShuffle = 4,
   ActionJokers = 5,
   ActionReversals = 6,
-  ActionSpread = 7,  // value 0 one card, 1 three
-  ActionAddDie = 8,  // value = Die
+  ActionSpread = 7,     // value 0 one card, 1 three
+  ActionAddDie = 8,     // value = Die
   ActionRemoveDie = 9,  // value = slot
   ActionRoll = 10,
   ActionClear = 11,
-  ActionArcana = 12,  // the tarot deck: all, the majors, the minors, in turn
+  ActionArcana = 12,   // the tarot deck: all, the majors, the minors, in turn
   ActionAsk = 13,      // value = Odds
   ActionConsult = 14,  // value = Kind
   ActionAgain = 15,    // the last kind again, at the same odds
@@ -66,6 +66,8 @@ struct FontBinder {
 void useFonts(FontBinder* binder);
 
 void buildMenu(toybox::Screen& screen, const tabletop::Table& table);
+// What a tool's door says about it: a line, and for some a second one.
+void status(const tabletop::Table& table, Screen tool, char* line, size_t lineSize, char* sub, size_t subSize);
 void buildCards(toybox::Screen& screen, const tabletop::Table& table);
 void buildTarot(toybox::Screen& screen, const tabletop::Table& table);
 void buildDice(toybox::Screen& screen, const tabletop::Table& table);

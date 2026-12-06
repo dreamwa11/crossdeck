@@ -7,12 +7,16 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "Deck.h"
 #include "DeckDraw.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "apps_local/Shelf.h"
+#include "apps_local/tabletop/TabletopActivity.h"
+#include "apps_local/tabletop/TabletopScreens.h"
+#include "apps_local/tabletop/TabletopToolIcons.h"
 #include "apps_local/ui/ToyboxFonts.h"
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
@@ -31,6 +35,14 @@ const Tool kTools[] = {
     {StrId::STR_FILE_TRANSFER, &icon_upload_32, [] { activityManager.goToFileTransfer(); }},
 };
 constexpr int kToolCount = static_cast<int>(sizeof(kTools) / sizeof(kTools[0]));
+
+// Tabletop's tools in the shelf's order (Shelf.cpp kTabletop): the screen each
+// opens on, for its status, and its bigger mark.
+const tabletopui::Screen kToolScreens[] = {tabletopui::Screen::Cards,     tabletopui::Screen::Tarot,
+                                           tabletopui::Screen::Dice,      tabletopui::Screen::Oracle,
+                                           tabletopui::Screen::HitPoints, tabletopui::Screen::Clocks};
+const freeink::Icon* const kToolIcons48[] = {&icon_ttcards_48,  &icon_ttarot_48, &icon_ttdice_48,
+                                             &icon_ttoracle_48, &icon_ttlife_48, &icon_ttclocks_48};
 
 bool inside(const int x, const int y, const int hx, const int hy, const int hw, const int hh) {
   return x >= hx && x < hx + hw && y >= hy && y < hy + hh;
@@ -59,16 +71,20 @@ void open(GfxRenderer& renderer, MappedInputManager& mappedInput, const int tab)
 
 DeckShelfActivity::DeckShelfActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const int tab,
                                      const int row)
-    : Activity("DeckShelf", renderer, mappedInput), tab(std::clamp(tab, 0, 2)) {
+    : Activity("DeckShelf", renderer, mappedInput), tab(std::clamp(tab, 0, deckshelf::kTabs - 1)) {
   const int n = count(this->tab);
   const int r = std::clamp(row, 0, std::max(0, n - 1));
-  page = r / kPerPage;
-  selected = r % kPerPage;
+  page = r / perPage();
+  selected = r % perPage();
 }
+
+int DeckShelfActivity::columns() const { return tab == deckshelf::kTabletop ? 3 : 4; }
+int DeckShelfActivity::rows() const { return tab == deckshelf::kTabletop ? 2 : 3; }
 
 void DeckShelfActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
+  tableLoaded = TabletopActivity::loadSaved(table);
   requestUpdate();
 }
 
@@ -77,7 +93,7 @@ int DeckShelfActivity::count(const int t) const {
   return shelf::shownCount(t);
 }
 
-int DeckShelfActivity::pageCount() const { return std::max(1, (count(tab) + kPerPage - 1) / kPerPage); }
+int DeckShelfActivity::pageCount() const { return std::max(1, (count(tab) + perPage() - 1) / perPage()); }
 
 void DeckShelfActivity::showTab(const int t) {
   if (t == tab) return;
@@ -106,7 +122,7 @@ void DeckShelfActivity::openCard(const int index) {
 
 void DeckShelfActivity::loop() {
   using Button = MappedInputManager::Button;
-  const int onPage = std::min(kPerPage, count(tab) - page * kPerPage);
+  const int onPage = std::min(perPage(), count(tab) - page * perPage());
 
   if (mappedInput.wasReleased(Button::Back)) {
     activityManager.goHome();
@@ -120,7 +136,7 @@ void DeckShelfActivity::loop() {
       activityManager.goHome();
       return;
     }
-    for (int t = 0; t < 3; ++t) {
+    for (int t = 0; t < deckshelf::kTabs; ++t) {
       if (inside(x, y, tabs[t].x, tabs[t].y, tabs[t].w, tabs[t].h)) {
         showTab(t);
         return;
@@ -129,7 +145,7 @@ void DeckShelfActivity::loop() {
     for (int i = 0; i < cardCount; ++i) {
       if (inside(x, y, cards[i].x, cards[i].y, cards[i].w, cards[i].h)) {
         selected = i;
-        openCard(page * kPerPage + i);
+        openCard(page * perPage() + i);
         return;
       }
     }
@@ -157,11 +173,11 @@ void DeckShelfActivity::loop() {
 
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Left) {
-    showTab((tab + 1) % 3);
+    showTab((tab + 1) % deckshelf::kTabs);
     return;
   }
   if (swipe == MappedInputManager::SwipeDir::Right) {
-    showTab((tab + 2) % 3);
+    showTab((tab + deckshelf::kTabs - 1) % deckshelf::kTabs);
     return;
   }
   // The side keys page, as they do in every list on the device; past the last
@@ -170,7 +186,7 @@ void DeckShelfActivity::loop() {
     if (page + 1 < pageCount()) {
       showPage(page + 1);
     } else {
-      tab = (tab + 1) % 3;
+      tab = (tab + 1) % deckshelf::kTabs;
       page = 0;
       selected = 0;
       requestUpdate();
@@ -181,7 +197,7 @@ void DeckShelfActivity::loop() {
     if (page > 0) {
       showPage(page - 1);
     } else {
-      tab = (tab + 2) % 3;
+      tab = (tab + deckshelf::kTabs - 1) % deckshelf::kTabs;
       page = pageCount() - 1;
       selected = 0;
       requestUpdate();
@@ -198,7 +214,7 @@ void DeckShelfActivity::loop() {
     requestUpdate();
     return;
   }
-  if (mappedInput.wasReleased(Button::Confirm)) openCard(page * kPerPage + selected);
+  if (mappedInput.wasReleased(Button::Confirm)) openCard(page * perPage() + selected);
 }
 
 void DeckShelfActivity::render(RenderLock&&) {
@@ -221,25 +237,42 @@ void DeckShelfActivity::render(RenderLock&&) {
   renderer.drawText(toybox::kDisplayFontId, side + 22, titleY, name);
   title = {0, titleY - 6, side + 22 + renderer.getTextWidth(toybox::kDisplayFontId, name) + 12, titleH + 12};
 
-  // Tabs: a pill each, the open one in black.
-  const char* names[3] = {tr(STR_DECK_GAMES), tr(STR_DECK_APPS), tr(STR_DECK_TOOLS)};
-  int x = side;
+  // Tabs: a pill each, the open one in black; the counts go when four will
+  // not fit across with them.
+  const char* names[deckshelf::kTabs] = {tr(STR_DECK_GAMES), tr(STR_DECK_APPS), tr(STR_DECK_TABLETOP),
+                                         tr(STR_DECK_TOOLS)};
   const int pillY = titleY + titleH + 12;
   const int pillH = renderer.getLineHeight(UI_10_FONT_ID) + 14;
-  for (int t = 0; t < 3; ++t) {
-    char label[32];
-    std::snprintf(label, sizeof(label), "%s  %d", names[t], count(t));
+  char pills[deckshelf::kTabs][32];
+  int widths[deckshelf::kTabs];
+  for (int pass = 0; pass < 2; ++pass) {
+    int total = 0;
+    for (int t = 0; t < deckshelf::kTabs; ++t) {
+      if (pass == 0) {
+        std::snprintf(pills[t], sizeof(pills[t]), "%s  %d", names[t], count(t));
+      } else {
+        std::snprintf(pills[t], sizeof(pills[t]), "%s", names[t]);
+      }
+      const auto style = t == tab ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      widths[t] = renderer.getTextWidth(UI_10_FONT_ID, pills[t], style) + (pass == 0 ? 32 : 28);
+      total += widths[t] + (t ? 8 : 0);
+    }
+    if (total <= width - 2 * side) break;
+  }
+  int x = side;
+  for (int t = 0; t < deckshelf::kTabs; ++t) {
     const bool on = t == tab;
     const auto style = on ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const int w = renderer.getTextWidth(UI_10_FONT_ID, label, style) + 32;
+    const int w = widths[t];
     if (on) {
       renderer.fillRoundedRect(x, pillY, w, pillH, pillH / 2, Color::Black);
     } else {
       renderer.drawRoundedRect(x, pillY, w, pillH, 2, pillH / 2, true);
     }
-    renderer.drawText(UI_10_FONT_ID, x + 16, pillY + 7, label, !on, style);
+    renderer.drawText(UI_10_FONT_ID, x + (w - renderer.getTextWidth(UI_10_FONT_ID, pills[t], style)) / 2, pillY + 7,
+                      pills[t], !on, style);
     tabs[t] = {x, pillY - 6, w, pillH + 12};
-    x += w + 10;
+    x += w + 8;
   }
 
   // The cards.
@@ -249,10 +282,13 @@ void DeckShelfActivity::render(RenderLock&&) {
   // As tall as the rows fit between the tabs and the page marks.
   const int cardFloor =
       deck::bar() == deck::Bar::Suits ? deck::barTop(renderer) : deck::barTop(renderer) + deck::barHeight();
-  const int kCardH = std::min(188, (cardFloor - gridY - 40 - (kRows - 1) * kRowGap) / kRows);
+  const int kColumns = columns();
+  const int kRows = rows();
+  const bool tabletop = tab == deckshelf::kTabletop;
+  const int kCardH = std::min(tabletop ? 300 : 188, (cardFloor - gridY - 40 - (kRows - 1) * kRowGap) / kRows);
   const int cardW = (width - 2 * side - (kColumns - 1) * kGap) / kColumns;
-  const int first = page * kPerPage;
-  const int n = std::min(kPerPage, count(tab) - first);
+  const int first = page * perPage();
+  const int n = std::min(perPage(), count(tab) - first);
   cardCount = 0;
   // One cut for the page's names: the largest every word on it fits a line of.
   const int textW = cardW - 14;
@@ -301,6 +337,46 @@ void DeckShelfActivity::render(RenderLock&&) {
     const int lineH = renderer.getLineHeight(font);
     const auto lines = deck::wrapName(renderer, font, label, textW, 2);
     int ly = card.y + card.height - 12 - static_cast<int>(lines.size()) * lineH;
+    if (tabletop) {
+      // A tool's card says what it holds now, under its name; its mark is the
+      // 48px one, drawn once.
+      const int item = shelf::shownItem(tab, index);
+      char line[40];
+      char sub[40];
+      line[0] = sub[0] = '\0';
+      if (tableLoaded && item >= 0 && item < 6)
+        tabletopui::status(table, kToolScreens[item], line, sizeof(line), sub, sizeof(sub));
+      const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
+      constexpr int subLines = 2;  // the same for every card, so the names line up
+      ly = card.y + card.height - 12 - subLines * smallH - 6 - static_cast<int>(lines.size()) * lineH;
+      const freeink::Icon* big = item >= 0 && item < 6 ? kToolIcons48[item] : icon;
+      if (big) {
+        const int spaceTop = card.y + 32;
+        deck::drawIcon(renderer, *big, card.x + (card.width - big->w) / 2,
+                       spaceTop + std::max(0, (ly - 4 - spaceTop - big->h) / 2), 1);
+      }
+      for (const auto& l : lines) {
+        deck::drawCentered(renderer, font, Rect{card.x + 7, ly, textW, lineH}, l.c_str(), true);
+        ly += lineH;
+      }
+      ly += 6;
+      for (const char* text : {static_cast<const char*>(line), static_cast<const char*>(sub)}) {
+        if (!text[0]) continue;
+        char fit[40];
+        std::snprintf(fit, sizeof(fit), "%s", text);
+        // Shortened with an ellipsis when a line is wider than the card.
+        for (int len = static_cast<int>(std::strlen(fit)); len > 3 && renderer.getTextWidth(SMALL_FONT_ID, fit) > textW;
+             --len) {
+          fit[len - 3] = '.';
+          fit[len - 2] = '.';
+          fit[len - 1] = '\0';
+        }
+        deck::drawCentered(renderer, SMALL_FONT_ID, Rect{card.x + 7, ly, textW, smallH}, fit, true);
+        ly += smallH;
+      }
+      cards[cardCount++] = {card.x, card.y, card.width, card.height};
+      continue;
+    }
     // The icon in the middle of the space between the corner index and the name.
     if (icon) {
       const int spaceTop = card.y + 32;

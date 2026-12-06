@@ -487,3 +487,11 @@ yahtzee = dices
 
 # A page with a pencil: it is where you write.
 notes = file-pen-line
+
+# Tabletop tools (src/apps_local/tabletop/TabletopToolIcons.h, sizes 24,32,48;
+# the oracle crystal ball there is hand-drawn, not Lucide)
+ttcards = spade
+ttarot = moon-star
+ttdice = dice-6
+ttlife = heart-pulse
+ttclocks = clock-3

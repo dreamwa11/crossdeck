@@ -3,6 +3,7 @@
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
+#include <strings.h>
 
 #include <cstdio>
 #include <cstring>
@@ -46,7 +47,7 @@ void ensureLoaded() {
   if (loaded) return;
   loaded = true;
   // Nothing on the card yet: favourites, Tabletop first.
-  static const char* const kDefaults[] = {"TABLETOP", "PYRAMID", "SCOUNDREL", "LOBO"};
+  static const char* const kDefaults[] = {"Tabletop", "PYRAMID", "SCOUNDREL", "LOBO"};
   for (const char* d : kDefaults) std::snprintf(favs[nFavs++], kTitleBytes, "%s", d);
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
   if (!Storage.exists(kPath)) return;
@@ -78,6 +79,7 @@ void store() {
 #endif
 }
 
+// An item's title, or a folder's: a folder is a shortcut too, with item -1.
 bool findTitle(const char* title, int& folder, int& item) {
   for (int f = 0; f < shelf::folderCount(); ++f) {
     const shelf::Folder& fo = shelf::folders()[f];
@@ -87,6 +89,13 @@ bool findTitle(const char* title, int& folder, int& item) {
         item = i;
         return true;
       }
+    }
+  }
+  for (int f = 0; f < shelf::folderCount(); ++f) {
+    if (strcasecmp(shelf::folders()[f].title, title) == 0) {
+      folder = f;
+      item = -1;
+      return true;
     }
   }
   return false;
@@ -204,7 +213,9 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
   const fui::Paint white = fui::Paint::solid(fui::Color::White);
   constexpr int kGap = 10;
   for (int k = 0; k < nTiles; ++k) {
-    const shelf::Item& it = shelf::folders()[folders[k]].items[items[k]];
+    const freeink::Icon* icon = shelf::shortcutIcon(folders[k], items[k]);
+    const char* title =
+        items[k] < 0 ? shelf::folders()[folders[k]].title : shelf::folders()[folders[k]].items[items[k]].title;
     Tile& tile = tiles[k];
     tile.folder = folders[k];
     tile.item = items[k];
@@ -219,10 +230,10 @@ void draw(GfxRenderer& renderer, const int x, const int y, const int w, const in
     t.stroke(r, black, 2, 12);
     // Icons only, like a phone's dock: the four are ones you picked or just
     // opened, and a name long enough to matter (JOKER JAILBREAK) never fit.
-    if (it.icon) {
-      iconTwice(t, *it.icon, r.x + (tw - 2 * it.icon->w) / 2, r.y + (h - 2 * it.icon->h) / 2, black);
+    if (icon) {
+      iconTwice(t, *icon, r.x + (tw - 2 * icon->w) / 2, r.y + (h - 2 * icon->h) / 2, black);
     } else {
-      fitLabel(t, rect(r.x + 4, r.y, tw - 8, h), it.title);
+      fitLabel(t, rect(r.x + 4, r.y, tw - 8, h), title);
     }
   }
 }
@@ -278,7 +289,7 @@ const char* favoriteTitle(const int i) {
 int favoriteIndex(const char* title) {
   ensureLoaded();
   for (int i = 0; i < nFavs; ++i)
-    if (std::strcmp(favs[i], title) == 0) return i;
+    if (strcasecmp(favs[i], title) == 0) return i;
   return -1;
 }
 

@@ -51,18 +51,53 @@ struct TargetFonts final : ui::FontBinder {
 std::unique_ptr<Activity> TabletopActivity::create(GfxRenderer& renderer, MappedInputManager& mappedInput) {
   return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput);
 }
+std::unique_ptr<Activity> TabletopActivity::createCards(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::Cards);
+}
+std::unique_ptr<Activity> TabletopActivity::createTarot(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::Tarot);
+}
+std::unique_ptr<Activity> TabletopActivity::createDice(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::Dice);
+}
+std::unique_ptr<Activity> TabletopActivity::createOracle(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::Oracle);
+}
+std::unique_ptr<Activity> TabletopActivity::createHitPoints(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::HitPoints);
+}
+std::unique_ptr<Activity> TabletopActivity::createClocks(GfxRenderer& renderer, MappedInputManager& mappedInput) {
+  return makeUniqueNoThrow<TabletopActivity>(renderer, mappedInput, ui::Screen::Clocks);
+}
 
 void TabletopActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
   load();
-  screen = ui::Screen::Menu;
+  screen = home;
   requestUpdate();
 }
 
 void TabletopActivity::onExit() {
   save();
   Activity::onExit();
+}
+
+bool TabletopActivity::loadSaved(tt::Table& out) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kSavePath)) return false;
+  auto buffer = makeUniqueNoThrow<char[]>(kSaveBytes);
+  if (!buffer) {
+    LOG_ERR("TABLETOP", "OOM: %d bytes for the save", kSaveBytes);
+    return false;
+  }
+  std::memset(buffer.get(), 0, kSaveBytes);
+  if (Storage.readFileToBuffer(kSavePath, buffer.get(), kSaveBytes - 1) == 0) return false;
+  return tt::parse(buffer.get(), out);
+#else
+  (void)out;
+  return false;
+#endif
 }
 
 void TabletopActivity::load() {
@@ -103,6 +138,19 @@ void TabletopActivity::save() {
 #endif
 }
 
+// The log goes back to the oracle; the screen it opened on leaves the app;
+// anything else goes back to the menu.
+void TabletopActivity::back() {
+  save();
+  if (screen == ui::Screen::OracleLog) {
+    goTo(ui::Screen::Oracle);
+  } else if (screen == home) {
+    shelf::leave(renderer, mappedInput);
+  } else {
+    goTo(ui::Screen::Menu);
+  }
+}
+
 void TabletopActivity::goTo(const ui::Screen next) {
   screen = next;
   requestUpdate();
@@ -112,13 +160,7 @@ void TabletopActivity::loop() {
   namespace fui = freeink::ui;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    if (screen == ui::Screen::Menu) {
-      save();
-      shelf::leave(renderer, mappedInput);
-    } else {
-      save();
-      goTo(screen == ui::Screen::OracleLog ? ui::Screen::Oracle : ui::Screen::Menu);
-    }
+    back();
     return;
   }
 
@@ -140,8 +182,7 @@ void TabletopActivity::loop() {
       }
       return;
     case ui::ActionBack:
-      save();
-      goTo(screen == ui::Screen::OracleLog ? ui::Screen::Oracle : ui::Screen::Menu);
+      back();
       return;
     case ui::ActionAsk:
       // The odds row means each engine's own odds; the One Page Solo
@@ -218,7 +259,8 @@ void TabletopActivity::loop() {
       tt::shuffle(table, table.cards, false);
       break;
     case ui::ActionArcana:
-      table.arcana = static_cast<tt::Arcana>((static_cast<int>(table.arcana) + 1) % static_cast<int>(tt::Arcana::Count));
+      table.arcana =
+          static_cast<tt::Arcana>((static_cast<int>(table.arcana) + 1) % static_cast<int>(tt::Arcana::Count));
       // The deck changes, so it is gathered and shuffled.
       tt::shuffle(table, table.tarot, true);
       break;
