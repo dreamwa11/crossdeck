@@ -31,7 +31,9 @@ shot turns turns "TURNS" "3000:TAP:240,250;5000:QUIT" "2800:turns-1.bmp;4800:tur
 shot turnsnew "" "TURNS" "3000:QUIT" "2800:turns-empty.bmp"
 shot map "" "MAP CRAWL" "3000:UP;3600:UP;4200:RIGHT;4800:UP;5400:LEFT;6000:LEFT;6600:UP;7200:UP;8400:QUIT" \
   "2800:map-1.bmp;8200:map-2.bmp"
-shot hp hp "HIT POINTS" "3000:TAP:240,140;5000:QUIT" "2800:hp-1.bmp;4800:hp-2.bmp"
+shot hp hp "HIT POINTS" "3000:TAP:175,125;5000:QUIT" "2800:hp-1.bmp;4800:hp-2.bmp"
+shot hpone "" "HIT POINTS" "3000:TAP:240,125;5000:QUIT" "2800:hp-one.bmp;4800:hp-one-kb.bmp"
+shot turnsel turns "TURNS" "3000:TAP:240,260;4500:TAP:440,680;6000:QUIT" "4300:turns-sel.bmp;5800:turns-kb.bmp"
 
 python3 - "$OUT" <<'PY'
 import pathlib, sys

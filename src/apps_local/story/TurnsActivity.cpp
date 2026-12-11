@@ -263,15 +263,15 @@ void TurnsActivity::render(RenderLock&&) {
                             tr(STR_STORY_NAME),
                             t.e[selected].out ? tr(STR_STORY_IN) : tr(STR_STORY_OUT),
                             tr(STR_STORY_REMOVE)};
-    const int widths[] = {56, 56, 64, 0, 0, 0};
-    const int fixed = 56 + 56 + 64 + 5 * 8;
+    const int widths[] = {50, 50, 60, 0, 0, 0};
+    const int fixed = 50 + 50 + 60 + 5 * 6;
     const int flex = (width - 2 * s - fixed) / 3;
     int bx = s;
     for (int i = 0; i < 6; ++i) {
       const int w = widths[i] ? widths[i] : flex;
       buttons[acts[i]] = story::drawButton(renderer, bx, actTop, w, 52, labels[i], false,
                                            i < 2 ? toybox::kDisplayFontId : UI_10_FONT_ID);
-      bx += w + 8;
+      bx += w + 6;
     }
   } else {
     const int bw = (width - 2 * s - 16) / 3;

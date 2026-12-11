@@ -284,7 +284,7 @@ void PromptsActivity::renderList() {
 
   const int pages = std::max(1, (static_cast<int>(files.size()) + kRowsPerPage - 1) / kRowsPerPage);
   listPage = std::min(listPage, pages - 1);
-  const int rowH = 72;
+  const int rowH = 84;
   const int nameH = renderer.getLineHeight(UI_12_FONT_ID);
   const int subH = renderer.getLineHeight(UI_10_FONT_ID);
   if (files.empty()) {
@@ -385,8 +385,8 @@ void PromptsActivity::renderDeck() {
     const bool end = p.pos >= count;
     const int titleFont = toybox::kDisplayFontId;
     const int th = renderer.getLineHeight(titleFont);
-    deck::drawCentered(renderer, titleFont, Rect{c.x + pad, c.y + c.height / 2 - th - 10, c.width - 2 * pad, th},
-                       end ? tr(STR_STORY_DECK_END) : shown(openName).c_str());
+    story::drawWrapped(renderer, titleFont, c.x + pad, c.y + c.height / 2 - 2 * th - 10, c.width - 2 * pad, 2 * th,
+                       end ? tr(STR_STORY_DECK_END) : shown(openName).c_str(), 2);
     story::drawWrapped(renderer, UI_12_FONT_ID, c.x + pad, c.y + c.height / 2 + 6, c.width - 2 * pad, 80,
                        end ? tr(STR_STORY_DECK_END_HINT) : tr(STR_STORY_DECK_TAP), 3);
   }
