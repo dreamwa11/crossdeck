@@ -2,7 +2,7 @@
 
 // Games & Apps, while CrossDeck is the UI theme: every game, app and tool as a
 // portrait card with a corner index and its icon, twelve to a page, under four
-// tabs. Tabletop's six tools get bigger cards, six to a page, each with what
+// tabs. Tabletop's tools get bigger cards, nine to a page, each with what
 // it holds now (the last roll, the hit points). The shelf opens this in place of its folder list (Shelf.cpp), so an
 // app still leaves back to the tab it was opened from.
 
@@ -62,4 +62,7 @@ class DeckShelfActivity final : public Activity {
 
   tabletop::Table table{};  // for the Tabletop tab's lines
   bool tableLoaded = false;
+  static constexpr int kStoryCards = 3;  // Prompts, Turns, Map Crawl: their lines
+  char storyLine[kStoryCards][40] = {};
+  char storySub[kStoryCards][40] = {};
 };

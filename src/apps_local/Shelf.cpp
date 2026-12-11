@@ -39,6 +39,10 @@
 #include "severance/SeveranceActivity.h"
 #include "severance/SeveranceShelfIcon.h"
 #include "solitaire/SolitaireActivity.h"
+#include "story/MapCrawlActivity.h"
+#include "story/PromptsActivity.h"
+#include "story/StoryIcons.h"
+#include "story/TurnsActivity.h"
 #include "tabletop/TabletopActivity.h"
 #include "tabletop/TabletopShelfIcon.h"
 #include "tabletop/TabletopToolIcons.h"
@@ -83,7 +87,7 @@ constexpr shelf::Item kApps[] = {
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
 };
 
-// Tabletop's six tools, each an app of its own so any of them can be a Home
+// Tabletop's tools, each an app of its own so any of them can be a Home
 // shortcut. They share one table on the card (TabletopCore), so a counter set
 // in Hit Points is the counter Tabletop's own menu shows.
 constexpr shelf::Item kTabletop[] = {
@@ -93,6 +97,10 @@ constexpr shelf::Item kTabletop[] = {
     {"ORACLE", &icon_ttoracle_32, &TabletopActivity::createOracle},
     {"HIT POINTS", &icon_ttlife_32, &TabletopActivity::createHitPoints},
     {"CLOCKS", &icon_ttclocks_32, &TabletopActivity::createClocks},
+    // The storytelling tools: apps of their own, each with its own save.
+    {"PROMPTS", &icon_prompts_32, &PromptsActivity::create},
+    {"TURNS", &icon_turns_32, &TurnsActivity::create},
+    {"MAP CRAWL", &icon_mapcrawl_32, &MapCrawlActivity::create},
 };
 
 // The rows Home grows, in reading order. Titles are Title Case because

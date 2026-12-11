@@ -1126,13 +1126,16 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
     const int mx = minus.right() + 8;
     const int mw = plus.x - 8 - mx;
     std::snprintf(v, sizeof(v), "%d", h.value[c]);
-    if (n > 1) {
-      // Several counters: each its own name and its own reset, beside each other.
-      say(screen, rect(mx, p.y + pad, mw - 88, 36), kHpNames[c],
-          fit(screen, kHpNames[c], mw - 92, {Face::Ui, Face::Button, Face::Tile}), fui::TextAlign::Left);
-      chip(screen, rect(mx + mw - 84, p.y + pad, 84, 36), "RESET", false, ActionHpResetOne, c);
-    }
-    const int numTop = n > 1 ? p.y + pad + 36 : p.y + 40;
+    // Each counter's name, tapped to rename it; with several, each its own
+    // reset beside it.
+    const char* name = h.name[c][0] ? h.name[c] : kHpNames[c];
+    const int nameW = n > 1 ? mw - 88 : mw;
+    hotspot(screen, rect(mx, p.y + pad - 4, nameW, 44), ActionHpName, c);
+    say(screen, rect(mx, p.y + pad, nameW - 4, 36), name,
+        fit(screen, name, nameW - 8, {Face::Ui, Face::Button, Face::Tile}),
+        n > 1 ? fui::TextAlign::Left : fui::TextAlign::Center);
+    if (n > 1) chip(screen, rect(mx + mw - 84, p.y + pad, 84, 36), "RESET", false, ActionHpResetOne, c);
+    const int numTop = p.y + pad + 36;
     say(screen, rect(mx, numTop, mw, minus.bottom() - numTop), v, n > 2 ? Face::Large : Face::Huge);
     startChip(screen, rect(mx, minus.bottom() + pad + (fiveH - 44) / 2, mw, 44), h, c);
   }

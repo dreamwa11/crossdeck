@@ -14,6 +14,10 @@
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "apps_local/Shelf.h"
+#include "apps_local/story/MapCrawlActivity.h"
+#include "apps_local/story/PromptsActivity.h"
+#include "apps_local/story/StoryIcons.h"
+#include "apps_local/story/TurnsActivity.h"
 #include "apps_local/tabletop/TabletopActivity.h"
 #include "apps_local/tabletop/TabletopScreens.h"
 #include "apps_local/tabletop/TabletopToolIcons.h"
@@ -42,7 +46,14 @@ const tabletopui::Screen kToolScreens[] = {tabletopui::Screen::Cards,     tablet
                                            tabletopui::Screen::Dice,      tabletopui::Screen::Oracle,
                                            tabletopui::Screen::HitPoints, tabletopui::Screen::Clocks};
 const freeink::Icon* const kToolIcons48[] = {&icon_ttcards_48,  &icon_ttarot_48, &icon_ttdice_48,
-                                             &icon_ttoracle_48, &icon_ttlife_48, &icon_ttclocks_48};
+                                             &icon_ttoracle_48, &icon_ttlife_48, &icon_ttclocks_48,
+                                             &icon_prompts_48,  &icon_turns_48,  &icon_mapcrawl_48};
+constexpr int kTableTools = 6;  // the rest are the storytelling tools, each with its own save
+
+// The storytelling tools after them, in the same order: what each card says.
+void (*const kStoryStatus[])(char*, size_t, char*, size_t) = {&PromptsActivity::status, &TurnsActivity::status,
+                                                              &MapCrawlActivity::status};
+constexpr int kStoryTools = static_cast<int>(sizeof(kStoryStatus) / sizeof(kStoryStatus[0]));
 
 bool inside(const int x, const int y, const int hx, const int hy, const int hw, const int hh) {
   return x >= hx && x < hx + hw && y >= hy && y < hy + hh;
@@ -79,12 +90,16 @@ DeckShelfActivity::DeckShelfActivity(GfxRenderer& renderer, MappedInputManager& 
 }
 
 int DeckShelfActivity::columns() const { return tab == deckshelf::kTabletop ? 3 : 4; }
-int DeckShelfActivity::rows() const { return tab == deckshelf::kTabletop ? 2 : 3; }
+int DeckShelfActivity::rows() const { return 3; }
 
 void DeckShelfActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
   tableLoaded = TabletopActivity::loadSaved(table);
+  // The storytelling tools keep their own saves, read once here rather than
+  // on every repaint.
+  for (int i = 0; i < kStoryTools && i < kStoryCards; ++i)
+    kStoryStatus[i](storyLine[i], sizeof(storyLine[i]), storySub[i], sizeof(storySub[i]));
   requestUpdate();
 }
 
@@ -344,14 +359,20 @@ void DeckShelfActivity::render(RenderLock&&) {
       char line[40];
       char sub[40];
       line[0] = sub[0] = '\0';
-      if (tableLoaded && item >= 0 && item < 6)
+      if (tableLoaded && item >= 0 && item < kTableTools) {
         tabletopui::status(table, kToolScreens[item], line, sizeof(line), sub, sizeof(sub));
+      } else if (item >= kTableTools && item < kTableTools + kStoryCards) {
+        std::snprintf(line, sizeof(line), "%s", storyLine[item - kTableTools]);
+        std::snprintf(sub, sizeof(sub), "%s", storySub[item - kTableTools]);
+      }
       const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
       constexpr int subLines = 2;  // the same for every card, so the names line up
       ly = card.y + card.height - 12 - subLines * smallH - 6 - static_cast<int>(lines.size()) * lineH;
-      const freeink::Icon* big = item >= 0 && item < 6 ? kToolIcons48[item] : icon;
+      const int spaceTop = card.y + 32;
+      const freeink::Icon* big = item >= 0 && item < kTableTools + kStoryTools ? kToolIcons48[item] : icon;
+      // A short card gets the smaller mark rather than one over its name.
+      if (big && icon && ly - 4 - spaceTop < big->h) big = icon;
       if (big) {
-        const int spaceTop = card.y + 32;
         deck::drawIcon(renderer, *big, card.x + (card.width - big->w) / 2,
                        spaceTop + std::max(0, (ly - 4 - spaceTop - big->h) / 2), 1);
       }

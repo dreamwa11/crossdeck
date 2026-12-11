@@ -22,10 +22,10 @@ constexpr int kJokers = 2;
 constexpr int kTarotCards = 78;
 constexpr int kMajors = 22;
 constexpr int kMaxDeck = kTarotCards;
-constexpr int kHistory = 5;     // earlier draws kept for the strip under the card
-constexpr int kSpread = 3;      // past, present, future
-constexpr int kBacks = 3;       // The Pale Motel's diamonds, chevrons and rays
-constexpr int kTarotBack = 2;   // the rays are tarot's; the other two are the playing deck's
+constexpr int kHistory = 5;    // earlier draws kept for the strip under the card
+constexpr int kSpread = 3;     // past, present, future
+constexpr int kBacks = 3;      // The Pale Motel's diamonds, chevrons and rays
+constexpr int kTarotBack = 2;  // the rays are tarot's; the other two are the playing deck's
 
 // Which tarot cards the deck holds: all 78, the 22 majors or the 56 minors.
 enum class Arcana : uint8_t { All = 0, Major, Minor, Count };
@@ -80,15 +80,20 @@ struct Dice {
 // Hit points: one counter, two or three (you and up to two foes). Each starts
 // at its own value; the first keeps its latest changes, newest last.
 constexpr int kCounters = 3;
+constexpr int kHpNameBytes = 17;  // sixteen characters and the end
 constexpr int kHpChanges = 8;
 constexpr int kHpMax = 999;
 struct HitPoints {
   int16_t value[kCounters] = {20, 20, 20};
   int16_t start[kCounters] = {20, 20, 20};
-  uint8_t shown = 1;  // how many counters are on screen
+  uint8_t shown = 1;                // how many counters are on screen
   int16_t change[kHpChanges] = {};  // the first counter's, newest last
   uint8_t changes = 0;
+  // What each counter is called; empty means the default ("YOU", "FOE").
+  char name[kCounters][kHpNameBytes] = {};
 };
+// Renames a counter: printable characters only, cut to fit, "" for the default.
+void hpName(HitPoints& h, int which, const char* name);
 void hpAdd(HitPoints& h, int which, int delta);
 void hpReset(HitPoints& h);
 void hpResetOne(HitPoints& h, int which);  // back to its start; the first's changes go too
@@ -107,9 +112,9 @@ enum class Rank : uint8_t { Troublesome = 0, Dangerous, Formidable, Extreme, Epi
 enum class Progress : uint8_t { None = 0, Miss, Weak, Strong };
 struct Tracker {
   TrackKind kind = TrackKind::Clock;
-  uint8_t size = 4;  // a clock's slices (4, 6, 8); a track's Rank
-  uint8_t filled = 0;  // slices, or ticks of 40
-  uint8_t name = 0;  // into clockNames() or trackNames()
+  uint8_t size = 4;                  // a clock's slices (4, 6, 8); a track's Rank
+  uint8_t filled = 0;                // slices, or ticks of 40
+  uint8_t name = 0;                  // into clockNames() or trackNames()
   Progress result = Progress::None;  // a track's last progress roll
   uint8_t dice[2] = {};
 };
@@ -125,7 +130,7 @@ int ticksFor(Rank rank);  // what one MARK adds
 bool addTracker(Trackers& t, TrackKind kind);
 bool removeTracker(Trackers& t, int i);
 bool tickTracker(Trackers& t, int i, int dir);  // a slice or a MARK, either way
-void cycleSize(Trackers& t, int i);  // 4, 6, 8 slices; or the next rank
+void cycleSize(Trackers& t, int i);             // 4, 6, 8 slices; or the next rank
 void cycleName(Trackers& t, int i);
 bool isFull(const Tracker& k);
 void progressRoll(Trackers& t, Rng& rng, int i);
@@ -137,7 +142,7 @@ struct Table {
   Dice dice;
   bool jokers = false;
   bool reversals = true;
-  bool spread = false;  // tarot draws three at a time
+  bool spread = false;          // tarot draws three at a time
   Arcana arcana = Arcana::All;  // which part of the tarot deck is shuffled in
   Oracle oracle;
   HitPoints hp;
@@ -162,11 +167,11 @@ void roll(Table& t);
 int total(const Dice& d);
 
 // Names for the screens.
-const char* majorName(int n);        // "THE STAR"
-const char* roman(int n);            // 0 -> "0", 17 -> "XVII"
-const char* rankWord(int rank);      // tarot ranks 1..14: "ACE" .. "KING"
-const char* rankShort(int rank);     // playing 1..13: "A", "2" .. "K"
-const char* tarotSuitName(int suit); // "WANDS"
+const char* majorName(int n);         // "THE STAR"
+const char* roman(int n);             // 0 -> "0", 17 -> "XVII"
+const char* rankWord(int rank);       // tarot ranks 1..14: "ACE" .. "KING"
+const char* rankShort(int rank);      // playing 1..13: "A", "2" .. "K"
+const char* tarotSuitName(int suit);  // "WANDS"
 const char* playingSuitName(int suit);
 // "SEVEN OF CUPS", "THE STAR", "QUEEN OF HEARTS", "JOKER"
 void cardName(uint8_t id, bool tarot, char* out, int size);

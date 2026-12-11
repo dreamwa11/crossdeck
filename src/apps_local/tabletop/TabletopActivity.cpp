@@ -6,6 +6,7 @@
 
 #include <cstring>
 
+#include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
 #include "../ui/Toybox.h"
 #include "../ui/ToyboxFonts.h"
@@ -149,6 +150,26 @@ void TabletopActivity::back() {
   } else {
     goTo(ui::Screen::Menu);
   }
+}
+
+// The keyboard, for a counter's name; an empty name goes back to the default.
+void TabletopActivity::renameCounter(const int which) {
+  if (which < 0 || which >= tt::kCounters) return;
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, "NAME THIS COUNTER",
+                                                           table.hp.name[which], tt::kHpNameBytes - 1);
+  if (!keyboard) {
+    LOG_ERR("TABLETOP", "OOM opening the keyboard");
+    return;
+  }
+  startActivityForResult(std::move(keyboard), [this, which](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      if (const auto* entered = std::get_if<KeyboardResult>(&result.data)) {
+        tt::hpName(table.hp, which, entered->text.c_str());
+        save();
+      }
+    }
+    requestUpdate();
+  });
 }
 
 void TabletopActivity::goTo(const ui::Screen next) {
@@ -327,6 +348,9 @@ void TabletopActivity::loop() {
     case ui::ActionHpTwo:
       table.hp.shown = static_cast<uint8_t>(table.hp.shown % tt::kCounters + 1);
       break;
+    case ui::ActionHpName:
+      renameCounter(event.value);
+      return;
     case ui::ActionHpResetOne:
       tt::hpResetOne(table.hp, event.value);
       break;

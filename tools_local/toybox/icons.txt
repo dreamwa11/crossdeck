@@ -495,3 +495,36 @@ ttarot = moon-star
 ttdice = dice-6
 ttlife = heart-pulse
 ttclocks = clock-3
+
+# Storytelling tools (src/apps_local/story/StoryIcons.h, sizes 32,48)
+prompts = scroll-text
+turns = list-ordered
+mapcrawl = map
+
+# Map Crawl (src/apps_local/story/MapCrawlIcons.h, size 32)
+mc_entrance = door-closed
+mc_corridor = footprints
+mc_chamber = door-open
+mc_monster = skull
+mc_treasure = gem
+mc_trap = triangle-alert
+mc_stairs = chevrons-down
+mc_shrine = flame
+mc_locked = lock
+mc_water = droplets
+mc_lair = crown
+mc_secret = eye
+mc_camp = tent
+mc_plains = wheat
+mc_forest = trees
+mc_hills = mountain
+mc_peaks = mountain-snow
+mc_river = waves-ladder
+mc_marsh = sprout
+mc_ruins = landmark
+mc_village = house
+mc_cave = circle-dot
+mc_tower = castle
+mc_road = signpost
+mc_chapel = church
+mc_you = map-pinned

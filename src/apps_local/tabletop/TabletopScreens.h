@@ -51,6 +51,7 @@ enum : fui::ActionId {
   ActionTrackAdd = 28,     // value = TrackKind
   ActionTrackEdit = 29,
   ActionHpResetOne = 30,  // value = counter
+  ActionHpName = 31,      // value = counter: rename it
 };
 constexpr int kHpCode = 2000;
 

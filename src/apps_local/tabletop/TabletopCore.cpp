@@ -10,18 +10,17 @@ namespace tabletop {
 namespace {
 
 const char* const kMajorNames[kMajors] = {
-    "THE FOOL",  "THE MAGICIAN", "THE HIGH PRIESTESS", "THE EMPRESS",    "THE EMPEROR", "THE HIEROPHANT",
-    "THE LOVERS", "THE CHARIOT", "STRENGTH",           "THE HERMIT",     "WHEEL OF FORTUNE", "JUSTICE",
-    "THE HANGED MAN", "DEATH",   "TEMPERANCE",         "THE DEVIL",      "THE TOWER",   "THE STAR",
-    "THE MOON",  "THE SUN",      "JUDGEMENT",          "THE WORLD"};
-const char* const kRoman[kMajors] = {"0",   "I",   "II",  "III", "IV",  "V",    "VI",  "VII",
-                                     "VIII", "IX", "X",   "XI",  "XII", "XIII", "XIV", "XV",
-                                     "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"};
-const char* const kRankWords[14] = {"ACE", "TWO",  "THREE", "FOUR",   "FIVE",  "SIX",   "SEVEN",
-                                    "EIGHT", "NINE", "TEN",  "PAGE", "KNIGHT", "QUEEN", "KING"};
+    "THE FOOL",       "THE MAGICIAN", "THE HIGH PRIESTESS", "THE EMPRESS", "THE EMPEROR",      "THE HIEROPHANT",
+    "THE LOVERS",     "THE CHARIOT",  "STRENGTH",           "THE HERMIT",  "WHEEL OF FORTUNE", "JUSTICE",
+    "THE HANGED MAN", "DEATH",        "TEMPERANCE",         "THE DEVIL",   "THE TOWER",        "THE STAR",
+    "THE MOON",       "THE SUN",      "JUDGEMENT",          "THE WORLD"};
+const char* const kRoman[kMajors] = {"0",  "I",   "II",   "III", "IV", "V",   "VI",   "VII",   "VIII", "IX", "X",
+                                     "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX",  "XX", "XXI"};
+const char* const kRankWords[14] = {"ACE",   "TWO",  "THREE", "FOUR", "FIVE",   "SIX",   "SEVEN",
+                                    "EIGHT", "NINE", "TEN",   "PAGE", "KNIGHT", "QUEEN", "KING"};
 const char* const kRankShort[13] = {"A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"};
-const char* const kPlayingRanks[13] = {"ACE", "TWO",  "THREE", "FOUR", "FIVE",  "SIX", "SEVEN",
-                                       "EIGHT", "NINE", "TEN", "JACK", "QUEEN", "KING"};
+const char* const kPlayingRanks[13] = {"ACE",   "TWO",  "THREE", "FOUR", "FIVE",  "SIX", "SEVEN",
+                                       "EIGHT", "NINE", "TEN",   "JACK", "QUEEN", "KING"};
 const char* const kTarotSuits[4] = {"WANDS", "CUPS", "SWORDS", "PENTACLES"};
 const char* const kPlayingSuits[4] = {"SPADES", "HEARTS", "DIAMONDS", "CLUBS"};
 constexpr int kSides[kDieKinds] = {4, 6, 8, 10, 12, 20, 100};
@@ -245,6 +244,27 @@ void hpReset(HitPoints& h) {
   h.changes = 0;
 }
 
+void hpName(HitPoints& h, const int which, const char* name) {
+  if (which < 0 || which >= kCounters) return;
+  int n = 0;
+  for (const char* c = name ? name : ""; *c && n < kHpNameBytes - 1; ++c) {
+    const unsigned char u = static_cast<unsigned char>(*c);
+    if (u < 0x20 || u == 0x7F) continue;  // no line breaks or tabs: the save is line-based
+    h.name[which][n++] = *c;
+  }
+  // Never end on half of a multi-byte character.
+  while (n > 0 && (static_cast<unsigned char>(h.name[which][n - 1]) & 0xC0) == 0x80) {
+    int lead = n - 1;
+    while (lead > 0 && (static_cast<unsigned char>(h.name[which][lead]) & 0xC0) == 0x80) --lead;
+    const unsigned char b = static_cast<unsigned char>(h.name[which][lead]);
+    const int need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+    if (n - lead >= need) break;
+    n = lead;
+  }
+  while (n > 0 && h.name[which][n - 1] == ' ') --n;
+  h.name[which][n] = '\0';
+}
+
 void hpResetOne(HitPoints& h, const int which) {
   if (which < 0 || which >= kCounters) return;
   h.value[which] = h.start[which];
@@ -259,8 +279,8 @@ void hpStart(HitPoints& h, const int which, const int start) {
 }
 
 const char* const* clockNames(int& n) {
-  static const char* const kNames[] = {"DANGER", "ALARM", "PURSUIT", "RITUAL", "DEADLINE", "RIVAL",
-                                       "STORM",  "PROJECT", "SIEGE", "PLAGUE", "ESCAPE", "SECRET"};
+  static const char* const kNames[] = {"DANGER", "ALARM",   "PURSUIT", "RITUAL", "DEADLINE", "RIVAL",
+                                       "STORM",  "PROJECT", "SIEGE",   "PLAGUE", "ESCAPE",   "SECRET"};
   n = static_cast<int>(sizeof(kNames) / sizeof(kNames[0]));
   return kNames;
 }
@@ -416,8 +436,8 @@ int serialize(const Table& t, char* out, const int size) {
   used += n;
   // Hit points last, so a file from before them still parses.
   const HitPoints& h = t.hp;
-  n = std::snprintf(out + used, size - used, "I %d %d %d %d %d %d %d %d", h.shown, h.value[0], h.value[1],
-                    h.value[2], h.start[0], h.start[1], h.start[2], h.changes);
+  n = std::snprintf(out + used, size - used, "I %d %d %d %d %d %d %d %d", h.shown, h.value[0], h.value[1], h.value[2],
+                    h.start[0], h.start[1], h.start[2], h.changes);
   if (n < 0 || n >= size - used) return -1;
   used += n;
   for (int i = 0; i < h.changes; ++i) {
@@ -442,7 +462,39 @@ int serialize(const Table& t, char* out, const int size) {
   }
   n = std::snprintf(out + used, size - used, "\n");
   if (n < 0 || n >= size - used) return -1;
+  used += n;
+  // The counters' names, last and optional: each as its length, a colon and
+  // the bytes, so a name may hold spaces.
+  n = std::snprintf(out + used, size - used, "N");
+  if (n < 0 || n >= size - used) return -1;
+  used += n;
+  for (int i = 0; i < kCounters; ++i) {
+    n = std::snprintf(out + used, size - used, " %d:%s", static_cast<int>(std::strlen(h.name[i])), h.name[i]);
+    if (n < 0 || n >= size - used) return -1;
+    used += n;
+  }
+  n = std::snprintf(out + used, size - used, "\n");
+  if (n < 0 || n >= size - used) return -1;
   return used + n;
+}
+
+// The counters' names line, if the file has one.
+void parseNames(const char*& p, HitPoints& out) {
+  while (*p == ' ' || *p == '\n') ++p;
+  if (*p != 'N') return;
+  ++p;
+  char names[kCounters][kHpNameBytes] = {};
+  for (int i = 0; i < kCounters; ++i) {
+    long len;
+    if (!num(p, len) || len < 0 || len >= kHpNameBytes || *p != ':') return;
+    ++p;
+    for (int k = 0; k < len; ++k) {
+      if (p[k] == '\0' || p[k] == '\n') return;
+    }
+    std::memcpy(names[i], p, static_cast<size_t>(len));
+    p += len;
+  }
+  for (int i = 0; i < kCounters; ++i) hpName(out, i, names[i]);
 }
 
 // The clocks-and-tracks line, if the file has one; a bad line keeps none.
@@ -571,6 +623,7 @@ bool parse(const char* in, Table& out) {
   if (hasOracle && !parseOracle(p, t.oracle)) return false;
   if (hasOracle) parseHp(p, t.hp);
   if (hasOracle) parseTrackers(p, t.trackers);
+  if (hasOracle) parseNames(p, t.hp);
   out = t;
   return true;
 }

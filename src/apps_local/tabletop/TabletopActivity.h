@@ -43,6 +43,7 @@ class TabletopActivity final : public Activity {
   void back();
   void load();
   void save();
+  void renameCounter(int which);
 
   tabletopui::Screen home;
   tabletopui::Screen screen = tabletopui::Screen::Menu;

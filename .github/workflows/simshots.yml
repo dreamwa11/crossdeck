@@ -1,0 +1,70 @@
+# Simulator screenshots for review, on a push to a qa/* branch: builds the X4
+# Pro simulator, runs qa/simshots.sh, and pushes the PNGs and logs to the
+# `qa-shots` branch (one commit, replaced every run).
+name: Simulator screenshots
+
+on:
+  push:
+    branches: ['qa/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: simshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install PlatformIO Core
+        run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip pillow
+
+      - name: Install SDL2 and a virtual display
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev xvfb
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-sim-${{ runner.os }}-${{ hashFiles('platformio.ini', 'platformio.sim.ini') }}
+
+      - name: Cache simulator objects
+        uses: actions/cache@v4
+        with:
+          path: .pio/build/simulator_x4_pro
+          key: simobj-${{ github.sha }}
+          restore-keys: simobj-
+
+      - name: Build the simulator
+        run: pio run -e simulator_x4_pro
+
+      - name: Take the screenshots
+        run: ./qa/simshots.sh
+
+      - name: Push them to qa-shots
+        run: |
+          set -e
+          cp -r qa-out /tmp/qa-out
+          git config user.name "qa-bot"
+          git config user.email "qa-bot@users.noreply.github.com"
+          git checkout --orphan qa-shots-tmp
+          git rm -rq --cached .
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/qa-out/. .
+          echo "${GITHUB_SHA}" > SOURCE
+          git add -A
+          git commit -qm "Screenshots for ${GITHUB_REF_NAME} at ${GITHUB_SHA}"
+          git push -f origin HEAD:qa-shots
