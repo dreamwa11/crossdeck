@@ -18,7 +18,7 @@ shot() {
   [ -n "$seed" ] && [ -d "qa/seed/$seed" ] && cp -r "qa/seed/$seed/." "$sd/"
   local abs
   abs=$(printf '%s' "$shots" | sed "s#:\([^;:]*\.bmp\)#:$OUT/\1#g")
-  CROSSPOINT_SIM_SD="$sd" CROSSPOINT_SIM_HIDDEN=1 CROSSPLAY_AUTOSTART="$auto" \
+  SDL_RENDER_DRIVER=software CROSSPOINT_SIM_SD="$sd" CROSSPOINT_SIM_HIDDEN=1 CROSSPLAY_AUTOSTART="$auto" \
     CROSSPOINT_SIM_INPUT_SCRIPT="$input" CROSSPOINT_SIM_SCREENSHOTS="$abs" \
     timeout 180 xvfb-run -a "$BIN" > "$OUT/$name.log" 2>&1
   echo "$name: exit $?"
