@@ -1,0 +1,28 @@
+[0] [INF] [MAIN] Device: xteink_x4_pro
+[0] [INF] [DEVREPORT] on; device 89d16028..; nothing pending
+[0] [INF] [CLK] RTC clock read: 2026-12-11 13:13
+[SIM] Frontlight: off, brightness=60%, warmth=50%
+[0] [DBG] [LIGHT] Wake policy: boot=0 ui=1 light=0 (saved on=0 restore=1)
+[0] [DBG] [MAIN] Starting CrossPlay version dev-simulator
+[73] [DBG] [MAIN] Display initialized
+[SIM] open failed: /tmp/sd-hp/.fonts (flags=0x0 errno=2 No such file or directory)
+[73] [DBG] [SDREG] Fonts directory not found: /.fonts
+[SIM] open failed: /tmp/sd-hp/fonts (flags=0x0 errno=2 No such file or directory)
+[73] [DBG] [SDREG] Fonts directory not found: /fonts
+[73] [DBG] [SDREG] Discovery complete: 0 families
+[73] [DBG] [SDFS] SD font system ready (0 families discovered)
+[73] [DBG] [MAIN] Fonts setup
+[73] [DBG] [ACT] Entering activity: Boot
+[73] [DBG] [GFX] Time = 0 ms from clearScreen to displayBuffer
+[92] [DBG] [ACT] Exiting activity: Boot
+[92] [DBG] [ACT] Entering activity: Home
+[92] [INF] [SHELF] Autostart into HIT POINTS
+[92] [DBG] [ACT] Exiting activity: Home
+[92] [DBG] [ACT] Entering activity: Tabletop
+[94] [DBG] [GFX] Time = 2 ms from clearScreen to displayBuffer
+[95] [INF] [STACK] Tabletop left 2048 bytes free of 16384
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/hp-1.bmp
+[3089] [DBG] [ACT] Pushed to activity stack, new size = 1
+[3089] [DBG] [ACT] Entering activity: KeyboardEntry
+[3090] [DBG] [GFX] Time = 1 ms from clearScreen to displayBuffer
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/hp-2.bmp
