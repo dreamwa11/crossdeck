@@ -125,6 +125,7 @@ let t = null;
 function fresh() {
   t = { jokers: false, reversals: true, spread: false, cards: newDeck(52), tarot: newDeck(78),
     dice: { pick: [1, 1], value: [], rolled: false, totals: [] }, oracle: { odds: 2, genre: 0, log: [] }, hp: freshHp(), trackers: [] };
+  if (typeof storyFix === 'function') storyFix();
 }
 function load() {
   try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.cards && s.tarot && s.dice) { t = s; if (!t.oracle) t.oracle = { odds: 2, genre: 0, log: [] }; t.hp = t.hp ? fixHp(t.hp) : freshHp(); if (!t.trackers) t.trackers = []; t.tarot.back = 2; if (t.cards.back == null || t.cards.back === 2) t.cards.back = rnd(2); return; } } catch (e) {}
@@ -156,7 +157,7 @@ function progressRoll(i) {
   const beat = (score > d[0]) + (score > d[1]);
   k.dice = d; k.result = beat === 2 ? 3 : beat === 1 ? 2 : 1;
 }
-function freshHp() { return { value: [20, 20, 20], start: [20, 20, 20], shown: 1, changes: [] }; }
+function freshHp() { return { value: [20, 20, 20], start: [20, 20, 20], shown: 1, changes: [], names: ['', '', ''] }; }
 // A save from before the third counter kept a flag for the second.
 function fixHp(h) {
   if (h.shown == null) h.shown = h.two ? 2 : 1;
@@ -323,13 +324,15 @@ function die(x, y, k, text) {
 
 function drawMenu() {
   header('TABLETOP');
-  // Four doors, then a band for hit points across the bottom.
-  const gap = 12, th = 286, tw = Math.floor((W - 2 * M - gap) / 2);
+  // Four doors, then two rows of bands: hit points and clocks, then the
+  // storytelling tools. The doors' pictures are drawn smaller to make room.
+  const gap = 12, th = 236, art = 0.7, tw = Math.floor((W - 2 * M - gap) / 2);
   for (let i = 0; i < 4; ++i) {
     const x = M + (i % 2) * (tw + gap), y = 90 + Math.floor(i / 2) * (th + gap), cx = x + tw / 2;
     fill(x, y, tw, th, '#fff', 14); stroke(x, y, tw, th, '#000', 2, 14);
     hit(x, y, tw, th, () => go(['cards', 'tarot', 'dice', 'oracle'][i]));
     let a, b;
+    ctx.save(); ctx.translate(cx, y); ctx.scale(art, art); ctx.translate(-cx, -y);
     if (i === 0) {
       cardBack(cx - 60, y + 26, 82, 116, t.cards.back); cardFrame(cx - 22, y + 50, 82, 116);
       say(cx - 16, y + 58, 30, 26, 'A', 'ui'); iconAt('spades_40', cx + 19, y + 98);
@@ -349,7 +352,8 @@ function drawMenu() {
       a = o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question';
       b = ['Fantasy', 'Sci-fi', 'Mystery'][o.genre || 0];
     }
-    say(x + 8, y + th - 106, tw - 16, 44, ['CARDS', 'TAROT', 'DICE', 'ORACLE'][i], 'display');
+    ctx.restore();
+    say(x + 8, y + th - 104, tw - 16, 44, ['CARDS', 'TAROT', 'DICE', 'ORACLE'][i], 'display');
     say(x + 8, y + th - 62, tw - 16, 28, a, fitFace(a, tw - 16, ['ui', 'button', 'tile']));
     say(x + 8, y + th - 34, tw - 16, 24, b, fitFace(b, tw - 16, ['button', 'tile']));
   }
@@ -357,7 +361,7 @@ function drawMenu() {
   const by = 90 + 2 * (th + gap), bw = Math.floor((W - 2 * M - gap) / 2), h = t.hp, k = t.trackers;
   const cx2 = W - M - bw;
   for (const [x, fn] of [[M, () => go('hp')], [cx2, () => { trackEditing = false; go('clocks'); }]]) {
-    fill(x, by, bw, 88, '#fff', 14); stroke(x, by, bw, 88, '#000', 2, 14); hit(x, by, bw, 88, fn);
+    fill(x, by, bw, 84, '#fff', 14); stroke(x, by, bw, 84, '#000', 2, 14); hit(x, by, bw, 84, fn);
   }
   const v = h.value.slice(0, h.shown).join(' / ');
   say(M, by + 8, bw, 30, 'HIT POINTS', 'button');
@@ -366,6 +370,20 @@ function drawMenu() {
   const c = !k.length ? 'none yet' : full ? `${k.length}, ${full} full` : `${k.length} running`;
   say(cx2, by + 8, bw, 30, 'CLOCKS', 'button');
   say(cx2 + 8, by + 36, bw - 16, 44, c, fitFace(c, bw - 16, ['display', 'ui', 'button']));
+  // Prompts, Turns, Map Crawl: a third each.
+  const sy = by + 84 + gap, sw = Math.floor((W - 2 * M - 2 * gap) / 3), T = t.turns, P = t.prompts;
+  const lastPlace = P.last && P.places[P.last];
+  const lines = [
+    ['PROMPTS', P.last ? (lastPlace && lastPlace.pos >= 0 ? `Prompt ${lastPlace.pos + 1}` : 'Not started') : 'No deck yet', () => go('prompts')],
+    ['TURNS', T.e.length ? `Round ${T.round}` : 'No one yet', () => { turnSel = -1; go('turns'); }],
+    ['MAP CRAWL', `${t.map.mode ? 'Wilds' : 'Dungeon'} · ${t.map.cell.flat().filter(Boolean).length}`, () => go('map')],
+  ];
+  lines.forEach(([name, line, fn], i) => {
+    const x = M + i * (sw + gap);
+    fill(x, sy, sw, 84, '#fff', 14); stroke(x, sy, sw, 84, '#000', 2, 14); hit(x, sy, sw, 84, fn);
+    say(x + 6, sy + 8, sw - 12, 30, name, fitFace(name, sw - 12, ['button', 'tile']));
+    say(x + 6, sy + 40, sw - 12, 34, line, fitFace(line, sw - 12, ['button', 'tile']));
+  });
 }
 // A clock: slices clockwise from twelve, filled ones black, spokes white
 // across the filled and black across the empty, inside a heavy rim.
@@ -461,13 +479,18 @@ function drawHp() {
     key(lx, py + 2 * pad + mh, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
     key(rx, py + 2 * pad + mh, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
     const mx = lx + sideW + 8, mw = rx - 8 - mx;
-    if (n > 1) {
-      // Several counters: each its own name and its own reset.
-      const name = ['YOU', 'FOE', 'FOE 2'][c];
-      say(mx, py + pad, mw - 88, 36, name, fitFace(name, mw - 92, ['ui', 'button', 'tile']), 'left');
-      chip(mx + mw - 84, py + pad, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
-    }
-    const numTop = n > 1 ? py + pad + 36 : py + 40;
+    // Each counter's name, tapped to rename it; with several, each its own reset.
+    const name = (h.names && h.names[c]) || ['YOU', 'FOE', 'FOE 2'][c], nw = n > 1 ? mw - 88 : mw;
+    fill(mx, py + pad, nw - 4, 36, '#fff', 10); stroke(mx, py + pad, nw - 4, 36, '#000', 2, 10);
+    say(mx + 6, py + pad, nw - 16, 36, name, fitFace(name, nw - 16, ['ui', 'button', 'tile']), n > 1 ? 'left' : 'center');
+    hit(mx, py + pad, nw - 4, 36, act(() => {
+      const v = prompt('Name this counter', (h.names && h.names[c]) || '');
+      if (v == null) return;
+      if (!h.names) h.names = ['', '', ''];
+      h.names[c] = v.replace(/[\x00-\x1f]/g, '').trim().slice(0, 16);
+    }));
+    if (n > 1) chip(mx + mw - 84, py + pad, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
+    const numTop = py + pad + 40;
     say(mx, numTop, mw, py + pad + mh - numTop, String(h.value[c]), n > 2 ? 'large' : 'huge');
     chip(mx, py + 2 * pad + mh + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
   }
@@ -974,10 +997,331 @@ function drawOracleLog() {
   hits[0].fn = () => go('oracle');
 }
 
+const MAP_ICONS = {"mc_entrance": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAgUlEQVR4Xu2WUQ6AIAxD0Xj/K2swmVn4oBWBaez7hraUjJCS+DsLWcBOriuB+ish3GqegXtRAChAUNXYCAED1llAhUcNtJpnqMBsgGEogBoIb+DOO2D4+aZGrcYnG3h8ak94AwqgBtSAn2nqB9OR09uuYLb59WG1AF1fN5IIT/FCDqjVCjQaR5ZuAAAAAElFTkSuQmCC", "mc_corridor": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4XsWVwQ6EMAhEdbP//8tuemhCWGAGBH0nE2sZpwM9jpc5ifqXWMOsTxFtKAtr2oR8HLlR8QV6T/M1VurN5d+2Fd54Dmy01e1itIDRwFlYR3AH74jc0KIjyOAVD0PbKQC1qinQE+BZxmRkfbu/l8+mE10ORPaHVAdRFrd9Mw4w9qfJCBihSwAzIc1g60G0Fm2r00OlQpcDDKk5UMG0GIEc0IOExTu+P5CAcbpvQwkVYuTA2oS2U9wBNJaAKEyloEVkbsNKcRjiKAOVgmlQBsZ5XcBkGy5gB0048GgXIbJz5Hl+S/4dSrmuAEAAAAAASUVORK5CYII=", "mc_chamber": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoUlEQVR4Xu2W4QqAIAyEM3r/Vy4MBFlutxuGUPugf3Z3Hirbtr9TJhRwCg1Kk1oskMYapoc3gNeMDuEJgMylhrZ+6IUCIPOKpQHPx66W9qQatc8L2qA7ABSKwjTwChkgG1jewDHpaPcPDnVlP9MAteue5Q1kgGwgG+jvr2f8GoHeAHNGbD9HzUczIaNVZjQQ5fZG9WlQu7QSRgNUqPk/0bgAvFsPOevuGqgAAAAASUVORK5CYII=", "mc_monster": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6klEQVR4Xu2WwQ6DMAxDYdr//zJT0CpFnRM7bdk47B1pk7jGRWzbnx+zF+cf4n6570NsaKjDS3sVpdngVq/sgTABqPHSmqxZP5wN7pHq1QxUhxtSTSTAq5caBfhamBPVgctAAladvpG6cEsHMswd+C7fsPUPKg74wUgEW4eoAkYGopopBy5BdQB9C/wzth6CBETXpjJQ6XHyLPqKTuph60MZmLl2NIhRBvqTrLgF0J0shGU7E8JemYCvUA3hVOAQFQdooBzyXiZACWOP9CvWYAKMmTDS2pEMyPYqKA6MukBPb6gCqiKk4bfgBbokKDkAaBODAAAAAElFTkSuQmCC", "mc_treasure": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABEElEQVR4Xu2XwQ7DIAxD6f7/nzdRDZSmTmworXbYk3YYtHFwEqaV8meOdyn7p+G/y2zkSStyhVDnlURdJV4JY0WZ+Rfsc3avraM1JHzSQw6MildYgrZXDmQl8IFnOZ3a4hOIrLxK5NAhAdZ0LLlQBNBjRSXwtrHkUpEvsBSoi59kixx4jNnxgXaCCycr5b4XOZDdBSqZeMcmEJ3qDrqWdyAqSXbboVuOWt9gTTgzfp40BkrgzlJIP0aZ3Upy6mTtsBKg+qI1ZDO7umkCWSMx5N5hDiiWM9IYqoC3MzphjSdZr44hIhKvZHsQVoKG6pRFekdNwI8mQxIfGcMRJ2TxmQSWM1ICxYWh069g+j/hz/ABKEIzMrWydAQAAAAASUVORK5CYII=", "mc_trap": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA0UlEQVR4Xu2Uyw7DMAgE0/7/P7dylVSU8tglJr5kjpECw9p4224W8yj2fxn/lWo9iwIWllRKRSBqREuwArrBiF1HT0mwAhLZuHT+A0ZATmY1lN/gFBiBFlCBbPoDOgVUwGOIwXFbIALo9KUUMoFT0+2ENTIBb+0y4LWMBNjoNdCFZBJowRM4Oz18IZcnYF2WWdNL3Jo6gRlrl/HTIzoCKx0N+hK6taRAR/TeO/LtFSVwCUc03dO7F3J5ApZA5yb81Ybe6yY+vWUCyNrN4speNzFveTYhLJv9hL8AAAAASUVORK5CYII=", "mc_stairs": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoklEQVR4Xu2USw6FQAgE1fvfWcPCFzLBoZqncSG1HYZuPmFZmqZ5mRXo7y6GxBv4zwYMeHziK0jMD2JgrHomML6lHSMGDGJCFjeogcxESTxKSshmnLbdo3TgZCYgiasj8ERCsvgd2DiykfxNVQT9U3ZAqRTHEgN+tiQxPsPKElITkrhiYLwZUSdkcdXAzERJvHoJjagDpXxkCSO+dYiapnmUAy+6HhZLDr6zAAAAAElFTkSuQmCC", "mc_shrine": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA10lEQVR4Xu2V0QrDMAhF27L//+UWoQEXEnPvVcgedt4GjZ6occfxZzNnIv/tzspxLlHAJzf63zCqQBmKgHzbEYqAx/deEmMFSgbPwwqMSFWhQsCQJVgBNBE8D6xARL+MIAlFIKoCLaEIrKAkVgJWRqiUHbBEJOATV0iUbUJFZsrsbxRNMjvvCbfnagaYZyfxAU61W7abILeGQQQapYkbsxZEy4Yh7L+RmYESflog24Zl+ZEWqBJQcoN5BUYUGF1eXzBPi00AxWaGEAr4An8Lfzigr0gm1j4e4YwhNy8I4WYAAAAASUVORK5CYII=", "mc_locked": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAqUlEQVR4Xu2VSw6AIAxE0Xj/K2skLKD2D5VN39LQznTkU8pmjgn9G9S6enmKoDDE1NOyWBJ2GbkmfgE0bzVY0SbQN5dqLGvLqUjANVlDrNUY6JGmt6RasRpYThrIBKhdLR4fB6gW9jFCnDzKcA9Ei78MGtxboLl0LKDDUadgtTh5Q1IGfiMNZAKZQCZAJYBem5OgPbm3IMLEB5hAxBsAGTQ4wdUJcFr7eADtMhE7Dq2oDgAAAABJRU5ErkJggg==", "mc_water": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA8klEQVR4Xu2WwQ7DIAxD2bT//+VNrcSEImzHbWCXvWMbEsekhdb+/JhHUf33kMfK+SwScJkVAkY3JC8Z0aS9VsHICgcslADVHXqv1n1RAiIx8TjxcfpTItgnwxI461gsdIB1euCIY7FTAai4Y3E6Ns4AKt6hdgZSItgQomLjc2pva1oEE1AFauQECaCLLgBdQwKUtWXs2AIKE5D5zTpbNY2Np+ERNBZevhUzB7JdZeM602bQfaAnny1yC1PUhaS02IxdXwG8tLoCjkTuYNqnYYasCHW42XucHcpsnC1AXUYQcJjvTHl2G2iNOwLYD6Yi7x4+w40oNprP74kAAAAASUVORK5CYII=", "mc_lair": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA00lEQVR4Xu2V2w4CMQhEV+P//7JmTTDIMsOl2r70PG4KQ6fAHsdmMbcB/aeJbeW6DxTwE7oF2NufeN9CHuqETtCyM8FFQxyw1bPb2CS62GzcxzH2BCxZFZhLCkCWM2d0DHMBib9jdA8gJAEqMoqjoCfwxKImjXrBvQBzQAKQhVlcYUE7gG5gE7CE7KzrYKYHTpiopXIW9sA0bBOWqm/ypYGmoL3bAeEiWgZzYApeAWgcu7jjJ2TGcHQRtVbxNCr/glFmjPimDnqXf3X+RW/5Itos5wWz6x44xYthGwAAAABJRU5ErkJggg==", "mc_secret": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA10lEQVR4Xu2WwQ7DIAxDWbX//+VVVKJK05jYMG098I6VE5tQaEtZLP7Ma9D/A+rkfkoBMkVQvRmRauzpemQB1FGrehggapSF9VA9oqa+UDXOglz6vZNTgMyVUdceSF82F8AKVfMKE+yisQFGzGtIH1QK4SegYI3RtFJaAGb1lsiQCWE1h+fMBL5CC3BLlhDtc/SsdyQPz5kJWEPV/KT3Bo8cwwpTd2r8BJitQAayOSr46VXMjKvRW3nE8MfIwtxqM3pqVSgEy9QPCbM6BLVllChA3ZrF4rnsyjwqIkmgGY4AAAAASUVORK5CYII=", "mc_camp": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAw0lEQVR4Xu2W0Q6EMAgE1f//Z00fTAjCwlKtaXQetT2XgZBblp+XWQvf38Wd8771LMWWOvUgFQMNWbGE/r3XDVQDWJXS1TeqAW5j2gDWEHqDCZnSgF46cvhoC9MZ8FZu2QJjgNGbPssEiFbuo4vIU6+hW1E1cBuZAKj69k73m7IQBUDDJN9lz12IAkSD55EeSBQgUq8ptYIxcFLWbeEFQNXrtiDd4UCyBoasYu8jSD2aB2jB+l8/kpVtwRB6p7z3/sc4AHD9KCaC6sX9AAAAAElFTkSuQmCC", "mc_plains": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABGUlEQVR4XtWWUQ6DIBBEsen9r9xGI43gDPsAbdOX+KFBZnYZ0JR+zPIl/ZfQ2bTvNqCEjyzPCzpwFDkWFIlvPCYN1CL5vn6+GstXwYyBWiSjxC2jBqhImLFRA0WQ9ptQLKVzXnpDSCtXyCXrMYBSXeHe+XSLLgENHKFYKmKAVk7GnXJyeiBQBw0RcxSaLQNR4Fom6nntXG4JWpNHqKJsocrAjLjDzhm1qiaPJybdWLsL7DrBva3GhXO6z6d7rqBjZQ7IOSBfNOe/C2BXCCktYxjSgdYx7H5IXIdsqldUYJw4AXXorm2IxFfUwPATuqPGYeEMyYAz2i2moAZUteEhQ+jNgGO4G1efhN3kJVA/HWQvD1eumNnz/8sbOJE2NbyObWsAAAAASUVORK5CYII=", "mc_forest": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6UlEQVR4Xu2VwRKCQAxD0fH/fxlnDzCltE1iwfXguznLpiFtcVn+TOZxQf3VaMh6z6YBW3zgf0M6BrJikomOAYuPnjYh9wwgzwMyEL2Jcgc9W7YgKs4Mmi2aaexkM4AuonOaV/CkF5feSF1FtAW+h6oZiDegRssMaalpDVTRq9DfhawF1fqMM6YVlcZpC+QPCAk0miVwFWX/B5sBKq47iBKArtVdr4A9IkDpldtlE0BCEcyd8pnsELWBKewJN40RCi9+yEkr+jNSQElBoi34BnvyMwwc2t5twRBrzciMBA5MN8CCph2d/y5vvEQnMI/PR/EAAAAASUVORK5CYII=", "mc_hills": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAuElEQVR4Xu2USw6AIBBDwXj/K2s0wYxkPmXk42Je4gYwLS2QUrCYDOofZB36D8QGrRqIxwBN4zOIga6CNYgBDsvUNV8+Fa8BDcvcC8tAffrpDeCE0LEHy0ALTTsveAxwKdTi8FuhGUAfH0ncquvGk8CFtENpXMRrgKNZXEsAiZ8KIomwh3SXw4GQhGF6VuCCM4DE34J6G36ZwFTqBHrHXxBriApoAqPiV2uICsrpZN/pCeTlFQTLOQE0cRsxYsYitAAAAABJRU5ErkJggg==", "mc_peaks": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA2UlEQVR4Xu2UwQ7DMAhD22n//8ubOomIMRwMZMqlT+qlaWtjKMdxs5mT1H+p59h3KB7UU3+kYkCn0YYxsFTQwhjwiExd53JNqRqYEZn7IjJgp1//AZ4Qe28QGciQqlyoGPBSsOL0rpgZYJcPEo/a9aGSwAWqEN2HVA14pMVnCTDxa0EmEXdInzgcCiRMwxhAQ7YErwI3KgCbAGxpdwipfT+DaQGTklTIJjKwL8CoAJl2aYZutwXpii1dA7IVIyPwHO3r6INVflq8IoEW2w1I1NVp7nJuT+BmO28iKSA0BZVgowAAAABJRU5ErkJggg==", "mc_river": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAnElEQVR4Xu2W4QqAMAiEXfT+r1wUbNhwciqxFn7Qz9NLnUiUJItxEN2fBVWzgZE8iS+4WdE4YkAUAvS6Iml2IBBHDCLAk6sapAKvMt2AtQXeeRiyXAU8Q6gyvQLTDeQQLteC/70C5I9G20/TahvzoYvMQORGaAargRrMs+sjRlo50MS8fB5NfyUVS8BRz+F+S0hBoVMqcgUlyac4Ae9oIh27iS0UAAAAAElFTkSuQmCC", "mc_marsh": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAzUlEQVR4Xu2VSw6EMAxDAXH/K4OKKColifNDXcDbDZrEjlPKNP0MZn5JfxP63jTXZAOSMMmSaIASL9OKKWcnUBFFWzITcJFloI1fPX1BswJ38xOxnjPAneb6XDMl1+MG1UhVeFLrNTWkabSCvqgXKr/Jxh3sf1ACXCGaWGPqwPsWcALw4umhDLTN0aQt6qmtF5HFhBnJtVU4PQFXQyvoEJoPlZXolNFrGibwOmgFCO8rexE1EOY3EE3Aelk98H7tvDz0ogkMp6wgvIZvswMc+xg85mpQTQAAAABJRU5ErkJggg==", "mc_ruins": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAkUlEQVR4Xu2W4QqAMAiELXr/Vy6IFjGc3YklhR/0Z+h5kysS+TiryP64mZydo6G0HtvA3BbSRoqsoa0fqVGxDHhE6R7NAC2iAGv0BsLCdXCrt4BvARM+ipmqfoDegBXKKN6Y8SNG33otlKMzM8CeEDbBq7B2BuExEEoZqA3UBmoD6Rso0kF/SqM556aHMN1AOhstYBgfbqhaOwAAAABJRU5ErkJggg==", "mc_village": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAw0lEQVR4Xu2XbQuAIAyELfr/f7lIKsz2crcsEHygTzZ3u+aqlDpnTSlfYaZgpJaU3m8OCLAqpt1gBdQJ9orrqikRjAAp+UlYBPLMpIq0OObejCeA3vDAcuuGJQDeRAGK13oACnaA+kIS0CI53Jy1gJbJIRHWMfQalEHdSxPQMrnmRMZy4BcWMgs6ZmEHu3OgBDrnHlEHJIth20uiApoxBAwHhgPoB8lOOYalkcysY+/qD7mGVu1AaJqRvMrh/Qt664MHG1n1IjCllA82AAAAAElFTkSuQmCC", "mc_cave": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6klEQVR4Xs2XSw6EMAxDmbn/nUFdFEUhP7sR9K2b2OMUyBzHx/wW9E9VS/VCirRgRql35RAqrAk1MgOeuFeHng8NrM64VP93BlkqTtApmelYBjrEJ6kJbaBTvGTCG8Egu6AIbi9pQP76TnEriVsrSuAVtjSAxD+iRN6Uj94zAaTJRNbQ9ewILEHGBG2gDTYB654gd+dmGmCKZQ1dX/kWRAxhRPxxTywDr7KVARkl9UglmN+aKIFOE24vbSBdIAjCHcNKoNNEKD7wRtBhIhWvbD3omo2eL71EvKZVlv6YSFAjobC1p6GUZrw9FzeBKDTYmx+RAAAAAElFTkSuQmCC", "mc_tower": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAy0lEQVR4Xu2WUQ+DIAyEddn//8suGJsUbGl7zt0e/B5BueMoDcvyQGYN9LdjXn8nYw0Zt8Ya1v8dL3IA6QSu4iY9S0DHehV3rZmBqD4quGu9k6ugZsIU6UVINyBH4N3jO+i06AlYneyX8BOgH4HVB9A7n6XrDfQE6AayrXjEa7Hl40MS8MT1AyRN1cAo3nY87npm8ETVgEYLl6MXUAOWIGQCNfA1/saA9+zW6OKyCi2aH2/JrpkRvotdWx8BVEQgsFaL2YpfiOYfTnwApn4cNdnLgBQAAAAASUVORK5CYII=", "mc_road": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAmElEQVR4Xu2W4QqAMAiErfd/56KBYU5xM7cx8IP+Oe+6XRBAsjkXQHncnO6TQWxtgEbvvoZDSdK90KDSk65glPhDtZs74gNaQgjOt84h7zw92Cvei7hf+wqsN/Ig7kQD1N0I8Sp67MPyEqIBq4wRmB0YaUItuHTffDiaj6bUgVklLFhiUWlYOm7yf+A3UgmnkgYygUwgWc4NfukYJn8yKsYAAAAASUVORK5CYII=", "mc_chapel": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA+ElEQVR4Xu2XgQqDMAxE69j//7LDQkvsLs1durkN9kAQpblrmkQs5cfZS6lXmlt65Vk4bWJLGIjEpJhqBkbxQ2wUjAyeUAwg8UbaBJuumbgF7X6qERmQAzpd4erchSJEQZpB+67dU7XA1kCUKQS1hjWAsDukdqu69AovEvOOAGbEy0AkkgHGZPsXufcyFLXlQY9nM6DuGlU+S9dqBpgRu4I7slENwGJ5EU+xlUGkdhEFysClfNzAyhEwbRiSzQBqWbWNKxkDMyHZRMaABfW3xKqBZb7GgJ1Q7RxXv/dovX1WNZHwVVRtewTv/AaM0Frevx87B7z1fzoPNGYvLXcValoAAAAASUVORK5CYII=", "mc_you": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABA0lEQVR4Xs1V0Q4CMQg7jf//y5pdMjMZhZab0z5uQAsMdhw/xu0C/9P4lmKpTpYUgY57hyFmsOQNtC2r1AtofRmbCYwAtdeSvdKCBkYwY/NGZjxmk5U8uoc8agU6vH57ZykqAiIiWQQrAJWwnUd3KVgBcmbsLnikEmNUhH2ArcAI+KLJMS0LsCM5CrFvga5MVoEo254xYwORCbBgMmNsqE0YBUJZyz6oAlIWJNyYngCGvLqKJ79sD0QfTAvW77MvGCYVEdi76CNi9oT7s6pTkC0bJHrZGHZ4RDK5zcYt0WJMHJUWLMXfCNhRfrfl3h6AM/sN9BaUXvBFnJzjG9gpYidXjBcJpio+G2ZxtgAAAABJRU5ErkJggg=="};
+
+/* ---------------- the storytelling tools: Prompts, Turns, Map Crawl ---------------- */
+// The same three tools as the firmware's (src/apps_local/story), with the
+// same rules. Decks here are imported .txt files kept in this browser.
+const EXAMPLE_DECK = `# This is a Prompts deck: a plain text file, one prompt a line.
+# Lines starting with # are notes like this one, and a line starting with ##
+# begins a section. Import your own .txt files with IMPORT.
+
+## Opening
+Who are you, and what did you leave behind to be here?
+Describe the place where this begins using only three things you can touch.
+Someone is waiting for news from you. Who, and what will you tell them?
+
+## The road
+A stranger offers help and asks for something small in return. What?
+You find a thing that should not be here. What is it, and who lost it?
+An old promise catches up with you. Do you keep it?
+The weather turns. What do you do to stay warm, and what does it cost?
+You overhear your own name. Who is speaking, and what do they say?
+
+## Turning points
+Something you trusted fails you. Write how you learn of it.
+You are offered the thing you came for, but not in the way you wanted.
+A small kindness changes your mind about someone. Who?
+
+## Endings
+What do you carry away from this that you did not have before?
+Write one sentence you would want someone to read about all of this.`;
+const EXAMPLE_NAME = 'Getting started';
+
+function parseDeck(text) {
+  const out = { prompts: [], sections: [] };
+  let section = -1;
+  for (let line of text.replace(/^﻿/, '').split('\n')) {
+    line = line.trim();
+    if (line.startsWith('##')) {
+      const name = line.replace(/^#+/, '').trim();
+      if (name) { out.sections.push(name); section = out.sections.length - 1; }
+    } else if (line && line[0] !== '#') {
+      const p = line.replace(/^([-*•]|\d{1,4}[.)])\s+/, '').trim();
+      if (p) out.prompts.push({ text: p, section });
+    }
+    if (out.prompts.length >= 400) break;
+  }
+  return out;
+}
+// The dealing order: in order, or a shuffle made from the seed (xorshift32, as on the device).
+function dealOrder(place, count) {
+  const order = [...Array(count).keys()];
+  if (!place.shuffled) return order;
+  let s = place.seed >>> 0 || 1;
+  const next = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s; };
+  for (let i = count - 1; i > 0; --i) { const j = next() % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  return order;
+}
+function storyFix() {
+  if (!t.prompts) t.prompts = { decks: [], places: {}, last: '' };
+  if (!t.turns) t.turns = { e: [], round: 1, current: -1, nextSeq: 0 };
+  if (!t.map) mapStart(0);
+  if (!t.hp.names) t.hp.names = ['', '', ''];
+}
+const deckText = name => name === EXAMPLE_NAME ? EXAMPLE_DECK : (t.prompts.decks.find(d => d.name === name) || {}).text || '';
+const deckNames = () => [EXAMPLE_NAME, ...t.prompts.decks.map(d => d.name)];
+const placeOf = name => t.prompts.places[name] || (t.prompts.places[name] = { pos: -1, shuffled: false, seed: 1 });
+let openDeck = null, deckPage = 0;
+function openPromptDeck(name) { openDeck = name; t.prompts.last = name; persist(); go('deck'); }
+
+// Import: the browser's file picker, one or more .txt files.
+const picker = document.createElement('input');
+picker.type = 'file'; picker.accept = '.txt,text/plain'; picker.multiple = true; picker.style.display = 'none';
+document.body.appendChild(picker);
+picker.addEventListener('change', async () => {
+  for (const f of picker.files) {
+    const name = f.name.replace(/\.txt$/i, '').slice(0, 60);
+    const text = (await f.text()).slice(0, 48 * 1024);
+    const at = t.prompts.decks.findIndex(d => d.name === name);
+    if (name === EXAMPLE_NAME) continue;
+    if (at >= 0) t.prompts.decks[at].text = text; else t.prompts.decks.push({ name, text });
+  }
+  picker.value = '';
+  persist(); render();
+});
+
+// Lines broken at spaces to fit `w`, at most `max` of them.
+function wrapLines(text, f, w, max) {
+  const words = text.split(/\s+/), lines = [];
+  let cur = '';
+  for (const word of words) {
+    const tryLine = cur ? cur + ' ' + word : word;
+    if (widthOf(tryLine, f) <= w || !cur) cur = tryLine; else { lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur);
+  return lines.length <= max ? lines : null;
+}
+function paragraph(x, y, w, h, text, faces) {
+  for (const f of faces) {
+    const lh = capH(f) * 1.7, max = Math.max(1, Math.floor(h / lh)), lines = wrapLines(text, f, w, max);
+    if (lines || f === faces[faces.length - 1]) {
+      const ls = lines || wrapLines(text, f, w, 99).slice(0, max);
+      const top = y + (h - lh * ls.length) / 2;
+      ls.forEach((l, i) => say(x, top + i * lh, w, lh, l, f));
+      return;
+    }
+  }
+}
+// bottomBar, with the arrow going somewhere other than the table.
+function bottomBarBack(back, ...rest) { const i = hits.length; bottomBar(...rest); hits[i].fn = back; }
+
+function drawPrompts() {
+  header('PROMPTS');
+  const names = deckNames(), per = 7, pages = Math.max(1, Math.ceil(names.length / per));
+  deckPage = Math.min(deckPage, pages - 1);
+  names.slice(deckPage * per, deckPage * per + per).forEach((name, i) => {
+    const y = 96 + i * 84, x = M, w = W - 2 * M, mine = name !== EXAMPLE_NAME;
+    fill(x, y, w, 74, '#fff', 12); stroke(x, y, w, 74, '#000', name === t.prompts.last ? 4 : 2, 12);
+    hit(x, y, w, 74, () => openPromptDeck(name));
+    const p = t.prompts.places[name], room = w - 32 - (mine ? 56 : 0);
+    say(x + 16, y + 6, room, 36, name, fitFace(name, room, ['ui', 'button']), 'left');
+    const sub = (p && p.pos >= 0 ? `Prompt ${p.pos + 1}` : 'Not started') + (p && p.shuffled ? '  ·  shuffled' : '');
+    say(x + 16, y + 40, room, 26, sub, 'button', 'left');
+    if (mine) chip(x + w - 60, y + 15, 44, 44, '×', false, () => {
+      if (!confirm(`Remove the deck "${name}" from this browser?`)) return;
+      t.prompts.decks = t.prompts.decks.filter(d => d.name !== name); delete t.prompts.places[name];
+      if (t.prompts.last === name) t.prompts.last = '';
+      persist(); render();
+    });
+  });
+  say(M, 690, W - 2 * M, 30, 'Import .txt files: one prompt a line, ## for a section.', 'tile');
+  bottomBar('IMPORT', () => picker.click(), pages > 1 ? `PAGE ${deckPage + 1}/${pages}` : `${names.length} DECK${names.length > 1 ? 'S' : ''}`,
+    () => { deckPage = (deckPage + 1) % pages; render(); }, pages > 1);
+}
+
+function drawDeck() {
+  const name = openDeck, deck = parseDeck(deckText(name)), p = placeOf(name), n = deck.prompts.length;
+  if (p.pos > n) p.pos = n;
+  const order = dealOrder(p, n), shown = p.pos >= 0 && p.pos < n ? deck.prompts[order[p.pos]] : null;
+  header(name.toUpperCase().length > 18 ? 'PROMPTS' : name.toUpperCase());
+  const where = shown ? `${p.pos + 1} / ${n}` : `${n} prompts`;
+  say(M, 90, W - 2 * M, 30, where, 'button', 'right');
+  if (shown && shown.section >= 0) say(M, 90, W - 2 * M - 100, 30, deck.sections[shown.section].toUpperCase(), 'tile', 'left');
+  else if (p.shuffled) say(M, 90, W - 2 * M - 100, 30, 'SHUFFLED', 'tile', 'left');
+  const cx = M, cy = 128, cw = W - 2 * M, ch = 470;
+  cardFrame(cx, cy, cw, ch);
+  hit(cx, cy, cw, ch, act(() => { p.pos = Math.min(n, p.pos + 1); }));
+  if (!n) paragraph(cx + 30, cy + 30, cw - 60, ch - 60, 'This deck has no prompts yet. Each line of its file is one.', ['ui']);
+  else if (shown) paragraph(cx + 30, cy + 30, cw - 60, ch - 60, shown.text, ['display', 'ui', 'button']);
+  else {
+    const end = p.pos >= n;
+    paragraph(cx + 30, cy + 90, cw - 60, 130, end ? 'The end' : name, ['display', 'ui']);
+    paragraph(cx + 30, cy + 240, cw - 60, 90, end ? 'Every prompt has been dealt. Start over to deal again.' : 'Tap the card for the first prompt.', ['ui', 'button']);
+  }
+  const half = Math.floor((W - 2 * M - 12) / 2);
+  pill(M, 612, half, PILL_H, 'BACK ONE', false, act(() => { p.pos = Math.max(-1, p.pos - 1); }));
+  pill(M + half + 12, 612, half, PILL_H, 'NEXT', true, act(() => { p.pos = Math.min(n, p.pos + 1); }));
+  const reseed = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); p.seed = (a[0] | 1) >>> 0; };
+  bottomBarBack(() => { openDeck = null; go('prompts'); },
+    p.shuffled ? 'IN ORDER' : 'SHUFFLE', act(() => { p.shuffled = !p.shuffled; reseed(); p.pos = -1; }),
+    'START OVER', act(() => { if (p.shuffled) reseed(); p.pos = -1; }), true);
+}
+
+// Turns: highest initiative first, ties in the order added; the turn passes to
+// the next one in, and past the last the round goes up.
+let turnSel = -1, clearArmed = false;
+function sortTurns(trackSeq) {
+  const T = t.turns, cur = T.current >= 0 ? T.e[T.current].seq : -1;
+  T.e.sort((a, b) => a.init !== b.init ? b.init - a.init : a.seq - b.seq);
+  T.current = T.e.findIndex(e => e.seq === cur);
+  return T.e.findIndex(e => e.seq === trackSeq);
+}
+const anyIn = () => t.turns.e.some(e => !e.out);
+function turnNext() {
+  const T = t.turns; if (!anyIn()) return;
+  if (T.current < 0) { T.current = T.e.findIndex(e => !e.out); return; }
+  do { if (++T.current >= T.e.length) { T.current = 0; T.round++; } } while (T.e[T.current].out);
+}
+function turnPrev() {
+  const T = t.turns; if (!anyIn() || T.current < 0) return;
+  do {
+    if (--T.current < 0) { if (T.round <= 1) { T.current = -1; T.round = 1; return; } T.current = T.e.length - 1; T.round--; }
+  } while (T.e[T.current].out);
+}
+function askName(current) {
+  const s = prompt('Who is it?', current || '');
+  return s == null ? null : s.replace(/[\x00-\x1f]/g, '').trim().slice(0, 16);
+}
+function drawTurns() {
+  const T = t.turns, n = T.e.length;
+  header('TURNS', `ROUND ${T.round}`);
+  if (turnSel >= n) turnSel = -1;
+  const who = T.current >= 0 ? T.e[T.current].name : n ? 'NEXT TURN TO START' : '';
+  say(M, 90, W - 2 * M, 32, who, fitFace(who, W - 2 * M, ['ui', 'button']), 'left');
+  if (!n) paragraph(M + 20, 180, W - 2 * M - 40, 240, 'Add everyone in the fight or the scene. The highest initiative goes first.', ['ui']);
+  const rowH = n ? Math.min(58, Math.floor((650 - 130) / n)) : 58;
+  T.e.forEach((e, i) => {
+    const y = 130 + i * rowH, h = rowH - 6, x = M, w = W - 2 * M, now = i === T.current;
+    fill(x, y, w, h, now ? '#000' : '#fff', 10); stroke(x, y, w, h, '#000', 2, 10);
+    if (i === turnSel) { stroke(x - 5, y - 5, w + 10, h + 10, '#000', 3, 14); }
+    fill(x + 64, y + 8, 2, h - 16, now ? '#fff' : '#000');
+    say(x, y, 64, h, String(e.init), 'ui', 'center', now);
+    const room = w - 90 - (e.out ? 60 : 0), f = fitFace(e.name, room, ['ui', 'button']);
+    say(x + 80, y, room, h, e.name, f, 'left', now);
+    if (e.out) {
+      fill(x + 80, y + h / 2, Math.min(room, widthOf(e.name, f)), 2, now ? '#fff' : '#000');
+      say(x + w - 60, y, 50, h, 'OUT', 'tile', 'center', now);
+    }
+    hit(x, y, w, h, () => { turnSel = turnSel === i ? -1 : i; clearArmed = false; render(); });
+  });
+  const y = 664, s = turnSel;
+  if (s >= 0) {
+    const e = T.e[s], set = v => { turnSel = (e.init = Math.max(-9, Math.min(99, v)), sortTurns(e.seq)); };
+    const keys = [['-', () => set(e.init - 1)], ['+', () => set(e.init + 1)], ['D20', () => set(1 + rnd(20))],
+      ['NAME', () => { const v = askName(e.name); if (v != null && v) e.name = v; }], [e.out ? 'IN' : 'OUT', () => { e.out = !e.out; }],
+      ['DEL', () => { const cur = T.current; T.e.splice(s, 1); turnSel = -1;
+        if (!T.e.length) T.current = -1; else if (cur > s) T.current--; else if (cur === s) { if (T.current >= T.e.length) { T.current = 0; T.round++; } if (T.e[T.current].out && anyIn()) { T.current--; if (T.current < 0) T.current = T.e.length - 1; turnNext(); } } }]];
+    const kw = Math.floor((W - 2 * M - 5 * 6) / 6);
+    keys.forEach(([label, fn], i) => chip(M + i * (kw + 6), y, kw, 56, label, false, act(fn)));
+  } else {
+    const kw = Math.floor((W - 2 * M - 12) / 3);
+    if (n < 10) chip(M, y, kw, 56, 'ADD', false, act(() => {
+      const v = askName(''); if (v == null) return;
+      const e = { name: v || `Person ${n + 1}`, init: 10, out: false, seq: T.nextSeq++ };
+      T.e.push(e); turnSel = sortTurns(e.seq);
+    }));
+    if (n) {
+      chip(M + kw + 6, y, kw, 56, 'NEW FIGHT', false, act(() => { T.round = 1; T.current = -1; T.e.forEach(e => { e.out = false; }); }));
+      chip(M + 2 * (kw + 6), y, kw, 56, clearArmed ? 'SURE?' : 'CLEAR', clearArmed, act(() => {
+        if (!clearArmed) { clearArmed = true; return; }
+        clearArmed = false; t.turns = { e: [], round: 1, current: -1, nextSeq: 0 }; turnSel = -1;
+      }));
+    }
+  }
+  bottomBar('BACK', act(turnPrev), 'NEXT TURN', act(turnNext), n > 0);
+}
+
+// Map Crawl: a 7 by 8 grid lit one square at a time, as on the device.
+const MC_COLS = 7, MC_ROWS = 8;
+const MC_KINDS = [
+  [['Entrance', 0, 0, 'mc_entrance', ['Daylight behind you, stone ahead.', 'A rope hangs down from above.', 'A door left ajar.']],
+   ['Corridor', 4, 0, 'mc_corridor', ['Narrow and damp.', 'Scratches on the walls.', 'It bends out of sight.']],
+   ['Chamber', 4, 0, 'mc_chamber', ['Empty, but someone camped here.', 'Old furniture, broken.', 'Pillars hold up the dark.']],
+   ['Monster', 3, 0, 'mc_monster', ['Something sleeps here.', 'It sees you first.', 'Bones and fresh tracks.']],
+   ['Treasure', 2, 0, 'mc_treasure', ['A small chest, locked.', 'Coins scattered in the dust.', 'Something glints on a body.']],
+   ['Trap', 2, 0, 'mc_trap', ['A loose flagstone clicks.', 'A thin wire at ankle height.', 'The air smells wrong.']],
+   ['Stairs down', 1, 0, 'mc_stairs', ['Steps spiral into the deep.', 'A ladder down a shaft.', 'A ramp, worn smooth.']],
+   ['Shrine', 1, 0, 'mc_shrine', ['Candles still burning.', 'A defaced statue.', 'Offerings, recent ones.']],
+   ['Locked door', 2, 0, 'mc_locked', ['Iron, with a heavy lock.', 'Barred from the other side.', 'A riddle carved on it.']],
+   ['Collapsed', 2, 1, null, ['Rubble blocks the way.', 'The ceiling came down.', 'A solid wall.']],
+   ['Water', 1, 0, 'mc_water', ['A flooded passage.', 'A still, black pool.', 'An underground stream.']],
+   ['Lair', 1, 0, 'mc_lair', ['Something big lives here.', 'A throne of junk.', 'The smell is unbearable.']],
+   ['Secret', 1, 0, 'mc_secret', ['A hidden passage.', 'A false wall swings open.', 'A hollow under the floor.']]],
+  [['Camp', 0, 0, 'mc_camp', ['Your fire, still warm.', 'A ring of stones.', 'Where the road ended.']],
+   ['Plains', 4, 0, 'mc_plains', ['Long grass to the horizon.', 'Grazing animals scatter.', 'Wind and nothing else.']],
+   ['Forest', 4, 0, 'mc_forest', ['Old trees, close together.', 'A path someone keeps clear.', 'Birdsong stops.']],
+   ['Hills', 3, 0, 'mc_hills', ['A view of the land around.', 'Sheep and a lone shepherd.', 'Cairns on the ridge.']],
+   ['Peaks', 2, 1, null, ['Sheer rock, too steep.', 'Snow and wind turn you back.', 'A cliff edge.']],
+   ['River', 2, 0, 'mc_river', ['A ford, waist deep.', 'A ferry and its keeper.', 'A broken bridge.']],
+   ['Marsh', 2, 0, 'mc_marsh', ['Mud to the knee.', 'Lights flicker over the water.', 'Reeds taller than you.']],
+   ['Ruins', 1, 0, 'mc_ruins', ['Walls of a fallen keep.', 'A circle of standing stones.', 'A buried doorway.']],
+   ['Village', 2, 0, 'mc_village', ['Wary faces at the windows.', 'A market day.', 'Empty houses, doors open.']],
+   ['Cave', 1, 0, 'mc_cave', ['Cold air breathes out.', 'Paintings on the walls.', 'Something has been eating here.']],
+   ['Tower', 1, 0, 'mc_tower', ['A lit window, high up.', 'A watchtower, abandoned.', "A wizard's, by the look of it."]],
+   ['Road', 2, 0, 'mc_road', ['A milestone, words worn away.', 'Fresh cart tracks.', 'A gallows at the crossroads.']],
+   ['Chapel', 1, 0, 'mc_chapel', ['A bell with no rope.', 'A hermit tends the garden.', 'Graves, some freshly dug.']]],
+];
+let mapInfo = null, mapArmed = -1;
+function mapStart(mode) {
+  const cell = Array.from({ length: MC_ROWS }, () => Array(MC_COLS).fill(0));
+  const detail = Array.from({ length: MC_ROWS }, () => Array(MC_COLS).fill(0));
+  const x = Math.floor(MC_COLS / 2), y = MC_ROWS - 1;
+  cell[y][x] = 1; detail[y][x] = rnd(3);
+  t.map = { mode, cell, detail, x, y };
+  mapInfo = [x, y];
+}
+const mcKind = (m, x, y) => MC_KINDS[m.mode][m.cell[y][x] - 1];
+const mcLit = (m, x, y) => x >= 0 && x < MC_COLS && y >= 0 && y < MC_ROWS && m.cell[y][x] > 0;
+const mcBlocked = (m, x, y) => mcLit(m, x, y) && mcKind(m, x, y)[2] === 1;
+const mcReach = (m, x, y) => x >= 0 && x < MC_COLS && y >= 0 && y < MC_ROWS && !mcLit(m, x, y) && Math.abs(x - m.x) + Math.abs(y - m.y) === 1;
+function mapTap(x, y) {
+  const m = t.map;
+  mapArmed = -1;
+  if (mcLit(m, x, y)) { mapInfo = [x, y]; if (!mcBlocked(m, x, y)) { m.x = x; m.y = y; } return; }
+  if (!mcReach(m, x, y)) return;
+  const kinds = MC_KINDS[m.mode];
+  let r = rnd(kinds.reduce((a, k) => a + k[1], 0)), k = 1;
+  for (; k < kinds.length; ++k) { r -= kinds[k][1]; if (r < 0) break; }
+  m.cell[y][x] = k + 1; m.detail[y][x] = rnd(3); mapInfo = [x, y];
+  if (!kinds[k][2]) { m.x = x; m.y = y; }
+}
+function drawMap() {
+  const m = t.map, lit = m.cell.flat().filter(Boolean).length;
+  header('MAP CRAWL');
+  say(M, 90, W - 2 * M, 30, m.mode ? 'WILDS' : 'DUNGEON', 'button', 'left');
+  say(M, 90, W - 2 * M, 30, `${lit} explored`, 'button', 'right');
+  const cell = Math.min(Math.floor((W - 2 * M) / MC_COLS), Math.floor((590 - 126) / MC_ROWS));
+  const gw = cell * MC_COLS, gh = cell * MC_ROWS, gx = Math.floor((W - gw) / 2), gy = 126;
+  for (let r = 0; r < MC_ROWS; ++r) for (let c = 0; c < MC_COLS; ++c) {
+    const x = gx + c * cell, y = gy + r * cell;
+    if (!mcLit(m, c, r)) {
+      if (mcReach(m, c, r)) { ctx.setLineDash([3, 3]); stroke(x + 4, y + 4, cell - 8, cell - 8, '#000', 2); ctx.setLineDash([]); }
+      else fill(x, y, cell, cell, grey());
+    } else if (mcBlocked(m, c, r)) fill(x, y, cell, cell, '#000');
+    else { const k = mcKind(m, c, r); if (k[3]) icon(k[3], x + (cell - 32) / 2, y + (cell - 32) / 2); }
+    hit(x, y, cell, cell, act(() => mapTap(c, r)));
+  }
+  for (let c = 0; c <= MC_COLS; ++c) fill(gx + c * cell - (c === MC_COLS ? 2 : c ? 1 : 0), gy, 2, gh, '#000');
+  for (let r = 0; r <= MC_ROWS; ++r) fill(gx, gy + r * cell - (r === MC_ROWS ? 2 : r ? 1 : 0), gw, 2, '#000');
+  stroke(gx - 3, gy - 3, gw + 6, gh + 6, '#000', 2);
+  stroke(gx + m.x * cell + 2, gy + m.y * cell + 2, cell - 4, cell - 4, '#000', 4);
+  if (!mapInfo || !mcLit(m, mapInfo[0], mapInfo[1])) mapInfo = [m.x, m.y];
+  const [ix, iy] = mapInfo;
+  if (ix !== m.x || iy !== m.y) stroke(gx + ix * cell + 6, gy + iy * cell + 6, cell - 12, cell - 12, mcBlocked(m, ix, iy) ? '#fff' : '#000', 2);
+  const k = mcKind(m, ix, iy), by = gy + gh + 14;
+  fill(M, by, W - 2 * M, 96, '#fff', 12); stroke(M, by, W - 2 * M, 96, '#000', 2, 12);
+  say(M + 18, by + 10, W - 2 * M - 36, 40, k[0], 'ui', 'left');
+  const d = k[4][m.detail[iy][ix] % 3];
+  say(M + 18, by + 52, W - 2 * M - 36, 34, d, fitFace(d, W - 2 * M - 36, ['button', 'tile']), 'left');
+  const again = i => act(() => { if (mapArmed === i) { mapArmed = -1; mapStart(i); } else mapArmed = i; });
+  bottomBar(mapArmed === 0 ? 'TAP AGAIN' : 'NEW DUNGEON', again(0), mapArmed === 1 ? 'TAP AGAIN' : 'NEW WILDS', again(1), true);
+}
+
 function render() {
   hits = [];
   fill(0, 0, W, H, '#fff');
-  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, hp: drawHp, clocks: drawClocks })[screen]();
+  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
   const im = ctx.getImageData(0, 0, W, H), p = im.data;
   for (let i = 0; i < p.length; i += 4) {
     const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
@@ -1004,8 +1348,9 @@ cv.addEventListener('click', e => {
 window.addEventListener('resize', fit);
 
 load();
+storyFix();
 Promise.all([
-  ...Object.entries(ICONS).map(([k, src]) => new Promise(res => { const i = new Image(); i.onload = () => { img[k] = i; res(); }; i.onerror = res; i.src = src; })),
+  ...Object.entries({ ...ICONS, ...MAP_ICONS }).map(([k, src]) => new Promise(res => { const i = new Image(); i.onload = () => { img[k] = i; res(); }; i.onerror = res; i.src = src; })),
   document.fonts.load('20px Rubik', 'TABLETOP 0123456789'),
 ]).then(() => {
   fit();
