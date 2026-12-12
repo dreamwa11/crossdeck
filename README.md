@@ -15,9 +15,9 @@
   <a href="https://github.com/dreamwa11/crossdeck/releases">Releases</a>
 </p>
 
-![CrossDeck on the M5Stack PaperMono: Home, Tabletop, the oracle, clocks and tracks, hit points and Pyramid](docs/images/crossdeck/screens.png)
+![CrossDeck on the M5Stack PaperMono: Home, Tabletop, the oracle, clocks and tracks, hit points and Map Crawl](docs/images/crossdeck/screens.png)
 
-![The CrossDeck interface: Home as a hand of books, Home as lead and row, Games & Apps, Apps, and Settings in tabs](docs/images/crossdeck/interface.png)
+![The CrossDeck interface: Home as a hand of books, Home as lead and row, Games & Apps, the Tabletop tab, and Settings in tabs](docs/images/crossdeck/interface.png)
 
 CrossDeck is firmware for the **M5Stack PaperMono** and the **Xteink X4 Pro**,
 small e-ink devices with a 480 × 800 touch screen. It is a fork of
@@ -57,8 +57,16 @@ Everything works offline. Nothing needs an account.
 | **Dice** | Any mix of d4, d6, d8, d10, d12, d20 and d100, rolled together, with the last rolls kept. |
 | **Oracle** | Ask a yes/no question at one of five odds, or roll for a spark, a detail, a twist, a person, a place, a clue, danger, chance or a fight. Each result is a readable sentence, and the last 50 are kept in a log. Fantasy and sci-fi draw on the Ironsworn, Delve and Starforged tables (CC BY 4.0); mystery uses tables written for CrossDeck. |
 | **Solo engines** | The oracle's chip also switches to two complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. |
-| **Hit points** | One counter, or two or three for you and your foes, each with its own reset: big −1 and +1, −5 and +5, a starting value and the latest changes. |
+| **Hit points** | One counter, or two or three for you and your foes, each with its own name (tap it to rename) and its own reset: big −1 and +1, −5 and +5, a starting value and the latest changes. |
 | **Clocks and tracks** | Up to four at once. Clocks of 4, 6 or 8 slices for the things that will happen if you are not quick; Ironsworn-style progress tracks with ranks and a progress roll for vows, journeys and fights. |
+| **Prompts** | Decks of prompts from plain .txt files in `/prompts` on the card: one prompt a line, `##` for a section, `#` for a note. Dealt in order or shuffled, and your place in every deck is kept. An example deck explains the format. |
+| **Turns** | An initiative order: highest first, ties in the order added. Raise or lower anyone's initiative or roll a d20 for it, rename them, mark them out; Next turn passes it on and counts the rounds. |
+| **Map Crawl** | A dungeon or a stretch of wilds drawn as you explore: tap a dark square next to you to see what is there, a room or a terrain with a line about it. Walls and peaks block the way. |
+
+Each tool is an app of its own in the **Tabletop** folder, so any of them, or the
+whole folder, can be a Home shortcut.
+
+![The storytelling tools: Prompts, Turns, Map Crawl and named hit points](docs/images/crossdeck/story.png)
 
 ### Solo games
 
@@ -83,18 +91,22 @@ want can be hidden from the lists on the device.
   or as a **lead and row** (the current book large, the others in a row), your
   four shortcuts dealt as cards, and three buttons: Library, Games & Apps and
   Settings. **Games & Apps** lays every game, app and tool out as a card with
-  its icon, six to a page, under Games, Apps and Tools tabs. **Settings** puts
+  its icon, twelve to a page, under Games, Apps, Tabletop and Tools tabs; the
+  Tabletop tab's cards also say what each tool holds now (the last roll, the
+  hit points, the round). **Settings** puts
   its sections in tabs. Pick the Home layout, and three buttons or a bar of
   suit tabs (Read, Play, Tools, Settings), in Settings > Display.
-- **Home themes**: besides CrossPlay's, three of CrossDeck's own in
-  Settings > Display > UI Theme, after [CrossInk](https://github.com/uxjulia/CrossInk)'s:
-  **Minimal** (one large cover, its reading time and progress, a plain text
-  menu), **Dashboard** (the cover beside the book's progress, reading time and
+- **Home themes**: besides CrossPlay's Lyra and Cover Grid (which wears
+  CrossDeck's bottom bar), two of CrossDeck's own in Settings > Display >
+  UI Theme, after [CrossInk](https://github.com/uxjulia/CrossInk)'s: **Dashboard** (the cover beside the book's progress, reading time and
   sessions, with your streak and week under it) and **Carousel** (your last
-  three books side by side). The numbers come from Reading Stats.
-- **Home shortcuts**: four games or apps sit under the Home menu, one tap
-  away. Pick your favourites in Settings > Display > Home Shortcuts (Tabletop comes first out of
-  the box), and choose whether spare spots stay empty or fill with recent
+  three books side by side). Classic, RoundedRaff and Minimal are no longer
+  offered: their Home menus did not fit above the shortcut row. The numbers come from Reading Stats.
+- **Home shortcuts**: four games, apps, whole folders (Games, Apps,
+  Tabletop), books or folders of books sit under the Home menu, one tap away.
+  Pick them in Settings > Display > Home Shortcuts, or hold a book or folder in
+  the file browser and choose Add to Home (the Tabletop folder comes first out
+  of the box), and choose whether spare spots stay empty or fill with recent
   ones; or switch the whole row to the ones you opened most recently.
 - **Everything saves**: leave any game or tool mid-way and it is there when
   you come back, even after the device sleeps.
