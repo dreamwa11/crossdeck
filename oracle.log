@@ -1,0 +1,27 @@
+[0] [INF] [MAIN] Device: xteink_x4_pro
+[0] [INF] [DEVREPORT] on; device 89d16028..; nothing pending
+[0] [DBG] [RBS] Recent books loaded from file (4 entries)
+[0] [INF] [CLK] RTC clock read: 2026-12-12 21:32
+[SIM] Frontlight: off, brightness=60%, warmth=50%
+[0] [DBG] [LIGHT] Wake policy: boot=0 ui=1 light=0 (saved on=0 restore=1)
+[0] [DBG] [MAIN] Starting CrossPlay version dev-simulator
+[65] [DBG] [MAIN] Display initialized
+[SIM] open failed: /tmp/sd-readme/.fonts (flags=0x0 errno=2 No such file or directory)
+[65] [DBG] [SDREG] Fonts directory not found: /.fonts
+[SIM] open failed: /tmp/sd-readme/fonts (flags=0x0 errno=2 No such file or directory)
+[65] [DBG] [SDREG] Fonts directory not found: /fonts
+[65] [DBG] [SDREG] Discovery complete: 0 families
+[65] [DBG] [SDFS] SD font system ready (0 families discovered)
+[65] [DBG] [MAIN] Fonts setup
+[65] [DBG] [ACT] Entering activity: Boot
+[65] [DBG] [GFX] Time = 0 ms from clearScreen to displayBuffer
+[82] [DBG] [ACT] Exiting activity: Boot
+[82] [DBG] [ACT] Entering activity: Home
+[82] [INF] [SHELF] Autostart into ORACLE
+[83] [DBG] [ACT] Exiting activity: Home
+[83] [DBG] [ACT] Entering activity: Tabletop
+[84] [DBG] [GFX] Time = 1 ms from clearScreen to displayBuffer
+[85] [INF] [STACK] Tabletop left 2048 bytes free of 16384
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/oracle-0.bmp
+[4089] [DBG] [GFX] Time = 1 ms from clearScreen to displayBuffer
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/oracle.bmp

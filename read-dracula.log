@@ -1,0 +1,110 @@
+[0] [INF] [MAIN] Device: xteink_x4_pro
+[0] [INF] [DEVREPORT] on; device 89d16028..; nothing pending
+[0] [DBG] [RBS] Recent books loaded from file (2 entries)
+[0] [INF] [CLK] RTC clock read: 2026-12-12 21:31
+[SIM] Frontlight: off, brightness=60%, warmth=50%
+[0] [DBG] [LIGHT] Wake policy: boot=0 ui=1 light=0 (saved on=0 restore=1)
+[0] [DBG] [MAIN] Starting CrossPlay version dev-simulator
+[64] [DBG] [MAIN] Display initialized
+[SIM] open failed: /tmp/sd-readme/.fonts (flags=0x0 errno=2 No such file or directory)
+[65] [DBG] [SDREG] Fonts directory not found: /.fonts
+[SIM] open failed: /tmp/sd-readme/fonts (flags=0x0 errno=2 No such file or directory)
+[65] [DBG] [SDREG] Fonts directory not found: /fonts
+[65] [DBG] [SDREG] Discovery complete: 0 families
+[65] [DBG] [SDFS] SD font system ready (0 families discovered)
+[65] [DBG] [MAIN] Fonts setup
+[65] [DBG] [ACT] Entering activity: Boot
+[65] [DBG] [GFX] Time = 0 ms from clearScreen to displayBuffer
+[82] [DBG] [ACT] Exiting activity: Boot
+[82] [DBG] [ACT] Entering activity: EpubReader
+[82] [INF] [MEM] reader enter: free=1048576 max_block=1048576
+[82] [DBG] [GFX] Time = 17 ms from clearScreen to displayBuffer
+[90] [DBG] [EBP] Loading ePub: /books/dracula.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14758574041628913872/book.bin (flags=0x0 errno=2 No such file or directory)
+[90] [DBG] [EBP] Cache not found, building spine/TOC cache
+[90] [DBG] [BMC] Entering write mode
+[90] [DBG] [BMC] Beginning content opf pass
+[90] [DBG] [ZIP] Decompressed 153 bytes into 221 bytes
+[90] [DBG] [EBP] Parsing content.opf: OEBPS/content.opf
+[91] [DBG] [COF] Found EPUB 3 nav document: OEBPS/nav.xhtml
+[91] [DBG] [COF] Using fast index for 14 manifest items
+[91] [DBG] [ZIP] Decompressed 486 bytes into 1713 bytes
+[91] [DBG] [EBP] Successfully parsed content.opf
+[91] [DBG] [EBP] OPF pass completed in 1 ms
+[91] [DBG] [BMC] Beginning toc pass
+[91] [DBG] [EBP] Attempting to parse EPUB 3 nav document
+[91] [DBG] [EBP] Parsing toc nav file: OEBPS/nav.xhtml
+[91] [DBG] [NAV] Found nav toc element
+[91] [DBG] [NAV] Finished parsing nav toc
+[91] [DBG] [ZIP] Decompressed 259 bytes into 728 bytes
+[91] [DBG] [EBP] Parsed TOC nav items
+[91] [DBG] [EBP] TOC pass completed in 0 ms
+[91] [DBG] [BMC] Wrote 12 spine, 12 TOC entries
+[92] [DBG] [BMC] Successfully built book.bin
+[92] [DBG] [EBP] buildBookBin completed in 1 ms
+[92] [DBG] [EBP] Total indexing completed in 2 ms
+[92] [DBG] [EBP] No CSS files to parse, but CssParser created for inline styles
+[92] [DBG] [EBP] CSS files to parse: 0
+[92] [DBG] [CSS] Saved 0 rules to complete cache
+[92] [DBG] [EBP] Loaded 0 CSS style rules from 0 files (0 identical duplicates skipped, complete)
+[92] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[92] [DBG] [EBP] Loaded ePub: /books/dracula.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14758574041628913872/progress.bin (flags=0x0 errno=2 No such file or directory)
+[92] [DBG] [EBP] Core Metadata: cover(15)=OEBPS/cover.jpg, textReference(0)=
+[92] [DBG] [ERS] Loading file: OEBPS/c1.xhtml, index: 0
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14758574041628913872/sections/0.bin (flags=0x0 errno=2 No such file or directory)
+[92] [DBG] [ERS] Cache not found, building...
+[92] [DBG] [ERS] Heap before section build: 1048576 (max block 1048576)
+[92] [DBG] [ZIP] Decompressed 750 bytes into 5108 bytes
+[92] [DBG] [SCT] Streamed temp HTML to /.crosspoint/epub_14758574041628913872/html/.tmp_0.html (5108 bytes)
+[92] [DBG] [CSS] Loaded 0 rules from complete cache
+[95] [DBG] [SCT] Page 0 processed
+[97] [DBG] [SCT] Page 1 processed
+[99] [DBG] [SCT] Page 2 processed
+[100] [DBG] [SCT] Page 3 processed
+[102] [DBG] [SCT] Page 4 processed
+[104] [DBG] [SCT] Page 5 processed
+[107] [DBG] [SCT] Page 6 processed
+[108] [DBG] [SCT] Page 7 processed
+[108] [DBG] [EHP] Time to parse and build pages: 16 ms
+[108] [DBG] [SCT] Page 8 processed
+[109] [DBG] [FDC] Prewarm: 33 glyphs in 2410 bytes from 2 groups (0 missed, 0 ungrouped)
+[110] [DBG] [FDC] Prewarm: 8 glyphs in 941 bytes from 1 groups (0 missed, 0 ungrouped)
+[110] [DBG] [GFX] Time = 2 ms from clearScreen to displayBuffer
+[121] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=0ms display=2ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[121] [DBG] [ERS] Rendered page in 12ms
+[121] [DBG] [ERS] Progress saved: spine=0 offset=0 page=0
+[121] [INF] [STACK] EpubReader left 2048 bytes free of 16384
+[531] [DBG] [FDC] Prewarm: 33 glyphs in 2411 bytes from 2 groups (0 missed, 0 ungrouped)
+[531] [DBG] [ERS] Idle prewarm: page 1 in 1ms
+[9020] [DBG] [FDC] Prewarm: 33 glyphs in 2411 bytes from 2 groups (0 missed, 0 ungrouped)
+[9030] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=4ms cleanup=0ms total=11ms
+[9031] [DBG] [ERS] Rendered page in 12ms
+[9031] [DBG] [ERS] Progress saved: spine=0 offset=567 page=1
+[9436] [DBG] [FDC] Prewarm: 34 glyphs in 2503 bytes from 2 groups (0 missed, 0 ungrouped)
+[9436] [DBG] [ERS] Idle prewarm: page 2 in 0ms
+[10510] [DBG] [FDC] Prewarm: 34 glyphs in 2503 bytes from 2 groups (0 missed, 0 ungrouped)
+[10521] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[10521] [DBG] [ERS] Rendered page in 11ms
+[10563] [DBG] [ERS] Progress saved: spine=0 offset=1123 page=2
+[10928] [DBG] [FDC] Prewarm: 35 glyphs in 2560 bytes from 2 groups (0 missed, 0 ungrouped)
+[10928] [DBG] [ERS] Idle prewarm: page 3 in 1ms
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/reading-dracula.bmp
+[13083] [DBG] [ACT] Exiting activity: EpubReader
+[13083] [INF] [MEM] reader exit: free=1048576 max_block=1048576
+[13083] [DBG] [RSTATS] session not recorded: start=1797111105 secs=8 end=2%
+[13083] [DBG] [ACT] Entering activity: Home
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14758574041628913872/thumb_226.bmp (flags=0x0 errno=2 No such file or directory)
+[13088] [DBG] [GFX] Time = 5 ms from clearScreen to displayBuffer
+[13090] [DBG] [EBP] Loading ePub: /books/dracula.epub
+[13090] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[13090] [DBG] [EBP] Loaded ePub: /books/dracula.epub
+[13090] [DBG] [GFX] Time = 7 ms from clearScreen to displayBuffer
+[13091] [DBG] [GFX] Time = 8 ms from clearScreen to displayBuffer
+[13093] [DBG] [EBP] Generating thumb BMP from JPG cover image
+[13093] [DBG] [JPG] Converting JPEG to 1-bit BMP (target: 135x226)
+[13098] [DBG] [JPG] JPEG dimensions: 600x900
+[13098] [DBG] [JPG] Scaling source 600x900 (decode grid 600x900) -> 150x226 (target 135x226)
+[13201] [DBG] [JPG] Successfully converted JPEG to BMP
+[13201] [DBG] [EBP] Generated thumb BMP from JPG cover image, success: yes
+[13218] [DBG] [GFX] Time = 6 ms from clearScreen to displayBuffer

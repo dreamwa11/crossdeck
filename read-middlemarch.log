@@ -1,0 +1,128 @@
+[0] [INF] [MAIN] Device: xteink_x4_pro
+[0] [INF] [DEVREPORT] on; device 89d16028..; nothing pending
+[0] [INF] [CLK] RTC clock read: 2026-12-12 21:31
+[SIM] Frontlight: off, brightness=60%, warmth=50%
+[0] [DBG] [LIGHT] Wake policy: boot=0 ui=1 light=0 (saved on=0 restore=1)
+[0] [DBG] [MAIN] Starting CrossPlay version dev-simulator
+[905] [DBG] [MAIN] Display initialized
+[SIM] open failed: /tmp/sd-readme/.fonts (flags=0x0 errno=2 No such file or directory)
+[905] [DBG] [SDREG] Fonts directory not found: /.fonts
+[SIM] open failed: /tmp/sd-readme/fonts (flags=0x0 errno=2 No such file or directory)
+[905] [DBG] [SDREG] Fonts directory not found: /fonts
+[905] [DBG] [SDREG] Discovery complete: 0 families
+[905] [DBG] [SDFS] SD font system ready (0 families discovered)
+[905] [DBG] [MAIN] Fonts setup
+[905] [DBG] [ACT] Entering activity: Boot
+[905] [DBG] [GFX] Time = 0 ms from clearScreen to displayBuffer
+[1207] [DBG] [ACT] Exiting activity: Boot
+[1207] [DBG] [ACT] Entering activity: EpubReader
+[1207] [INF] [MEM] reader enter: free=1048576 max_block=1048576
+[1207] [DBG] [GFX] Time = 302 ms from clearScreen to displayBuffer
+[1215] [DBG] [EBP] Loading ePub: /books/middlemarch.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14575271568304842/book.bin (flags=0x0 errno=2 No such file or directory)
+[1215] [DBG] [EBP] Cache not found, building spine/TOC cache
+[1215] [DBG] [BMC] Entering write mode
+[1215] [DBG] [BMC] Beginning content opf pass
+[1215] [DBG] [ZIP] Decompressed 153 bytes into 221 bytes
+[1215] [DBG] [EBP] Parsing content.opf: OEBPS/content.opf
+[1215] [DBG] [COF] Found EPUB 3 nav document: OEBPS/nav.xhtml
+[1215] [DBG] [COF] Using fast index for 14 manifest items
+[1216] [DBG] [ZIP] Decompressed 491 bytes into 1722 bytes
+[1216] [DBG] [EBP] Successfully parsed content.opf
+[1216] [DBG] [EBP] OPF pass completed in 1 ms
+[1216] [DBG] [BMC] Beginning toc pass
+[1216] [DBG] [EBP] Attempting to parse EPUB 3 nav document
+[1216] [DBG] [EBP] Parsing toc nav file: OEBPS/nav.xhtml
+[1216] [DBG] [NAV] Found nav toc element
+[1216] [DBG] [NAV] Finished parsing nav toc
+[1216] [DBG] [ZIP] Decompressed 259 bytes into 728 bytes
+[1216] [DBG] [EBP] Parsed TOC nav items
+[1216] [DBG] [EBP] TOC pass completed in 0 ms
+[1216] [DBG] [BMC] Wrote 12 spine, 12 TOC entries
+[1216] [DBG] [BMC] Successfully built book.bin
+[1216] [DBG] [EBP] buildBookBin completed in 0 ms
+[1216] [DBG] [EBP] Total indexing completed in 1 ms
+[1216] [DBG] [EBP] No CSS files to parse, but CssParser created for inline styles
+[1216] [DBG] [EBP] CSS files to parse: 0
+[1216] [DBG] [CSS] Saved 0 rules to complete cache
+[1216] [DBG] [EBP] Loaded 0 CSS style rules from 0 files (0 identical duplicates skipped, complete)
+[1217] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[1217] [DBG] [EBP] Loaded ePub: /books/middlemarch.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14575271568304842/progress.bin (flags=0x0 errno=2 No such file or directory)
+[1217] [DBG] [EBP] Core Metadata: cover(15)=OEBPS/cover.jpg, textReference(0)=
+[1217] [DBG] [ERS] Loading file: OEBPS/c1.xhtml, index: 0
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14575271568304842/sections/0.bin (flags=0x0 errno=2 No such file or directory)
+[1217] [DBG] [ERS] Cache not found, building...
+[1217] [DBG] [ERS] Heap before section build: 1048576 (max block 1048576)
+[1217] [DBG] [ZIP] Decompressed 748 bytes into 5213 bytes
+[1217] [DBG] [SCT] Streamed temp HTML to /.crosspoint/epub_14575271568304842/html/.tmp_0.html (5213 bytes)
+[1217] [DBG] [CSS] Loaded 0 rules from complete cache
+[1220] [DBG] [SCT] Page 0 processed
+[1222] [DBG] [SCT] Page 1 processed
+[1224] [DBG] [SCT] Page 2 processed
+[1225] [DBG] [SCT] Page 3 processed
+[1227] [DBG] [SCT] Page 4 processed
+[1229] [DBG] [SCT] Page 5 processed
+[1231] [DBG] [SCT] Page 6 processed
+[1233] [DBG] [SCT] Page 7 processed
+[1233] [DBG] [EHP] Time to parse and build pages: 16 ms
+[1233] [DBG] [SCT] Page 8 processed
+[1234] [DBG] [FDC] Prewarm: 35 glyphs in 2537 bytes from 2 groups (0 missed, 0 ungrouped)
+[1235] [DBG] [FDC] Prewarm: 8 glyphs in 941 bytes from 1 groups (0 missed, 0 ungrouped)
+[1236] [DBG] [GFX] Time = 3 ms from clearScreen to displayBuffer
+[1246] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[1246] [DBG] [ERS] Rendered page in 12ms
+[1328] [DBG] [ERS] Progress saved: spine=0 offset=0 page=0
+[1328] [INF] [STACK] EpubReader left 2048 bytes free of 16384
+[1328] [DBG] [LOOP] New max loop duration: 100 ms (activity: 100 ms)
+[1652] [DBG] [FDC] Prewarm: 35 glyphs in 2534 bytes from 2 groups (0 missed, 0 ungrouped)
+[1652] [DBG] [ERS] Idle prewarm: page 1 in 0ms
+[9006] [DBG] [FDC] Prewarm: 35 glyphs in 2534 bytes from 2 groups (0 missed, 0 ungrouped)
+[9016] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=0ms display=2ms gray_lsb=2ms gray_msb=1ms gray_display=5ms cleanup=0ms total=11ms
+[9016] [DBG] [ERS] Rendered page in 11ms
+[9017] [DBG] [ERS] Progress saved: spine=0 offset=586 page=1
+[9422] [DBG] [FDC] Prewarm: 36 glyphs in 2605 bytes from 2 groups (0 missed, 0 ungrouped)
+[9422] [DBG] [ERS] Idle prewarm: page 2 in 0ms
+[10507] [DBG] [FDC] Prewarm: 36 glyphs in 2605 bytes from 2 groups (0 missed, 0 ungrouped)
+[10518] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=2ms gray_lsb=2ms gray_msb=1ms gray_display=5ms cleanup=0ms total=11ms
+[10518] [DBG] [ERS] Rendered page in 11ms
+[10519] [DBG] [ERS] Progress saved: spine=0 offset=1171 page=2
+[10924] [DBG] [FDC] Prewarm: 35 glyphs in 2507 bytes from 2 groups (0 missed, 0 ungrouped)
+[10924] [DBG] [ERS] Idle prewarm: page 3 in 1ms
+[12009] [DBG] [FDC] Prewarm: 35 glyphs in 2507 bytes from 2 groups (0 missed, 0 ungrouped)
+[12020] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[12020] [DBG] [ERS] Rendered page in 12ms
+[12021] [DBG] [ERS] Progress saved: spine=0 offset=1773 page=3
+[12425] [DBG] [FDC] Prewarm: 35 glyphs in 2555 bytes from 2 groups (0 missed, 0 ungrouped)
+[12425] [DBG] [ERS] Idle prewarm: page 4 in 0ms
+[13511] [DBG] [FDC] Prewarm: 35 glyphs in 2555 bytes from 2 groups (0 missed, 0 ungrouped)
+[13522] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[13522] [DBG] [ERS] Rendered page in 11ms
+[13529] [DBG] [ERS] Progress saved: spine=0 offset=2410 page=4
+[13927] [DBG] [FDC] Prewarm: 35 glyphs in 2551 bytes from 2 groups (0 missed, 0 ungrouped)
+[13927] [DBG] [ERS] Idle prewarm: page 5 in 0ms
+[15001] [DBG] [FDC] Prewarm: 35 glyphs in 2551 bytes from 2 groups (0 missed, 0 ungrouped)
+[15012] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=2ms gray_lsb=1ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[15012] [DBG] [ERS] Rendered page in 11ms
+[15013] [DBG] [ERS] Progress saved: spine=0 offset=2972 page=5
+[15418] [DBG] [FDC] Prewarm: 35 glyphs in 2552 bytes from 2 groups (0 missed, 0 ungrouped)
+[15418] [DBG] [ERS] Idle prewarm: page 6 in 1ms
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/reading-middlemarch.bmp
+[17583] [DBG] [ACT] Exiting activity: EpubReader
+[17583] [INF] [MEM] reader exit: free=1048576 max_block=1048576
+[17583] [DBG] [RSTATS] session not recorded: start=1797111066 secs=7 end=5%
+[17586] [DBG] [ACT] Entering activity: Home
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_14575271568304842/thumb_226.bmp (flags=0x0 errno=2 No such file or directory)
+[17586] [DBG] [GFX] Time = 0 ms from clearScreen to displayBuffer
+[17588] [DBG] [EBP] Loading ePub: /books/middlemarch.epub
+[17588] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[17588] [DBG] [EBP] Loaded ePub: /books/middlemarch.epub
+[17588] [DBG] [GFX] Time = 2 ms from clearScreen to displayBuffer
+[17589] [DBG] [GFX] Time = 3 ms from clearScreen to displayBuffer
+[17591] [DBG] [EBP] Generating thumb BMP from JPG cover image
+[17656] [DBG] [JPG] Converting JPEG to 1-bit BMP (target: 135x226)
+[17661] [DBG] [JPG] JPEG dimensions: 600x900
+[17661] [DBG] [JPG] Scaling source 600x900 (decode grid 600x900) -> 150x226 (target 135x226)
+[17763] [DBG] [JPG] Successfully converted JPEG to BMP
+[17764] [DBG] [EBP] Generated thumb BMP from JPG cover image, success: yes
+[17776] [DBG] [GFX] Time = 1 ms from clearScreen to displayBuffer

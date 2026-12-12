@@ -1,0 +1,134 @@
+[0] [INF] [MAIN] Device: xteink_x4_pro
+[0] [INF] [DEVREPORT] on; device 89d16028..; nothing pending
+[0] [DBG] [RBS] Recent books loaded from file (3 entries)
+[0] [INF] [CLK] RTC clock read: 2026-12-12 21:32
+[SIM] Frontlight: off, brightness=60%, warmth=50%
+[0] [DBG] [LIGHT] Wake policy: boot=0 ui=1 light=0 (saved on=0 restore=1)
+[0] [DBG] [MAIN] Starting CrossPlay version dev-simulator
+[67] [DBG] [MAIN] Display initialized
+[SIM] open failed: /tmp/sd-readme/.fonts (flags=0x0 errno=2 No such file or directory)
+[67] [DBG] [SDREG] Fonts directory not found: /.fonts
+[SIM] open failed: /tmp/sd-readme/fonts (flags=0x0 errno=2 No such file or directory)
+[67] [DBG] [SDREG] Fonts directory not found: /fonts
+[67] [DBG] [SDREG] Discovery complete: 0 families
+[67] [DBG] [SDFS] SD font system ready (0 families discovered)
+[67] [DBG] [MAIN] Fonts setup
+[67] [DBG] [ACT] Entering activity: Boot
+[68] [DBG] [GFX] Time = 1 ms from clearScreen to displayBuffer
+[85] [DBG] [ACT] Exiting activity: Boot
+[85] [DBG] [ACT] Entering activity: EpubReader
+[85] [INF] [MEM] reader enter: free=1048576 max_block=1048576
+[85] [DBG] [GFX] Time = 18 ms from clearScreen to displayBuffer
+[93] [DBG] [EBP] Loading ePub: /books/alice.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_2185160498733436214/book.bin (flags=0x0 errno=2 No such file or directory)
+[93] [DBG] [EBP] Cache not found, building spine/TOC cache
+[93] [DBG] [BMC] Entering write mode
+[93] [DBG] [BMC] Beginning content opf pass
+[93] [DBG] [ZIP] Decompressed 153 bytes into 221 bytes
+[93] [DBG] [EBP] Parsing content.opf: OEBPS/content.opf
+[94] [DBG] [COF] Found EPUB 3 nav document: OEBPS/nav.xhtml
+[94] [DBG] [COF] Using fast index for 14 manifest items
+[94] [DBG] [ZIP] Decompressed 515 bytes into 1742 bytes
+[94] [DBG] [EBP] Successfully parsed content.opf
+[94] [DBG] [EBP] OPF pass completed in 1 ms
+[94] [DBG] [BMC] Beginning toc pass
+[94] [DBG] [EBP] Attempting to parse EPUB 3 nav document
+[94] [DBG] [EBP] Parsing toc nav file: OEBPS/nav.xhtml
+[94] [DBG] [NAV] Found nav toc element
+[94] [DBG] [NAV] Finished parsing nav toc
+[94] [DBG] [ZIP] Decompressed 259 bytes into 728 bytes
+[94] [DBG] [EBP] Parsed TOC nav items
+[94] [DBG] [EBP] TOC pass completed in 0 ms
+[94] [DBG] [BMC] Wrote 12 spine, 12 TOC entries
+[95] [DBG] [BMC] Successfully built book.bin
+[95] [DBG] [EBP] buildBookBin completed in 1 ms
+[95] [DBG] [EBP] Total indexing completed in 2 ms
+[95] [DBG] [EBP] No CSS files to parse, but CssParser created for inline styles
+[95] [DBG] [EBP] CSS files to parse: 0
+[95] [DBG] [CSS] Saved 0 rules to complete cache
+[95] [DBG] [EBP] Loaded 0 CSS style rules from 0 files (0 identical duplicates skipped, complete)
+[95] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[95] [DBG] [EBP] Loaded ePub: /books/alice.epub
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_2185160498733436214/progress.bin (flags=0x0 errno=2 No such file or directory)
+[95] [DBG] [EBP] Core Metadata: cover(15)=OEBPS/cover.jpg, textReference(0)=
+[95] [DBG] [ERS] Loading file: OEBPS/c1.xhtml, index: 0
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_2185160498733436214/sections/0.bin (flags=0x0 errno=2 No such file or directory)
+[95] [DBG] [ERS] Cache not found, building...
+[95] [DBG] [ERS] Heap before section build: 1048576 (max block 1048576)
+[95] [DBG] [ZIP] Decompressed 751 bytes into 5081 bytes
+[95] [DBG] [SCT] Streamed temp HTML to /.crosspoint/epub_2185160498733436214/html/.tmp_0.html (5081 bytes)
+[95] [DBG] [CSS] Loaded 0 rules from complete cache
+[98] [DBG] [SCT] Page 0 processed
+[100] [DBG] [SCT] Page 1 processed
+[102] [DBG] [SCT] Page 2 processed
+[103] [DBG] [SCT] Page 3 processed
+[105] [DBG] [SCT] Page 4 processed
+[107] [DBG] [SCT] Page 5 processed
+[109] [DBG] [SCT] Page 6 processed
+[111] [DBG] [SCT] Page 7 processed
+[111] [DBG] [EHP] Time to parse and build pages: 16 ms
+[111] [DBG] [SCT] Page 8 processed
+[112] [DBG] [FDC] Prewarm: 33 glyphs in 2407 bytes from 2 groups (0 missed, 0 ungrouped)
+[113] [DBG] [FDC] Prewarm: 8 glyphs in 941 bytes from 1 groups (0 missed, 0 ungrouped)
+[113] [DBG] [GFX] Time = 2 ms from clearScreen to displayBuffer
+[124] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=0ms display=2ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[124] [DBG] [ERS] Rendered page in 12ms
+[125] [DBG] [ERS] Progress saved: spine=0 offset=0 page=0
+[125] [INF] [STACK] EpubReader left 2048 bytes free of 16384
+[535] [DBG] [FDC] Prewarm: 35 glyphs in 2608 bytes from 2 groups (0 missed, 0 ungrouped)
+[535] [DBG] [ERS] Idle prewarm: page 1 in 1ms
+[9023] [DBG] [FDC] Prewarm: 35 glyphs in 2608 bytes from 2 groups (0 missed, 0 ungrouped)
+[9034] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=2ms gray_lsb=1ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[9034] [DBG] [ERS] Rendered page in 11ms
+[9041] [DBG] [ERS] Progress saved: spine=0 offset=572 page=1
+[9440] [DBG] [FDC] Prewarm: 35 glyphs in 2582 bytes from 2 groups (0 missed, 0 ungrouped)
+[9440] [DBG] [ERS] Idle prewarm: page 2 in 1ms
+[10502] [DBG] [FDC] Prewarm: 35 glyphs in 2582 bytes from 2 groups (0 missed, 0 ungrouped)
+[10513] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=2ms gray_lsb=1ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[10513] [DBG] [ERS] Rendered page in 11ms
+[10514] [DBG] [ERS] Progress saved: spine=0 offset=1153 page=2
+[10918] [DBG] [FDC] Prewarm: 36 glyphs in 2594 bytes from 2 groups (0 missed, 0 ungrouped)
+[10918] [DBG] [ERS] Idle prewarm: page 3 in 1ms
+[12003] [DBG] [FDC] Prewarm: 36 glyphs in 2594 bytes from 2 groups (0 missed, 0 ungrouped)
+[12014] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=11ms
+[12014] [DBG] [ERS] Rendered page in 11ms
+[12015] [DBG] [ERS] Progress saved: spine=0 offset=1721 page=3
+[12420] [DBG] [FDC] Prewarm: 35 glyphs in 2593 bytes from 2 groups (0 missed, 0 ungrouped)
+[12420] [DBG] [ERS] Idle prewarm: page 4 in 1ms
+[13504] [DBG] [FDC] Prewarm: 35 glyphs in 2593 bytes from 2 groups (0 missed, 0 ungrouped)
+[13515] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[13515] [DBG] [ERS] Rendered page in 12ms
+[13515] [DBG] [ERS] Progress saved: spine=0 offset=2338 page=4
+[13921] [DBG] [FDC] Prewarm: 35 glyphs in 2590 bytes from 2 groups (0 missed, 0 ungrouped)
+[13921] [DBG] [ERS] Idle prewarm: page 5 in 1ms
+[15006] [DBG] [FDC] Prewarm: 35 glyphs in 2590 bytes from 2 groups (0 missed, 0 ungrouped)
+[15017] [DBG] [ERS] Page render (tiled): prewarm=1ms bw_render=1ms display=1ms gray_lsb=2ms gray_msb=2ms gray_display=5ms cleanup=0ms total=12ms
+[15017] [DBG] [ERS] Rendered page in 12ms
+[15018] [DBG] [ERS] Progress saved: spine=0 offset=2933 page=5
+[15422] [DBG] [FDC] Prewarm: 35 glyphs in 2542 bytes from 2 groups (0 missed, 0 ungrouped)
+[15422] [DBG] [ERS] Idle prewarm: page 6 in 0ms
+[16507] [DBG] [FDC] Prewarm: 35 glyphs in 2542 bytes from 2 groups (0 missed, 0 ungrouped)
+[16519] [DBG] [ERS] Page render (tiled): prewarm=0ms bw_render=1ms display=2ms gray_lsb=2ms gray_msb=1ms gray_display=6ms cleanup=0ms total=12ms
+[16519] [DBG] [ERS] Rendered page in 12ms
+[16519] [DBG] [ERS] Progress saved: spine=0 offset=3533 page=6
+[16924] [DBG] [FDC] Prewarm: 36 glyphs in 2602 bytes from 2 groups (0 missed, 0 ungrouped)
+[16924] [DBG] [ERS] Idle prewarm: page 7 in 1ms
+[SIM] Saved screenshot: /home/runner/work/crossdeck/crossdeck/qa-out/reading-alice.bmp
+[19089] [DBG] [ACT] Exiting activity: EpubReader
+[19090] [INF] [MEM] reader exit: free=1048576 max_block=1048576
+[19090] [DBG] [RSTATS] session not recorded: start=1797111122 secs=8 end=6%
+[19090] [DBG] [ACT] Entering activity: Home
+[SIM] open failed: /tmp/sd-readme/.crosspoint/epub_2185160498733436214/thumb_226.bmp (flags=0x0 errno=2 No such file or directory)
+[19097] [DBG] [GFX] Time = 7 ms from clearScreen to displayBuffer
+[19099] [DBG] [EBP] Loading ePub: /books/alice.epub
+[19099] [DBG] [BMC] Loaded cache data: 12 spine, 12 TOC entries
+[19099] [DBG] [EBP] Loaded ePub: /books/alice.epub
+[19099] [DBG] [GFX] Time = 9 ms from clearScreen to displayBuffer
+[19101] [DBG] [GFX] Time = 11 ms from clearScreen to displayBuffer
+[19102] [DBG] [EBP] Generating thumb BMP from JPG cover image
+[19129] [DBG] [JPG] Converting JPEG to 1-bit BMP (target: 135x226)
+[19134] [DBG] [JPG] JPEG dimensions: 600x900
+[19134] [DBG] [JPG] Scaling source 600x900 (decode grid 600x900) -> 150x226 (target 135x226)
+[19236] [DBG] [JPG] Successfully converted JPEG to BMP
+[19237] [DBG] [EBP] Generated thumb BMP from JPG cover image, success: yes
+[19262] [DBG] [GFX] Time = 8 ms from clearScreen to displayBuffer
