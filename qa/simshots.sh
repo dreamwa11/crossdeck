@@ -1,39 +1,59 @@
 #!/bin/bash
-# Screenshots of the storytelling tools, taken by .github/workflows/simshots.yml
-# on a push to a qa/* branch. Each shot runs the X4 Pro simulator on a fresh SD
-# card (seeded from qa/seed/<name> when that folder exists) and writes PNGs to
-# qa-out/.
+# Screenshots taken by .github/workflows/simshots.yml on a push to a qa/*
+# branch: the X4 Pro simulator on an SD card seeded from qa/seed/<name>, PNGs
+# to qa-out/. This set is the README's: four demo books opened and partly
+# read (tools_local/make_demo_books.py), then each screen the README shows.
 set -u
 cd "$(dirname "$0")/.."
 BIN=.pio/build/simulator_x4_pro/program
 OUT="$PWD/qa-out"
+SD=/tmp/sd-readme
 mkdir -p "$OUT"
 
-# shot NAME SEED AUTOSTART INPUT SHOTS   (SHOTS: "ms:file.bmp;..." relative to qa-out)
-shot() {
-  local name="$1" seed="$2" auto="$3" input="$4" shots="$5"
-  local sd="/tmp/sd-$name"
-  rm -rf "$sd"
-  mkdir -p "$sd/books" "$sd/.crosspoint"
-  [ -n "$seed" ] && [ -d "qa/seed/$seed" ] && cp -r "qa/seed/$seed/." "$sd/"
-  local abs
+# run NAME AUTOSTART INPUT SHOTS   (on the one card in $SD; SHOTS relative to qa-out)
+run() {
+  local name="$1" auto="$2" input="$3" shots="$4" abs
   abs=$(printf '%s' "$shots" | sed "s#:\([^;:]*\.bmp\)#:$OUT/\1#g")
-  SDL_RENDER_DRIVER=software CROSSPOINT_SIM_SD="$sd" CROSSPOINT_SIM_HIDDEN=1 CROSSPLAY_AUTOSTART="$auto" \
+  SDL_RENDER_DRIVER=software CROSSPOINT_SIM_SD="$SD" CROSSPOINT_SIM_HIDDEN=1 CROSSPLAY_AUTOSTART="$auto" \
     CROSSPOINT_SIM_INPUT_SCRIPT="$input" CROSSPOINT_SIM_SCREENSHOTS="$abs" \
-    timeout 180 xvfb-run -a "$BIN" > "$OUT/$name.log" 2>&1
+    timeout 240 xvfb-run -a "$BIN" > "$OUT/$name.log" 2>&1
   echo "$name: exit $?"
 }
 
-shot tabtab "" "" "3000:TAP:240,770;5000:TAP:265,155;8000:QUIT" "7500:tabletop-tab.bmp"
-shot prompts "" "PROMPTS" "3000:TAP:240,150;5000:TAP:240,400;7000:TAP:240,400;9000:BACK;11000:QUIT" \
-  "2800:prompts-1.bmp;4800:prompts-2.bmp;8800:prompts-3.bmp;10800:prompts-4.bmp"
-shot turns turns "TURNS" "3000:TAP:240,250;5000:QUIT" "2800:turns-1.bmp;4800:turns-2.bmp"
-shot turnsnew "" "TURNS" "3000:QUIT" "2800:turns-empty.bmp"
-shot map "" "MAP CRAWL" "3000:UP;3600:UP;4200:RIGHT;4800:UP;5400:LEFT;6000:LEFT;6600:UP;7200:UP;8400:QUIT" \
-  "2800:map-1.bmp;8200:map-2.bmp"
-shot hp hp "HIT POINTS" "3000:TAP:175,125;5000:QUIT" "2800:hp-1.bmp;4800:hp-2.bmp"
-shot hpone "" "HIT POINTS" "3000:TAP:240,125;5000:QUIT" "2800:hp-one.bmp;4800:hp-one-kb.bmp"
-shot turnsel turns "TURNS" "3000:TAP:240,260;4500:TAP:440,680;6000:QUIT" "4300:turns-sel.bmp;5800:turns-kb.bmp"
+rm -rf "$SD"; mkdir -p "$SD/.crosspoint"
+cp -r qa/seed/books/. "$SD/"
+cp -r qa/seed/table/. "$SD/"
+
+# Open each book where the reader resumes it, turn a few pages, go Home.
+# Alice last, so it leads.
+read_book() {
+  local slug="$1" pages="$2" t=9000 input=""
+  printf '{"openEpubPath":"/books/%s.epub","lastSleepFromReader":true,"readerActivityLoadCount":0}' "$slug" \
+    > "$SD/.crosspoint/state.json"
+  for _ in $(seq 1 "$pages"); do input="$input$t:DOWN;"; t=$((t + 1500)); done
+  run "read-$slug" "" "${input}$((t + 1000)):BACK;$((t + 5000)):QUIT" "$((t - 500)):reading-$slug.bmp"
+}
+read_book middlemarch 5
+read_book kim 3
+read_book dracula 2
+read_book alice 6
+rm -f "$SD/.crosspoint/state.json"
+
+run home "" "4000:TAP:240,770;7000:TAP:265,155;10000:TAP:400,770;13000:QUIT" \
+  "3500:home-hand.bmp;6500:games.bmp;9500:tabletop-tab.bmp;12500:settings.bmp"
+run apps "" "4000:TAP:240,770;7000:TAP:170,155;10000:QUIT" "9500:apps.bmp"
+echo "row buttons" > "$SD/.crosspoint/deck.cfg"
+run row "" "5000:QUIT" "4500:home-lead-and-row.bmp"
+rm -f "$SD/.crosspoint/deck.cfg"
+
+run oracle "ORACLE" "4000:TAP:133,551;7000:QUIT" "3500:oracle-0.bmp;6500:oracle.bmp"
+run clocks "CLOCKS" "4000:QUIT" "3500:clocks.bmp"
+run hp "HIT POINTS" "4000:QUIT" "3500:hit-points.bmp"
+run pyramid "PYRAMID" "5000:QUIT" "4500:pyramid.bmp"
+run prompts "PROMPTS" "3000:TAP:240,150;5000:TAP:240,400;7000:TAP:240,400;9000:TAP:240,400;11000:QUIT" "10500:prompts.bmp"
+run turns "TURNS" "4000:QUIT" "3500:turns.bmp"
+run map "MAP CRAWL" "3000:UP;3600:UP;4200:RIGHT;4800:UP;5400:LEFT;6000:LEFT;6600:UP;7200:UP;7800:RIGHT;8400:RIGHT;9000:UP;9800:QUIT" \
+  "9500:map-crawl.bmp"
 
 python3 - "$OUT" <<'PY'
 import pathlib, sys
