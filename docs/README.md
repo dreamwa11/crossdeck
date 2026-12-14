@@ -149,6 +149,12 @@ say a person, and `open-items.md` is the record of what people found. These
 files are also written _to_ Mario rather than _by_ him, which is why they say
 "Mario's rule" and not "my rule": a decision credited to him is one he made.
 
+**CrossDeck.** [Working on CrossDeck](crossdeck.md) says how this fork is
+built, tested and released, and which parts of these CrossPlay docs do not
+apply to it. [Taking CrossPlay's changes](syncing-crossplay.md) covers the
+weekly sync, and [CrossPlay's README](crossplay-readme-upstream.md) is kept as
+CrossPlay wrote it.
+
 [PaperMono support](papermono.md) documents the PaperMono / Lite hardware,
 build environments, installation assets and device verification steps.
 

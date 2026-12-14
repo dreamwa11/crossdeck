@@ -1,7 +1,7 @@
 // The phone version's rules engine (Severance: The Card Game, Version 2), copied from the
 // web build so the port can be checked against it; CrossPlay keeps unused draws in a pile.
 
-/* ===================== ENGINE (no DOM) — Version 2 rules ===================== */
+/* ===================== ENGINE (no DOM) (Version 2 rules) ===================== */
 var CHARS = {K:'Mark S.',Q:'Helly R.',J:'Dylan G.',A:'Irving B.'};
 var CHAR_ORDER = ['K','Q','J','A'];
 var LAYERS = [1,3,4,4];

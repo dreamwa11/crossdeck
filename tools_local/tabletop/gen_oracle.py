@@ -85,7 +85,7 @@ VERB = {
     "Communicate": "communicate with", "Depart": "depart from", "Search": "search for", "Withdraw": "withdraw from",
 }
 
-FOLD = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "-", "–": "-", "…": "..."}
+FOLD = {"’": "'", "‘": "'", "“": '"', "”": '"', "\u2014": "-", "–": "-", "…": "..."}
 
 
 def find(node, suffix):

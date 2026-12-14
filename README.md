@@ -170,9 +170,11 @@ a kit in `src/apps_local/patience/`. The web versions are in `web/`, published
 by `.github/workflows/pages.yml`; the browser build of the firmware is made by
 `.github/workflows/emulator.yml`.
 
-CrossPlay's guides still apply to how an app is put together:
-[docs/building-apps.md](docs/building-apps.md), [docs/shelf.md](docs/shelf.md)
-and [LOCAL_SCOPE.md](LOCAL_SCOPE.md).
+How CrossDeck is built, tested and released is in
+[docs/crossdeck.md](docs/crossdeck.md), and setting up to work on it in
+[docs/contributing/](docs/contributing/README.md). CrossPlay's guides still
+apply to how an app is put together: [docs/building-apps.md](docs/building-apps.md),
+[docs/shelf.md](docs/shelf.md) and [LOCAL_SCOPE.md](LOCAL_SCOPE.md).
 
 ## Where things come from
 
