@@ -130,18 +130,33 @@ grep -rl "Button::Up\|Button::Down" src/apps_local/*/ | cut -d/ -f3 | sort -u
 
 | Button       | Apps that read it | Exists on X4 Pro |
 | ------------ | ----------------- | ---------------- |
+<<<<<<< ours
 | Back         | 44                | as a swipe       |
 | Confirm      | 4                 | **no**           |
 | Left / Right | 3                 | **no**           |
 | Up / Down    | 19                | **yes**          |
 
 Twenty-four of the fifty directories use Back and nothing else.
+=======
+| Back         | 39                | as a swipe       |
+| Confirm      | 2                 | **no**           |
+| Left / Right | 1                 | **no**           |
+| Up / Down    | 18                | **yes**          |
+
+Twenty of the forty-two directories use Back and nothing else.
+>>>>>>> theirs
 
 > **The finding below was true when it was written, in August 2026, and it is
 > not true any more.** It said the two real keys were unused by every game we
 > had built, and that the only apps touching them were the reader-shaped ones.
+<<<<<<< ours
 > Nineteen apps read Up/Down today and eight of them are games: Checkers,
 > Connect Four, Forehead, Picross, Sea Salt, Toy Battle, Wavelength and Yahtzee,
+=======
+> Eighteen apps read Up/Down today and nine of them are games: Checkers,
+> Connect Four, Forehead, Picross, Sea Salt, Toy Battle, Train Tracks (undo and
+> redo, and paging its how-to), Wavelength and Yahtzee,
+>>>>>>> theirs
 > alongside Hacker News, Instapaper, Notes, Reading Stats, RSS, Wallpapers,
 > Weather (its pages of places), Wikipedia and xkcd, and in CrossDeck the
 > Games & Apps screen (`deck`) and the story tools (`story`).
