@@ -252,14 +252,15 @@ void hpName(HitPoints& h, const int which, const char* name) {
     if (u < 0x20 || u == 0x7F) continue;  // no line breaks or tabs: the save is line-based
     h.name[which][n++] = *c;
   }
-  // Never end on half of a multi-byte character.
-  while (n > 0 && (static_cast<unsigned char>(h.name[which][n - 1]) & 0xC0) == 0x80) {
+  // Never end on part of a multi-byte character. Only the last one can be cut
+  // short, including right after its lead byte: find where it starts, and
+  // drop it if it has fewer bytes than that lead byte says.
+  if (n > 0) {
     int lead = n - 1;
     while (lead > 0 && (static_cast<unsigned char>(h.name[which][lead]) & 0xC0) == 0x80) --lead;
     const unsigned char b = static_cast<unsigned char>(h.name[which][lead]);
     const int need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
-    if (n - lead >= need) break;
-    n = lead;
+    if (n - lead < need) n = lead;
   }
   while (n > 0 && h.name[which][n - 1] == ' ') --n;
   h.name[which][n] = '\0';
