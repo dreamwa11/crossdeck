@@ -26,7 +26,8 @@ A conflict is a file both projects changed. CrossDeck's changes to CrossPlay's
 files are few and marked `FORK CHANGE` in the code: the Home screen hook and
 shortcut row, Settings' Home Shortcuts row, the game-light setting, the update
 file names, the Rubik UI faces, `CrossDeck` as the product name in every
-language, and the build setup (apps left out in `platformio.ini`, the release
+language, device reports switched off (`DeviceReport.cpp`, its settings
+row and default), and the build setup (apps left out in `platformio.ini`, the release
 workflow). Resolve those keeping both sides' intent, build, check the screens
 in the simulator, then merge.
 

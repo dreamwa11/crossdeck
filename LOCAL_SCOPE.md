@@ -1,5 +1,9 @@
 # Fork Scope
 
+> **CrossDeck: [docs/crossdeck.md](docs/crossdeck.md) overrides this file's
+> workflow** (branches, worktrees, shipping, CI). This file describes CrossPlay;
+> its scope rules still apply. <!-- FORK CHANGE (CrossDeck) -->
+
 This is a personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader).
 Target devices: the **Xteink X4 Pro** (ESP32-S3, 480x800 touch panel,
 frontlight) and, since 2026-08-25, the **Seeed reTerminal Sticky** (same S3,

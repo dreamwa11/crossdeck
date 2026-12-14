@@ -82,7 +82,9 @@ whole folder, can be a Home shortcut.
 CrossPlay's other games stay on too (Hearts, D&Diagrams, Jaipur, Sea Salt,
 Murdle, Yahtzee, Knucklebones and Underhand), along with its apps: Instapaper,
 Wikipedia, Notes, a calculator and wallpapers. The games and apps you don't
-want can be hidden from the lists on the device.
+want can be hidden from the lists on the device. Instapaper and Wikipedia go
+through servers CrossPlay runs, so they work only while those stay up;
+CrossDeck runs no servers of its own and sends no usage or crash reports.
 
 ### Made for one hand and a quick look
 

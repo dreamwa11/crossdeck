@@ -1,5 +1,10 @@
 # CrossPoint Reader Development Guide
 
+> **CrossDeck: read [docs/crossdeck.md](docs/crossdeck.md) first.** This file
+> and LOCAL_SCOPE.md came from CrossPlay. Their branch names, worktrees,
+> `ship.sh` and "nothing builds on GitHub" describe CrossPlay, not this repo.
+> <!-- FORK CHANGE (CrossDeck) -->
+
 > ## Read this first: the chip below is not the one this fork builds for
 >
 > Everything in this guide describing an **ESP32-C3, ~380KB of RAM and no
