@@ -1,0 +1,8 @@
+// Freestanding stand-in for the C++ header of this name: just what CrossDeck's
+// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+#pragma once
+extern "C" long strtol(const char*, char**, int);
+namespace std {
+using ::strtol;
+inline int abs(int v) { return v < 0 ? -v : v; }
+}  // namespace std

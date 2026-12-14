@@ -1,0 +1,14 @@
+// Freestanding stand-in for the C++ header of this name: just what CrossDeck's
+// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+namespace std {
+using ::int16_t;
+using ::int32_t;
+using ::int8_t;
+using ::size_t;
+using ::uint16_t;
+using ::uint32_t;
+using ::uint8_t;
+}  // namespace std

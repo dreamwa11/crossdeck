@@ -1,0 +1,15 @@
+// Freestanding stand-in for the C++ header of this name: just what CrossDeck's
+// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+#pragma once
+extern "C" {
+int toupper(int);
+int tolower(int);
+int isspace(int);
+int isdigit(int);
+}
+namespace std {
+using ::isdigit;
+using ::isspace;
+using ::tolower;
+using ::toupper;
+}  // namespace std

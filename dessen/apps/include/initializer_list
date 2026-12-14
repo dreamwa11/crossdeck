@@ -1,0 +1,19 @@
+// Freestanding stand-in for the C++ header of this name: just what CrossDeck's
+// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+#pragma once
+#include <stddef.h>
+// The compiler fills this in for a braced list; its layout is the ABI's.
+namespace std {
+template <class T>
+class initializer_list {
+  const T* b;
+  size_t n;
+  constexpr initializer_list(const T* p, size_t c) : b(p), n(c) {}
+
+ public:
+  constexpr initializer_list() : b(nullptr), n(0) {}
+  constexpr size_t size() const { return n; }
+  constexpr const T* begin() const { return b; }
+  constexpr const T* end() const { return b + n; }
+};
+}  // namespace std
