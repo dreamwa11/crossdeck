@@ -53,7 +53,7 @@ def glyphs(face, chars):
     return out
 
 
-GLYPH_NAMES = {"-": "minus", "+": "plus", " ": "space"}
+GLYPH_NAMES = {"-": "minus", "+": "plus", " ": "space", "?": "question"}
 
 
 def icons():

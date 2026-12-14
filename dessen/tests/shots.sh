@@ -35,6 +35,16 @@ case $APP in
       "three 1 ppcnnnnnnnnc"
       "renamed 1 nnnncGoblin Chieftain|"
     ) ;;
+  dice)
+    # Focus starts on Roll; before it come the kinds, then the dice in the
+    # tray, then Clear.
+    STATES=(
+      "fresh 4 "
+      "rolled 4 cc"
+      "pool 4 ppppppppppcpcppcpppcpppppc"
+      "empty 4 pc"
+      "full 4 ppppppppppccccccccccpc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 

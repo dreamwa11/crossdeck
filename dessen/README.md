@@ -9,8 +9,9 @@ firmware. One `app.bin` runs on every board.
 | --- | --- |
 | Cards | A deck of playing cards: draw, the last five draws in a strip, shuffle, jokers in or out. Saved between launches. |
 | Hit Points | One counter, two or three (you and two foes): -1, -5, +1, +5, a name to rename, a start to cycle, its own Reset, the latest changes. In CrossDeck's number faces. Saved. |
+| Dice | A pool of up to twelve dice of seven kinds, rolled together: the total, the formula, each die's face, the six totals before. Saved. |
 
-Oracle and Dice are to follow.
+The Oracle is to follow.
 
 Each app keeps CrossDeck's behaviour and its artwork, and follows Dessen's
 screen standards (a bar, the content, one primary button). The art is
@@ -20,8 +21,8 @@ from `src/apps_local/ui/fonts/`, into `apps/<app>_art.h` (`make art`), and
 `make test` fails if a copy falls behind.
 
 Each app's logic is checked against CrossDeck's own code: Cards deals what
-CrossDeck's Cards deals from the same seed, and Hit Points ends 20,000 random
-operations in the same state as CrossDeck's.
+CrossDeck's Cards deals from the same seed, and Hit Points and Dice end 20,000
+random operations in the same state as CrossDeck's.
 
 ## Putting one on a device
 

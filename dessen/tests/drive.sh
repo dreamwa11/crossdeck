@@ -151,6 +151,64 @@ hp() {
   done
 }
 
+dice() {
+  # The last frame: what was drawn after the refresh before the last one (or
+  # from the start, when the app drew only once).
+  frame() {
+    local n
+    n=$(grep -n '^refresh' <<< "$1" | tail -2 | cut -d: -f1)
+    if [ "$(wc -l <<< "$n")" -lt 2 ]; then printf '%s\n' "$1"; else sed -n "$(head -1 <<< "$n"),\$p" <<< "$1"; fi
+  }
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f
+    out=$(run "$size" buttons "")
+    check "$size: a fresh pool is two d6" has "$out" "button count=2 \| Add d6"
+    check "$size: not yet rolled" has "$out" "^text .*Tap Roll\.$"
+    check "$size: two dice in the tray, faces unknown" test "$(grep -c 'die face=? | d6' <<< "$out")" -eq 2
+
+    out=$(run "$size" buttons "c")
+    f=$(frame "$out")
+    local total
+    total=$(last 'total \|' <<< "$f" | sed 's/.*| //')
+    local faces
+    faces=$(grep 'die face=' <<< "$f" | sed -E 's/.*face=([0-9]+).*/\1/' | paste -sd+ | bc)
+    check "$size: Confirm on Roll rolls: the total is the sum of the faces" test "$total" = "$faces"
+    check "$size: and every face is a d6's" bash -c "! grep -E 'die face=(0|[7-9]|[1-9][0-9])' <<< \"\$1\"" _ "$f"
+    out=$(run "$size" buttons "")
+    check "$size: the roll is saved" has "$(last 'total \|' <<< "$out")" "\| $total$"
+
+    # Touch: add a d20, take a d6 away, roll twice.
+    out=$(run "$size" touch "t$(centre "$out" 'button .*\| Add d20');")
+    check "$size: a tap on d20 adds one" has "$out" "button count=1 \| Add d20"
+    check "$size: and the pool waits for a roll" has "$(frame "$out")" "^text .*Tap Roll\.$"
+    check "$size: the formula names both kinds" has "$(frame "$out")" "^text .*2d6 \+ 1d20$"
+    out=$(run "$size" touch "t$(centre "$(grep 'die face=.* | d6' <<< "$(frame "$out")" | head -1)" 'd6');")
+    check "$size: a tap on a die takes it away" has "$(frame "$out")" "button count=1 \| Add d6"
+    out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');t$(centre "$out" 'style=prominent \| Roll');")
+    check "$size: a second roll shows the first under it" has "$(frame "$out")" "^text .*Earlier: [0-9]+$"
+
+    # Clear, and an empty pool's Roll does nothing.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Clear');")
+    check "$size: Clear empties the pool" has "$(frame "$out")" "^text .*Pick Some Dice$"
+    check "$size: and Roll is greyed" has "$(frame "$out")" "button style=prominent state=disabled \| Roll"
+    out=$(run "$size" touch "t$(centre "$out" 'button .*\| Roll');")
+    check "$size: a tap on it does nothing" has "$(frame "$out")" "^text .*Pick Some Dice$"
+
+    # Twelve at most.
+    local taps="" d4
+    d4=$(centre "$out" 'button .*\| Add d4')
+    for i in $(seq 1 14); do taps="${taps}t$d4;"; done
+    out=$(run "$size" touch "$taps")
+    check "$size: twelve dice at most" has "$(frame "$out")" "button count=12 \| Add d4"
+  done
+
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]
