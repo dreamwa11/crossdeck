@@ -591,7 +591,7 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
 
 void buildCards(toybox::Screen& screen, const tt::Table& t) {
   const tt::Deck& deck = t.cards;
-  char right[16];
+  char right[17];
   std::snprintf(right, sizeof(right), "%d LEFT", deck.left);
   header(screen, "CARDS", right);
   const int16_t w = screen.device().width;
@@ -619,7 +619,7 @@ void buildCards(toybox::Screen& screen, const tt::Table& t) {
 
 void buildTarot(toybox::Screen& screen, const tt::Table& t) {
   const tt::Deck& deck = t.tarot;
-  char right[16];
+  char right[17];
   std::snprintf(right, sizeof(right), "%d LEFT", deck.left);
   header(screen, "TAROT", right);
   const int16_t w = screen.device().width;
@@ -668,7 +668,7 @@ void buildTarot(toybox::Screen& screen, const tt::Table& t) {
 
 void buildDice(toybox::Screen& screen, const tt::Table& t) {
   const tt::Dice& d = t.dice;
-  char right[16];
+  char right[17];
   std::snprintf(right, sizeof(right), "%d DICE", d.count);
   header(screen, "DICE", d.count ? right : nullptr);
   const int16_t w = screen.device().width;
@@ -688,7 +688,7 @@ void buildDice(toybox::Screen& screen, const tt::Table& t) {
     say(screen, rect(cell.x, cell.y + 56, kCellW, 26), kDieNames[k],
         fit(screen, kDieNames[k], kCellW - 8, {Face::Button, Face::Tile}));
     if (counts[k]) {
-      char n[4];
+      char n[12];
       std::snprintf(n, sizeof(n), "%d", counts[k]);
       const fui::Rect dot = rect(cell.right() - 22, cell.y - 8, 28, 28);
       screen.target().fill(dot, kBlack, 14);
@@ -724,7 +724,7 @@ void buildDice(toybox::Screen& screen, const tt::Table& t) {
     const int y = 306 + row * (kDie + kStep);
     hotspot(screen, rect(x, y, kDie, kDie), ActionRemoveDie, i);
     screen.target().fill(rect(x - 2, y - 2, kDie + 4, kDie + 4), kWhite);
-    char v[8];
+    char v[12];
     if (d.rolled) {
       std::snprintf(v, sizeof(v), "%d", d.value[i]);
     } else {
@@ -838,7 +838,7 @@ void oddsRow(toybox::Screen& screen, const tt::Oracle& o, const int y, const int
     hotspot(screen, r, ActionAsk, i);
     screen.target().fill(r, on ? kBlack : kWhite, 10);
     screen.target().stroke(r, kBlack, 2, 10);
-    char pct[8];
+    char pct[13];
     std::snprintf(pct, sizeof(pct), "%d%%", tt::chanceOf(odds));
     say(screen, rect(r.x, r.y + 4, r.width, r.height / 2), tt::oddsShort(odds), Face::Tile, fui::TextAlign::Center, on);
     say(screen, rect(r.x, r.y + r.height / 2 - 2, r.width, r.height / 2), pct, Face::Button, fui::TextAlign::Center,
@@ -1021,7 +1021,7 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
   starts[pages] = o.len;
   const int shown = pages ? page % pages : 0;
   // The page in the corner when there is more than one, else the count.
-  char right[16];
+  char right[24];
   if (pages > 1) {
     std::snprintf(right, sizeof(right), "%d/%d", shown + 1, pages);
   } else {
@@ -1073,7 +1073,7 @@ void hpKey(toybox::Screen& screen, const fui::Rect& r, const char* label, const 
 int hpValue(const int which, const int delta) { return which * kHpCode + delta + 1000; }
 
 void startChip(toybox::Screen& screen, const fui::Rect& r, const tt::HitPoints& h, const int which) {
-  char s[16];
+  char s[18];
   std::snprintf(s, sizeof(s), "START %d", h.start[which]);
   chip(screen, r, s, false, ActionHpStart, which);
 }

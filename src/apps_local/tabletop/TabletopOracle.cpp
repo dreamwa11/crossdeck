@@ -31,8 +31,8 @@ constexpr int kSparks = sizeof(kSpark) / sizeof(kSpark[0]);
 
 // What a detail asks of you; the detail itself is the title.
 constexpr const char* kDetailAsk[] = {
-    "What is it doing here?", "Who wants it, and why?", "What does it change?", "Who left it behind?",
-    "What would it cost to reach it?",
+    "What is it doing here?", "Who wants it, and why?",          "What does it change?",
+    "Who left it behind?",    "What would it cost to reach it?",
 };
 constexpr int kDetailAsks = sizeof(kDetailAsk) / sizeof(kDetailAsk[0]);
 
@@ -50,7 +50,7 @@ struct Set {
   const ot::List& clue;
   const ot::List& fight;
 };
-const Set kFantasy = {ot::kAction, ot::kVerb,   ot::kTheme, ot::kDanger, ot::kChance,
+const Set kFantasy = {ot::kAction, ot::kVerb,    ot::kTheme, ot::kDanger, ot::kChance,
                       ot::kAspect, ot::kFeature, ot::kTwist, ot::kClue,   ot::kFight};
 const Set kSciFi = {ot::kSfAction,   ot::kSfVerb, ot::kSfTheme, ot::kSfDanger, ot::kSfChance,
                     ot::kDescriptor, ot::kFocus,  ot::kTwist,   ot::kClue,     ot::kFight};
@@ -280,9 +280,7 @@ bool named(const Reading& r) {
   return k == Kind::Spark || k == Kind::Detail || k == Kind::Person || k == Kind::Place;
 }
 
-bool hasEvent(const Reading& r) {
-  return !isEngine(static_cast<Genre>(r.genre)) && r.roll < 100 && r.roll % 11 == 0;
-}
+bool hasEvent(const Reading& r) { return !isEngine(static_cast<Genre>(r.genre)) && r.roll < 100 && r.roll % 11 == 0; }
 
 void title(const Reading& r, char* out, const int size) {
   out[0] = '\0';
@@ -517,15 +515,17 @@ void brief(const Reading& r, char* out, const int size) {
     case Kind::Person: {
       char b[32];
       const bool mystery = r.genre == static_cast<uint8_t>(Genre::Mystery);
-      lowered(mystery ? at(ot::kMRole, r.pick[2]) : sf ? at(ot::kSfRole, r.pick[2]) : at(ot::kRole, r.pick[3]), b,
-              sizeof(b));
+      lowered(mystery ? at(ot::kMRole, r.pick[2])
+              : sf    ? at(ot::kSfRole, r.pick[2])
+                      : at(ot::kRole, r.pick[3]),
+              b, sizeof(b));
       add(out, size, "%s, %s", t, b);
       return;
     }
     default: {
       char s[128];
       body(r, s, sizeof(s));
-      char k[16];
+      char k[64];
       std::snprintf(k, sizeof(k), "%.15s", t);
       for (char* c = k + 1; *c; ++c) *c = static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
       add(out, size, "%s: %s", k, s);
@@ -541,7 +541,7 @@ void meta(const Reading& r, char* out, const int size) {
     return;
   }
   if (static_cast<Kind>(r.kind) != Kind::Ask) return;
-  char roll[8];
+  char roll[12];
   std::snprintf(roll, sizeof(roll), "%d", r.roll);
   add(out, size, "%s, rolled %s", oddsName(static_cast<Odds>(r.odds)), roll);
 }

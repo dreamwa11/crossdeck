@@ -1,7 +1,7 @@
 #include "HomeThemes.h"
 
-#include <GfxRenderer.h>
 #include <Arduino.h>
+#include <GfxRenderer.h>
 #include <HalStorage.h>
 
 #include <algorithm>
@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "HomeStats.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
-#include "CrossPointSettings.h"
 #include "fontIds.h"
 
 namespace homethemes {
@@ -169,18 +169,16 @@ void MinimalHomeTheme::drawRecentBookCover(GfxRenderer& renderer, const Rect rec
     renderer.drawText(SMALL_FONT_ID, slot.x, textY, time);
   }
   if (stats.progressPercent >= 0) {
-    char pct[8];
+    char pct[13];
     std::snprintf(pct, sizeof(pct), "%d%%", stats.progressPercent);
     const int pw = renderer.getTextWidth(SMALL_FONT_ID, pct);
     renderer.drawText(SMALL_FONT_ID, slot.x + slot.width - pw, textY, pct);
-    drawBookBar(renderer, slot.x, textY + renderer.getLineHeight(SMALL_FONT_ID) + 4, slot.width,
-                    stats.progressPercent);
+    drawBookBar(renderer, slot.x, textY + renderer.getLineHeight(SMALL_FONT_ID) + 4, slot.width, stats.progressPercent);
   }
 }
 
 void MinimalHomeTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, const int buttonCount,
-                                      const int selectedIndex,
-                                      const std::function<std::string(int index)>& buttonLabel,
+                                      const int selectedIndex, const std::function<std::string(int index)>& buttonLabel,
                                       const std::function<UIIcon(int index)>& rowIcon, const int rowSpacing,
                                       const int rowHeight) const {
   (void)rowIcon;
@@ -336,5 +334,6 @@ void CarouselHomeTheme::drawRecentBookCover(GfxRenderer& renderer, const Rect re
   } else if (!book.author.empty()) {
     std::snprintf(line, sizeof(line), "%s", book.author.c_str());
   }
-  if (line[0]) drawCentered(renderer, SMALL_FONT_ID, Rect{rect.x + metrics.contentSidePadding, y + textH, w, textH}, line);
+  if (line[0])
+    drawCentered(renderer, SMALL_FONT_ID, Rect{rect.x + metrics.contentSidePadding, y + textH, w, textH}, line);
 }

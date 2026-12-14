@@ -62,8 +62,8 @@ int zoneLeft(const int col) { return kGridX + col * (kZoneW + kZoneGapX); }
 fui::Rect stackRect(const int i) {
   const int z = i / 4;
   const int k = i % 4;
-  return rect(zoneLeft(z % 2) + (k % 2) * (kCardW + kCardGap), zoneTop(z / 2) + kZoneLabelH + (k / 2) * (kCardH + kCardGap),
-              kCardW, kCardH);
+  return rect(zoneLeft(z % 2) + (k % 2) * (kCardW + kCardGap),
+              zoneTop(z / 2) + kZoneLabelH + (k / 2) * (kCardH + kCardGap), kCardW, kCardH);
 }
 fui::Rect boxRect(const int ch) { return rect(kM + ch * (kBoxW + kBoxGap), kTrackY, kBoxW, kTrackH); }
 // The bar under the name: the tap target is the bar and the space above it.
@@ -313,8 +313,8 @@ struct Look {
   bool blocked = false;
   bool outOfUse = false;  // in Drummond's locked zone
   bool lockedZone = false;
-  bool goatGreen = false;  // the Goat, chosen as green (else blue) while selected
-  int visibleW = 0;        // a drawn card partly covered by the next: its face fits the strip that shows
+  bool goatGreen = false;     // the Goat, chosen as green (else blue) while selected
+  int visibleW = 0;           // a drawn card partly covered by the next: its face fits the strip that shows
   bool visibleRight = false;  // that strip is the card's right side (the pile on the left)
 };
 
@@ -330,7 +330,7 @@ void cardBack(toybox::Screen& screen, const fui::Rect& r, const bool locked) {
 void numFace(toybox::Screen& screen, const fui::Rect& r, const s::Game& g, const int id, const Look& look,
              const bool small) {
   const s::CardDef d = s::cardDef(id);
-  char v[8];
+  char v[12];
   if (d.wild && !g.card[id].val) {
     std::snprintf(v, sizeof(v), "?");
   } else {
@@ -466,7 +466,8 @@ void track(toybox::Screen& screen, const BoardModel& m) {
     int cards[2] = {s::kNone, s::kNone};
     for (int p = 0; p < g.nPaired; ++p)
       if (g.paired[p].ch == ch)
-        for (int k = 0; k < g.paired[p].n; ++k) cards[s::cardDef(g.paired[p].cards[k]).red ? 0 : 1] = g.paired[p].cards[k];
+        for (int k = 0; k < g.paired[p].n; ++k)
+          cards[s::cardDef(g.paired[p].cards[k]).red ? 0 : 1] = g.paired[p].cards[k];
     for (int k = 0; k < g.waiting.n; ++k)
       if (s::cardDef(g.waiting.c[k]).ch == ch) cards[s::cardDef(g.waiting.c[k]).red ? 0 : 1] = g.waiting.c[k];
     // Innie then outie: black once that half is waiting aside or paired, grey
@@ -527,7 +528,7 @@ void grid(toybox::Screen& screen, const BoardModel& m, const uint8_t* cand, cons
         for (int k = 0; k < nCand; ++k) look.candidate |= cand[k] == top;
       cardFace(screen, r, g, top, look);
       if (st.n > 1) {
-        char n[8];
+        char n[13];
         std::snprintf(n, sizeof(n), "x%d", st.n);
         const fui::Rect badge = rect(r.x + r.width - 30, r.y + r.height - 22, 26, 18);
         t.fill(badge, kWhite);
@@ -616,7 +617,7 @@ void tray(toybox::Screen& screen, const BoardModel& m, const uint8_t* cand, cons
     drop(screen, pile.x + pile.width - 20, pile.y + pile.height - 49, 29, kBlack);
     drop(screen, pile.x + pile.width - 20, pile.y + pile.height - 47, 25, kWhite);
     // What is left, in a pill on the pile's bottom corner away from the edge.
-    char left[8];
+    char left[12];
     std::snprintf(left, sizeof(left), "%d", g.draw.n);
     const int pw = widthOf(screen, left, Face::Button) + 16;
     const int px = gDrawLeft ? pile.x - 10 : pile.x + pile.width - pw + 10;
@@ -694,8 +695,8 @@ void announcement(toybox::Screen& screen, const s::Game& g, const s::Ann& a) {
   const int tw = kW - kM - tx;
   // The figure's name large, the ability's title small and grey under it.
   sayGrey(screen, rect(tx, kPanelY + 44, tw, 18), a.title, Face::Tile, fui::TextAlign::Left);
-  say(screen, rect(tx, kPanelY + 12, tw, 32), s::cardName(a.card), fit(screen, s::cardName(a.card), tw, {Face::Ui, Face::Button}),
-      fui::TextAlign::Left);
+  say(screen, rect(tx, kPanelY + 12, tw, 32), s::cardName(a.card),
+      fit(screen, s::cardName(a.card), tw, {Face::Ui, Face::Button}), fui::TextAlign::Left);
   t.fill(rect(tx, kPanelY + 64, tw, 1), kBlack);
   prose(screen, rect(tx, kPanelY + 70, tw, 130), a.text, Face::Tile, 6);
   (void)g;
@@ -713,7 +714,7 @@ void choice(toybox::Screen& screen, const BoardModel& m) {
   s::pendingText(g, title, sizeof(title), text, sizeof(text));
   say(screen, rect(kM, kChoiceY + 10, kW - 2 * kM, 30), title, Face::Ui, fui::TextAlign::Left);
   prose(screen, rect(kM, kChoiceY + 46, kW - 2 * kM, 70), m.note ? m.note : text, Face::Tile, 3);
-  char count[24];
+  char count[34];
   std::snprintf(count, sizeof(count), "%d OF %d CHOSEN", m.nSel, g.pending.max);
   say(screen, rect(kM, kChoiceY + 112, 200, 20), count, Face::Button, fui::TextAlign::Left);
   const int half = (kW - 2 * kM - 10) / 2;
@@ -784,14 +785,17 @@ const RulesPage kRules[] = {
      "employees, Kier, Mr. Drummond, Ms. Casey and Emile the Goat.\n\nAdministration, the draw pile, holds 33: 26 "
      "numbers and Dieter, Gemma, Doug Graner, Milchick, Cobel, Reghabi and Jame Eagan."},
     {"Refining",
-     "Tap face-up numbers so the round total equals the square total (7 + 3 round with 10 square), then REFINE.\n\nWhen "
+     "Tap face-up numbers so the round total equals the square total (7 + 3 round with 10 square), then "
+     "REFINE.\n\nWhen "
      "identical cards are free, the one in the earliest position (Zone 1 first, left to right) must be used.\n\n"
      "Removing a card turns over the one beneath it. Tap the draw pile when you like. Unused draws pile up "
      "beside it; only the top one can be used, and once it is, the one under it can."},
     {"Pairing",
      "Tap an employee's innie and outie when both are on the grid and they pair at once. If one half already waits "
-     "aside, one tap on the other half pairs them; if both wait aside, they pair on their own.\n\nWhen the draw pile runs out while Zone 3 still hides cards, "
-     "its used cards are reshuffled once (Cobel stays out while she blocks a card). After your next pair, employees get the Hall Pass and step aside when they "
+     "aside, one tap on the other half pairs them; if both wait aside, they pair on their own.\n\nWhen the draw pile "
+     "runs out while Zone 3 still hides cards, "
+     "its used cards are reshuffled once (Cobel stays out while she blocks a card). After your next pair, employees "
+     "get the Hall Pass and step aside when they "
      "appear.\n\nYou lose if no move is left and the pile is empty."},
     {"Zones",
      "Zone 1 starts open. Zone 2 opens when two number cards remain in Zone 1.\n\nZones 3 and 4 open when only one "
@@ -805,7 +809,8 @@ const RulesPage kRules[] = {
     {"More figures",
      "Graner sends a revealed employee to the bottom of the last Zone 4 stack. Jame cancels Helly's Defiance, pauses "
      "her, and replays Milchick and Cobel. Reghabi searches stacks you choose for hidden employees. Milchick returns "
-     "your last refined cards to the grid. Cobel splits a pair, or blocks a number (never the grid's only one). Emile the Goat is wild: tap "
+     "your last refined cards to the grid. Cobel splits a pair, or blocks a number (never the grid's only one). Emile "
+     "the Goat is wild: tap "
      "once for round, again for square."},
     {"Credits",
      "Severance: The Card Game, designed by u/DREAMWALL, CC BY-NC-SA 4.0.\n\nUnofficial fan game, not affiliated with "
@@ -876,9 +881,9 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     std::snprintf(line, sizeof(line), "%d QUARTERS  %d AT QUOTA", model.played, model.won);
     say(screen, rect(0, 372, kW, 24), line, Face::Button);
   }
-  const char* labels[static_cast<int>(MenuRow::Count)] = {"CONTINUE", "NEW QUARTER", "RULES",
-                                                          model.lenient ? "EASIER MILCHICK: ON" : "EASIER MILCHICK: OFF",
-                                                          model.drawLeft ? "DRAW PILE: LEFT" : "DRAW PILE: RIGHT"};
+  const char* labels[static_cast<int>(MenuRow::Count)] = {
+      "CONTINUE", "NEW QUARTER", "RULES", model.lenient ? "EASIER MILCHICK: ON" : "EASIER MILCHICK: OFF",
+      model.drawLeft ? "DRAW PILE: LEFT" : "DRAW PILE: RIGHT"};
   int y = 800 - kM - static_cast<int>(MenuRow::Count) * (58 + 10) + 10;
   for (int i = 0; i < static_cast<int>(MenuRow::Count); ++i) {
     const fui::Rect r = rect(kM, y, kW - 2 * kM, 58);
@@ -926,7 +931,7 @@ void buildRules(toybox::Screen& screen, const int page) {
   toybox::absoluteChrome(screen);
   const RulesPage& p = kRules[page < 0 ? 0 : page >= kRulesPages ? kRulesPages - 1 : page];
   sayGrey(screen, rect(kM, 14, 300, 20), "REFINER'S HANDBOOK", Face::Button, fui::TextAlign::Left);
-  char n[16];
+  char n[26];
   std::snprintf(n, sizeof(n), "%d / %d", page + 1, kRulesPages);
   say(screen, rect(kW - kM - 100, 14, 100, 20), n, Face::Button, fui::TextAlign::Right);
   say(screen, rect(kM, 46, kW - 2 * kM, 44), p.title, Face::Display, fui::TextAlign::Left);
@@ -951,7 +956,8 @@ void buildRules(toybox::Screen& screen, const int page) {
   }
   const int half = (kW - 2 * kM - 10) / 2;
   button(screen, rect(kM, kButtonsY, half, kButtonH), "BACK", ActionRulesBack, false);
-  button(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), page + 1 < kRulesPages ? "NEXT" : "DONE", ActionRulesNext);
+  button(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), page + 1 < kRulesPages ? "NEXT" : "DONE",
+         ActionRulesNext);
 }
 
 }  // namespace sevui

@@ -320,7 +320,7 @@ void PromptsActivity::renderList() {
   story::drawWrapped(renderer, SMALL_FONT_ID, s, footY, width - 2 * s - (pages > 1 ? 110 : 0), 44,
                      tr(STR_STORY_PROMPTS_HINT), 2);
   if (pages > 1) {
-    char label[16];
+    char label[26];
     std::snprintf(label, sizeof(label), "%d / %d", listPage + 1, pages);
     pageButton = story::drawButton(renderer, width - s - 100, footY, 100, 44, label);
   }

@@ -181,8 +181,9 @@ void drawFace(toybox::Screen& screen, const fui::Rect& rect, const uint8_t card,
   const bool named = room >= art - 2;
   if (!named) room = static_cast<int16_t>(rect.bottom() - 4 - rect.y - 38);
   const int16_t artTop = static_cast<int16_t>(rect.y + 38 + (room > art ? (room - art) / 2 : 0));
-  icon(screen, centred(static_cast<int16_t>(rect.x + rect.width / 2), artTop, static_cast<int16_t>(art),
-                       static_cast<int16_t>(art)),
+  icon(screen,
+       centred(static_cast<int16_t>(rect.x + rect.width / 2), artTop, static_cast<int16_t>(art),
+               static_cast<int16_t>(art)),
        artFor(card, art));
   if (!named) return;
   char name[24];
@@ -239,7 +240,7 @@ void drawRoomCard(toybox::Screen& screen, const BoardModel& model, const int slo
 
   const fui::Rect row = fui::makeRect(rect.x, kChipTop, rect.width, kChipH);
   const s::Game& g = model.game;
-  char a[12];
+  char a[13];
   char b[12];
   switch (s::kindOf(card)) {
     case s::Kind::Monster: {
@@ -286,15 +287,15 @@ void drawRoomCard(toybox::Screen& screen, const BoardModel& model, const int slo
 void topBar(toybox::Screen& screen, const s::Game& g) {
   auto& target = screen.target();
   const int16_t w = screen.device().width;
-  char line[16];
+  char line[17];
   int16_t x = 12;
   const int16_t midY = kTopBarH / 2;
   auto counter = [&](const freeink::Icon& art, const int n) {
     icon(screen, fui::makeRect(x, static_cast<int16_t>(midY - 12), 24, 24), art);
     std::snprintf(line, sizeof(line), "%d", n);
     const int16_t tw = widthOf(screen, line, Face::Large);
-    say(screen, fui::makeRect(static_cast<int16_t>(x + 28), 0, static_cast<int16_t>(tw + 4), kTopBarH), line, Face::Large,
-        fui::TextAlign::Left);
+    say(screen, fui::makeRect(static_cast<int16_t>(x + 28), 0, static_cast<int16_t>(tw + 4), kTopBarH), line,
+        Face::Large, fui::TextAlign::Left);
     x = static_cast<int16_t>(x + 28 + tw + 14);
   };
   counter(icon_deck_24, g.deckLen + s::roomCount(g));
@@ -362,8 +363,8 @@ void deskLabel(toybox::Screen& screen, const fui::Rect& slot, const char* label)
 
 // A white pill hanging off the bottom of a desk card: the deck's count.
 void badge(toybox::Screen& screen, const fui::Rect& slot, const char* text, const int16_t width) {
-  const fui::Rect pill = centred(static_cast<int16_t>(slot.x + slot.width / 2), static_cast<int16_t>(slot.bottom() - 18),
-                                 width, 36);
+  const fui::Rect pill =
+      centred(static_cast<int16_t>(slot.x + slot.width / 2), static_cast<int16_t>(slot.bottom() - 18), width, 36);
   screen.target().fill(pill, kWhite, 14);
   screen.target().stroke(pill, kBlack, 2, 14);
   say(screen, pill, text, Face::Value);
@@ -383,9 +384,9 @@ void drawDeck(toybox::Screen& screen, const fui::Rect& slot, const s::Game& g) {
       target.fill(card, kWhite, kRadius);
       target.stroke(card, kBlack, 2, kRadius);
       if (i != 0) continue;
-      const fui::Rect inner = fui::makeRect(static_cast<int16_t>(card.x + 7), static_cast<int16_t>(card.y + 7),
-                                            static_cast<int16_t>(card.width - 14),
-                                            static_cast<int16_t>(card.height - 14));
+      const fui::Rect inner =
+          fui::makeRect(static_cast<int16_t>(card.x + 7), static_cast<int16_t>(card.y + 7),
+                        static_cast<int16_t>(card.width - 14), static_cast<int16_t>(card.height - 14));
       target.fill(inner, kGrey, kRadius / 2);
       target.stroke(inner, kBlack, 2, kRadius / 2);
       const fui::Rect halo = centred(static_cast<int16_t>(card.x + card.width / 2),
@@ -395,7 +396,7 @@ void drawDeck(toybox::Screen& screen, const fui::Rect& slot, const s::Game& g) {
       icon(screen, centred(static_cast<int16_t>(halo.x + 26), static_cast<int16_t>(halo.y + 10), 32, 32),
            icon_skull_32);
     }
-    char line[8];
+    char line[12];
     std::snprintf(line, sizeof(line), "%d", g.deckLen);
     badge(screen, slot, line, 58);
   }
@@ -409,8 +410,8 @@ void drawHero(toybox::Screen& screen, const fui::Rect& slot, const s::Game& g) {
   icon(screen, centred(static_cast<int16_t>(slot.x + slot.width / 2), static_cast<int16_t>(slot.y - 4), 96, 96),
        icon_hero_96);
   const int hp = g.hp < 0 ? 0 : g.hp;
-  char big[8];
-  char small[8];
+  char big[12];
+  char small[12];
   std::snprintf(big, sizeof(big), "%d", hp);
   std::snprintf(small, sizeof(small), "%d", g.maxHp);
   // The slash is drawn rather than set: the gothic one hangs below the
@@ -436,8 +437,9 @@ void drawHero(toybox::Screen& screen, const fui::Rect& slot, const s::Game& g) {
     const int16_t dx = static_cast<int16_t>((kSlashW - 3) * i / (ink - 1));
     target.fill(fui::makeRect(static_cast<int16_t>(slashX + dx), static_cast<int16_t>(baseline - 1 - i), 3, 1), kBlack);
   }
-  say(screen, fui::makeRect(static_cast<int16_t>(slashX + kSlashW + kSlashGap), smallTop, static_cast<int16_t>(sw + 4),
-                            numberH),
+  say(screen,
+      fui::makeRect(static_cast<int16_t>(slashX + kSlashW + kSlashGap), smallTop, static_cast<int16_t>(sw + 4),
+                    numberH),
       small, Face::Value, fui::TextAlign::Left);
   const fui::Rect bar = fui::makeRect(static_cast<int16_t>(slot.x + 6), static_cast<int16_t>(slot.bottom() - 6),
                                       static_cast<int16_t>(slot.width - 12), 8);
@@ -464,13 +466,15 @@ void drawWeaponSlot(toybox::Screen& screen, const fui::Rect& slot, const s::Game
   for (int i = first; i < g.slainLen; ++i) {
     const int k = i - first;
     const int16_t top = static_cast<int16_t>(slot.y + 40 + k * 10);
-    const fui::Rect kill = fui::makeRect(static_cast<int16_t>(slot.x + 6 + k * 4), top,
-                                         static_cast<int16_t>(slot.width - 6), static_cast<int16_t>(slot.bottom() + 8 - top));
+    const fui::Rect kill =
+        fui::makeRect(static_cast<int16_t>(slot.x + 6 + k * 4), top, static_cast<int16_t>(slot.width - 6),
+                      static_cast<int16_t>(slot.bottom() + 8 - top));
     drawFace(screen, kill, g.slain[i], 48);
   }
   char line[24];
   if (g.weaponLast >= 0) {
-    std::snprintf(line, sizeof(line), "HITS \xE2\x89\xA4 %s", s::rankLabel(s::makeCard(s::Kind::Monster, g.weaponLast)));
+    std::snprintf(line, sizeof(line), "HITS \xE2\x89\xA4 %s",
+                  s::rankLabel(s::makeCard(s::Kind::Monster, g.weaponLast)));
   } else {
     std::snprintf(line, sizeof(line), "WEAPON");
   }
@@ -571,8 +575,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
 
   char record[64];
   if (model.hasBest) {
-    std::snprintf(record, sizeof(record), "%d played    %d survived    best %d", model.played,
-                  model.survived, model.best);
+    std::snprintf(record, sizeof(record), "%d played    %d survived    best %d", model.played, model.survived,
+                  model.best);
   } else {
     std::snprintf(record, sizeof(record), "%d played    %d survived", model.played, model.survived);
   }
@@ -627,10 +631,10 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     const int16_t offsets[3] = {-136, 0, 136};
     const int16_t drops[3] = {14, 0, 14};
     for (int i : {0, 2, 1}) {
-      drawFace(screen,
-               fui::makeRect(static_cast<int16_t>(centre - w / 2 + offsets[i]), static_cast<int16_t>(top + drops[i]), w,
-                             h),
-               fan[i], 96);
+      drawFace(
+          screen,
+          fui::makeRect(static_cast<int16_t>(centre - w / 2 + offsets[i]), static_cast<int16_t>(top + drops[i]), w, h),
+          fan[i], 96);
     }
   }
 }
@@ -679,7 +683,7 @@ void monsterWithChoices(toybox::Screen& screen, const fui::Rect& card, const uin
   drawFace(screen, card, monster, art);
   const int16_t half = static_cast<int16_t>((card.width - 4) / 2);
   const int16_t y = static_cast<int16_t>(card.bottom() + 6);
-  char a[8];
+  char a[12];
   std::snprintf(a, sizeof(a), "%d", fist);
   const bool fistBetter = weapon < 0 || fist <= weapon;
   chipArt(screen, fui::makeRect(card.x, y, half, kChipH), a, icon_hand_24, weapon >= 0 && fistBetter);
@@ -766,8 +770,12 @@ void lessonTap(toybox::Screen& screen, const fui::Rect& area) {
   const int16_t mx = static_cast<int16_t>(x - 64);
   const int16_t cardY = static_cast<int16_t>(area.y + h / 2);
   const int16_t chipY = static_cast<int16_t>(area.y + h + 6 + kChipH / 2);
-  target.fill(fui::makeRect(static_cast<int16_t>(mx + 24), static_cast<int16_t>(cardY - 1), static_cast<int16_t>(x - mx - 24), 3), kBlack);
-  target.fill(fui::makeRect(static_cast<int16_t>(mx + 24), static_cast<int16_t>(chipY - 1), static_cast<int16_t>(x - mx - 24), 3), kBlack);
+  target.fill(fui::makeRect(static_cast<int16_t>(mx + 24), static_cast<int16_t>(cardY - 1),
+                            static_cast<int16_t>(x - mx - 24), 3),
+              kBlack);
+  target.fill(fui::makeRect(static_cast<int16_t>(mx + 24), static_cast<int16_t>(chipY - 1),
+                            static_cast<int16_t>(x - mx - 24), 3),
+              kBlack);
   tapMark(screen, mx, cardY, "1");
   tapMark(screen, mx, chipY, "2");
   const int16_t y = static_cast<int16_t>(area.y + h + kChipH + 40);
@@ -782,8 +790,9 @@ void lessonDull(toybox::Screen& screen, const fui::Rect& area) {
   const int16_t w = 112, h = 156, gap = 20;
   int16_t x = static_cast<int16_t>(area.x + (area.width - 3 * w - 2 * gap) / 2);
   drawFace(screen, fui::makeRect(x, area.y, w, h), s::makeCard(s::Kind::Weapon, 9), 64);
-  drawFace(screen, fui::makeRect(static_cast<int16_t>(x + 6), static_cast<int16_t>(area.y + 40), w - 6,
-                                 static_cast<int16_t>(h - 32)),
+  drawFace(screen,
+           fui::makeRect(static_cast<int16_t>(x + 6), static_cast<int16_t>(area.y + 40), w - 6,
+                         static_cast<int16_t>(h - 32)),
            s::makeCard(s::Kind::Monster, 7), 48);
   const int16_t capY = static_cast<int16_t>(area.y + h + kChipH + 14);
   char line[24];
@@ -844,14 +853,14 @@ void buildHowTo(toybox::Screen& screen, const HowToModel& model) {
   screen.button(pill("Back", ActionHowToBack, false), fui::makeRect(bar.x, bar.y, half, bar.height));
   screen.button(pill(page + 1 < pages ? "Next" : "Into the dungeon", ActionHowToNext),
                 fui::makeRect(static_cast<int16_t>(bar.right() - half), bar.y, half, bar.height));
-  char progress[16];
+  char progress[27];
   std::snprintf(progress, sizeof(progress), "%d of %d", page + 1, pages);
   say(screen, screen.takeBottom(28, 4), progress, Face::Small);
 
   const fui::Rect area = screen.body();
   prose(screen, fui::makeRect(area.x, area.y, area.width, 130), kLessons[page], 4);
-  const fui::Rect example = fui::makeRect(area.x, static_cast<int16_t>(area.y + 140), area.width,
-                                          static_cast<int16_t>(area.height - 140));
+  const fui::Rect example =
+      fui::makeRect(area.x, static_cast<int16_t>(area.y + 140), area.width, static_cast<int16_t>(area.height - 140));
   switch (page) {
     case 0:
       lessonCards(screen, example);
@@ -924,11 +933,12 @@ void buildBoard(toybox::Screen& screen, const BoardModel& model) {
 void buildConfirm(toybox::Screen& screen) {
   toybox::absoluteChrome(screen);
   title(screen, "Abandon this dungeon?");
-  screen.button(pill("Keep playing", ActionKeepPlaying, false), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+  screen.button(pill("Keep playing", ActionKeepPlaying, false),
+                screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   screen.button(pill("Find another dungeon", ActionAbandon), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   const fui::Rect area = screen.body();
-  prose(screen, fui::makeRect(area.x, static_cast<int16_t>(area.y + 30), area.width, 60), "Your current run will be lost.",
-        2);
+  prose(screen, fui::makeRect(area.x, static_cast<int16_t>(area.y + 30), area.width, 60),
+        "Your current run will be lost.", 2);
 }
 
 // ---- result ---------------------------------------------------------------
@@ -972,8 +982,8 @@ void buildDeath(toybox::Screen& screen, const ResultModel& model) {
   }
   say(screen, fui::makeRect(0, static_cast<int16_t>(rows + 34), w, 34), line, Face::Large);
 
-  screen.setContentMarginAbsolute(fui::Insets{static_cast<int16_t>(rows + 76), toybox::kMargin, toybox::kMargin,
-                                              toybox::kMargin});
+  screen.setContentMarginAbsolute(
+      fui::Insets{static_cast<int16_t>(rows + 76), toybox::kMargin, toybox::kMargin, toybox::kMargin});
   screen.button(pill("Menu", ActionDone, false), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   screen.button(pill("Start another dungeon", ActionAgain), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
 }
@@ -992,7 +1002,7 @@ void buildSurvived(toybox::Screen& screen, const ResultModel& model) {
   target.bitmap(picture, fui::bitmapFromIcon(scene_survived), fui::BitmapMode::Center, kBlack);
 
   // "SCORE 26": the label and the number on one line, centred together.
-  char line[48];
+  char line[55];
   std::snprintf(line, sizeof(line), "%d", g.score);
   const int16_t top = static_cast<int16_t>(picture.bottom() + 6);
   const int16_t lw = widthOf(screen, "SCORE", Face::Small);
@@ -1011,8 +1021,8 @@ void buildSurvived(toybox::Screen& screen, const ResultModel& model) {
   }
   say(screen, fui::makeRect(0, static_cast<int16_t>(top + 92), w, 32), line, Face::Large);
 
-  screen.setContentMarginAbsolute(fui::Insets{static_cast<int16_t>(top + 130), toybox::kMargin, toybox::kMargin,
-                                              toybox::kMargin});
+  screen.setContentMarginAbsolute(
+      fui::Insets{static_cast<int16_t>(top + 130), toybox::kMargin, toybox::kMargin, toybox::kMargin});
   screen.button(pill("Menu", ActionDone, false), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   screen.button(pill("Start another dungeon", ActionAgain), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
 }

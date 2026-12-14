@@ -44,8 +44,7 @@ fui::Rect rect(const int x, const int y, const int w, const int h) {
 // the diagonals, the joker in the middle.
 constexpr int kCell[jj::kOpen][2] = {{1, 0}, {2, 1}, {1, 2}, {0, 1}, {2, 0}, {2, 2}, {0, 2}, {0, 0}, {1, 1}};
 fui::Rect placeRect(const int place) {
-  return rect(kGridX + kCell[place][0] * (kCardW + kGapX), kGridY + kCell[place][1] * (kCardH + kGapY), kCardW,
-              kCardH);
+  return rect(kGridX + kCell[place][0] * (kCardW + kGapX), kGridY + kCell[place][1] * (kCardH + kGapY), kCardW, kCardH);
 }
 
 // ---- type ----
@@ -257,7 +256,7 @@ void stackAt(toybox::Screen& screen, const BoardModel& m, const int place) {
   cardFace(screen, r, s.card[s.n - 1], isSelected(m, place));
   const int under = s.n - 1;
   if (under > 0) {
-    char n[8];
+    char n[12];
     std::snprintf(n, sizeof(n), "%d", under);
     pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, wall);
   }
@@ -305,8 +304,8 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
   for (int i = 0; i < 4; ++i) at(corners[i][0], corners[i][1], xs[i], ys[i]);
   fillQuad(screen, xs, ys, kBlack);
   constexpr float kEdge = 2.5f;
-  const float inner[4][2] = {{-hw + kEdge, -hh + kEdge}, {hw - kEdge, -hh + kEdge}, {hw - kEdge, hh - kEdge},
-                             {-hw + kEdge, hh - kEdge}};
+  const float inner[4][2] = {
+      {-hw + kEdge, -hh + kEdge}, {hw - kEdge, -hh + kEdge}, {hw - kEdge, hh - kEdge}, {-hw + kEdge, hh - kEdge}};
   for (int i = 0; i < 4; ++i) at(inner[i][0], inner[i][1], xs[i], ys[i]);
   if (!selected) fillQuad(screen, xs, ys, kWhite);
   const int suit = jj::suitOf(id);
@@ -315,8 +314,8 @@ void slantedCard(toybox::Screen& screen, const float cx, const float cy, const i
   const char* rank = jj::rankShort(jj::rankOf(id));
   const int rw = widthOf(screen, rank, Face::Ui);
   at(-hw + 8 + 26, -hh + 6 + 20, x, y);
-  say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), rank, Face::Ui,
-      fui::TextAlign::Left, selected);
+  say(screen, rect(static_cast<int>(x) - 26, static_cast<int>(y) - 20, 60, 40), rank, Face::Ui, fui::TextAlign::Left,
+      selected);
   at(-hw + 8 + rw + 4 + 14, -hh + 7 + 14, x, y);
   icon(screen, rect(static_cast<int>(x) - 14, static_cast<int>(y) - 14, 28, 28), suitArt(suit, false), selected);
 }
@@ -351,14 +350,14 @@ void jokerAt(toybox::Screen& screen, const BoardModel& m) {
     t.stroke(rect(r.x + 5, r.y + 5, r.width - 10, r.height - 10), kBlack, 1, 5);
     icon(screen, rect(r.x, r.y + 8, r.width, r.height - 40), icon_jj_joker_100);
     for (int k = 0; k < g.nJoker; ++k) {
-      cardFace(screen, rect(r.x + 4 + k * 10, r.y + 4 + k * kStep, cw, ch), g.joker[k],
-               isSelected(m, jj::kJoker + k), false);
+      cardFace(screen, rect(r.x + 4 + k * 10, r.y + 4 + k * kStep, cw, ch), g.joker[k], isSelected(m, jj::kJoker + k),
+               false);
     }
   } else {
     slantedCard(screen, r.x + r.width / 2.0f + 22, r.y + r.height / 2.0f + 6, r.width - 40, r.height - 44,
                 g.joker[g.nJoker - 1], isSelected(m, jj::kJoker + g.nJoker - 1));
   }
-  char n[8];
+  char n[14];
   std::snprintf(n, sizeof(n), "%d/3", g.nJoker);
   pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, true);
 }
@@ -371,7 +370,7 @@ void remainderAt(toybox::Screen& screen, const jj::Game& g, const fui::Rect& r) 
   } else {
     dashed(screen, r);
   }
-  char n[8];
+  char n[12];
   std::snprintf(n, sizeof(n), "%d", g.nRemainder);
   pill(screen, r.x + r.width / 2, r.y + r.height - 14, n, false);
 }
@@ -406,7 +405,7 @@ void message(const BoardModel& m, char* out, const int size) {
     const int used = static_cast<int>(std::strlen(side));
     // An ace or a face card says what it is worth: "K (13)".
     const int v = jj::rankOf(static_cast<uint8_t>(id));
-    char worth[8] = "";
+    char worth[15] = "";
     if (v == 1 || v > 10) std::snprintf(worth, sizeof(worth), " (%d)", v);
     std::snprintf(side + used, 48 - used, "%s%s%s", used ? " + " : "", jj::rankShort(v), worth);
   }
@@ -547,8 +546,8 @@ void buildMenu(toybox::Screen& screen, const MenuModel& model) {
     if (i == static_cast<int>(MenuRow::Continue) && !model.canContinue) {
       buttonOff(screen, r, labels[i]);
     } else {
-      const bool loud = i == static_cast<int>(MenuRow::Continue) ||
-                        (i == static_cast<int>(MenuRow::NewGame) && !model.canContinue);
+      const bool loud =
+          i == static_cast<int>(MenuRow::Continue) || (i == static_cast<int>(MenuRow::NewGame) && !model.canContinue);
       button(screen, r, labels[i], ActionMenuRow, loud, i);
     }
     y += 68;
@@ -560,7 +559,7 @@ void buildRules(toybox::Screen& screen, const int page) {
   toybox::absoluteChrome(screen);
   const RulesPage& p = kRules[page < 0 ? 0 : page >= kRulesPages ? kRulesPages - 1 : page];
   sayGrey(screen, rect(kM, 14, 300, 20), "HOW TO PLAY", Face::Button, fui::TextAlign::Left);
-  char n[16];
+  char n[26];
   std::snprintf(n, sizeof(n), "%d / %d", page + 1, kRulesPages);
   say(screen, rect(kW - kM - 100, 14, 100, 20), n, Face::Button, fui::TextAlign::Right);
   say(screen, rect(kM, 46, kW - 2 * kM, 44), p.title, Face::Display, fui::TextAlign::Left);

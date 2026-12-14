@@ -107,7 +107,7 @@ int drawBookLine(const GfxRenderer& renderer, const RecentBook& book, const int 
   // The bar is there even before Reading Stats has a session for the book;
   // the percent only once it knows.
   const int pct = progressOf(book);
-  char percent[8] = "";
+  char percent[13] = "";
   if (pct >= 0) std::snprintf(percent, sizeof(percent), "%d%%", pct);
   constexpr int kBarW = 160;
   constexpr int kGap = 12;
@@ -274,7 +274,7 @@ int drawLeadAndRow(const GfxRenderer& renderer, const std::vector<RecentBook>& b
     // The bar on its own line under the author, its percent beside it as in
     // the Hand layout; the time read under that.
     y += 8;
-    char percent[8];
+    char percent[13];
     std::snprintf(percent, sizeof(percent), "%d%%", pct);
     const int pctW = renderer.getTextWidth(UI_10_FONT_ID, percent);
     deck::drawProgress(renderer, x, y + (smallH - 8) / 2, std::max(40, w - pctW - 12), pct);
@@ -302,7 +302,7 @@ int drawLeadAndRow(const GfxRenderer& renderer, const std::vector<RecentBook>& b
     const int p = progressOf(books[i]);
     if (p >= 0) {
       deck::drawProgress(renderer, card.x, card.y + card.height + 8, card.width, p);
-      char percent[8];
+      char percent[13];
       std::snprintf(percent, sizeof(percent), "%d%%", p);
       renderer.drawText(SMALL_FONT_ID, card.x, card.y + card.height + 20, percent);
     }

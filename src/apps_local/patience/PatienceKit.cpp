@@ -75,8 +75,7 @@ void say(toybox::Screen& screen, const fui::Rect& box, const char* text, const F
 }
 
 // Grey type: black words with every other pixel knocked back to white.
-void sayGrey(toybox::Screen& screen, const fui::Rect& box, const char* text, const Face f,
-             const fui::TextAlign align) {
+void sayGrey(toybox::Screen& screen, const fui::Rect& box, const char* text, const Face f, const fui::TextAlign align) {
   say(screen, box, text, f, align);
   for (int y = box.y; y < box.y + box.height; ++y)
     for (int x = box.x + (y & 1); x < box.x + box.width; x += 2) screen.target().fill(rect(x, y, 1, 1), kWhite);
@@ -144,8 +143,8 @@ void hotspot(toybox::Screen& screen, const fui::Rect& r, const fui::ActionId act
   screen.target().fill(r, kWhite);
 }
 
-void button(toybox::Screen& screen, const fui::Rect& r, const char* label, const fui::ActionId action,
-            const bool solid, const int value) {
+void button(toybox::Screen& screen, const fui::Rect& r, const char* label, const fui::ActionId action, const bool solid,
+            const int value) {
   hotspot(screen, r, action, value);
   screen.target().fill(r, solid ? kBlack : kWhite, 6);
   if (!solid) screen.target().stroke(r, kBlack, 2, 6);
@@ -231,7 +230,9 @@ void cardBack(toybox::Screen& screen, const fui::Rect& r) {
   t.stroke(inner, kBlack, 1, 4);
 }
 
-void cardSlot(toybox::Screen& screen, const fui::Rect& r) { dashed(screen, rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4)); }
+void cardSlot(toybox::Screen& screen, const fui::Rect& r) {
+  dashed(screen, rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4));
+}
 
 void buildMenu(toybox::Screen& screen, const MenuSpec& spec) {
   auto& t = screen.target();
@@ -276,7 +277,7 @@ void buildRules(toybox::Screen& screen, const RulesPage* pages, const int n, int
   page = page < 0 ? 0 : page >= n ? n - 1 : page;
   const RulesPage& p = pages[page];
   sayGrey(screen, rect(kM, 14, 300, 20), "HOW TO PLAY", Face::Button, fui::TextAlign::Left);
-  char num[16];
+  char num[26];
   std::snprintf(num, sizeof(num), "%d / %d", page + 1, n);
   say(screen, rect(kW - kM - 100, 14, 100, 20), num, Face::Button, fui::TextAlign::Right);
   say(screen, rect(kM, 46, kW - 2 * kM, 44), p.title, Face::Display, fui::TextAlign::Left);
@@ -304,11 +305,13 @@ void buildEnding(toybox::Screen& screen, const EndSpec& spec) {
   auto& t = screen.target();
   toybox::absoluteChrome(screen);
   sayGrey(screen, rect(0, 60, kW, 24), spec.kicker, Face::Button);
-  say(screen, rect(kM, 96, kW - 2 * kM, 64), spec.title, fit(screen, spec.title, kW - 2 * kM, {Face::Display, Face::Ui}));
+  say(screen, rect(kM, 96, kW - 2 * kM, 64), spec.title,
+      fit(screen, spec.title, kW - 2 * kM, {Face::Display, Face::Ui}));
   t.fill(rect(60, 176, kW - 120, 2), kBlack);
   if (spec.art) spec.art(screen, rect(kM, 200, kW - 2 * kM, 130));
   if (spec.line) say(screen, rect(0, 344, kW, 26), spec.line, Face::Button);
-  if (spec.body) lines(screen, rect(kM + 20, 390, kW - 2 * kM - 40, 150), spec.body, Face::Button, 30, 5, fui::TextAlign::Center);
+  if (spec.body)
+    lines(screen, rect(kM + 20, 390, kW - 2 * kM - 40, 150), spec.body, Face::Button, 30, 5, fui::TextAlign::Center);
   const int half = (kW - 2 * kM - 10) / 2;
   button(screen, rect(kM, kButtonsY, half, kButtonH), "VIEW TABLE", ActionViewTable, false);
   button(screen, rect(kW - kM - half, kButtonsY, half, kButtonH), "NEW GAME", ActionNewGame);

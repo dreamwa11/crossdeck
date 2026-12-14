@@ -125,7 +125,7 @@ void drawCard(toybox::Screen& screen, const fui::Rect& r, const uint8_t card, co
   auto& target = screen.target();
   target.fill(r, kWhite, kRadius);
   target.stroke(r, kBlack, look.selected ? 5 : 2, kRadius);
-  char value[8];
+  char value[12];
   std::snprintf(value, sizeof(value), "%d", l::valueOf(card));
   if (look.tight) {
     say(screen, rect(r.right() - 3 - 64, r.y + 4, 64, 30), value, Face::Large, fui::TextAlign::Right);
@@ -214,9 +214,9 @@ void headline(toybox::Screen& screen, const char* text) {
 // ---- the table ----------------------------------------------------------------
 
 constexpr int kTopBarH = 58;
-constexpr int kBackdropTop = kTopBarH + 2;   // the cellar, 230 tall
-constexpr int kEdgeY = 266;                  // the table's back edge, at his waist
-constexpr int kWolfBottom = 318;             // his paws rest on the table
+constexpr int kBackdropTop = kTopBarH + 2;  // the cellar, 230 tall
+constexpr int kEdgeY = 266;                 // the table's back edge, at his waist
+constexpr int kWolfBottom = 318;            // his paws rest on the table
 constexpr int kCardW = 86;
 constexpr int kCardH = 124;
 constexpr int kWolfRowY = 326;
@@ -247,7 +247,8 @@ void sortByValue(uint8_t* cards, const int n) {
   for (int i = 1; i < n; ++i) {
     const uint8_t c = cards[i];
     int j = i - 1;
-    while (j >= 0 && (l::valueOf(cards[j]) > l::valueOf(c) || (l::valueOf(cards[j]) == l::valueOf(c) && cards[j] > c))) {
+    while (j >= 0 &&
+           (l::valueOf(cards[j]) > l::valueOf(c) || (l::valueOf(cards[j]) == l::valueOf(c) && cards[j] > c))) {
       cards[j + 1] = cards[j];
       --j;
     }
@@ -387,7 +388,7 @@ void wolfScene(toybox::Screen& screen, const int top, const int tableBottom, con
 constexpr int kDeckY = (kWolfRowY + kYouRowY) / 2;
 
 void piles(toybox::Screen& screen, const l::Match& m) {
-  char line[8];
+  char line[12];
   const fui::Rect deck = rect(kPileX, kDeckY, kPileW, kCardH);
   if (m.deckLen > 0) {
     if (m.deckLen > 1) drawBack(screen, rect(deck.x + 3, deck.y - 3, deck.width, deck.height));
@@ -492,7 +493,8 @@ void messageText(const TableModel& model, char* out, const int size) {
       nextCard(out, size, m, v.move == l::Move::Perfect || v.move == l::Move::Sum);
     }
     if (s.nw == m.wolfLen && (v.move == l::Move::Perfect || v.move == l::Move::Sum)) {
-      const int left = l::sum(m.you, m.youLen) - l::sum(s.p, s.np) + (m.deckLen ? l::valueOf(m.deck[m.deckLen - 1]) : 0);
+      const int left =
+          l::sum(m.you, m.youLen) - l::sum(s.p, s.np) + (m.deckLen ? l::valueOf(m.deck[m.deckLen - 1]) : 0);
       appendf(out, size, " You clear the Wolf for %d.", left);
     }
     return;
@@ -561,8 +563,7 @@ void buildTable(toybox::Screen& screen, const TableModel& model) {
   layoutTable(model, lay);
   // Threads between equal values, in the gap between the rows.
   for (int i = 0; i < lay.links; ++i) {
-    for (int y = kWolfRowY + kCardH + 2; y < kYouRowY - 2; y += 4)
-      target.fill(rect(lay.linkX[i] - 1, y, 3, 2), kBlack);
+    for (int y = kWolfRowY + kCardH + 2; y < kYouRowY - 2; y += 4) target.fill(rect(lay.linkX[i] - 1, y, 3, 2), kBlack);
   }
   // Fades for cards that cannot join the pick.
   const bool picking = model.hints && (model.sel.np > 0 || model.sel.nw > 0);
@@ -570,7 +571,8 @@ void buildTable(toybox::Screen& screen, const TableModel& model) {
   for (int i = lay.n - 1; i >= 0; --i) {
     const Placed& p = lay.cards[i];
     CardLook look;
-    look.selected = p.mine ? selectedIn(model.sel.p, model.sel.np, p.card) : selectedIn(model.sel.w, model.sel.nw, p.card);
+    look.selected =
+        p.mine ? selectedIn(model.sel.p, model.sel.np, p.card) : selectedIn(model.sel.w, model.sel.nw, p.card);
     look.fresh = (m.fresh >> p.card) & 1;
     look.tight = lay.step < 44;
     if (picking && !look.selected) {
@@ -696,7 +698,7 @@ void buildSetup(toybox::Screen& screen, const SetupModel& model) {
   y += 10;
   say(screen, rect(c.x, y, 140, 56), "Play to", Face::Large, fui::TextAlign::Left);
   screen.button(pill("-", ActionTargetDown, false), rect(c.right() - 56 - 120 - 56, y, 56, 56));
-  char t[8];
+  char t[12];
   std::snprintf(t, sizeof(t), "%d", model.target);
   say(screen, rect(c.right() - 56 - 120, y, 120, 56), t, Face::ValueBig);
   screen.button(pill("+", ActionTargetUp, false), rect(c.right() - 56, y, 56, 56));
@@ -728,8 +730,8 @@ void buildTally(toybox::Screen& screen, const l::Match& m) {
   for (int v = 1; v <= top; ++v) {
     const int i = v - 1;
     const fui::Rect r = rect(x0 + (i % perRow) * (bw + gap), 130 + (i / perRow) * (bh + gap), bw, bh);
-    char num[8];
-    char left[12];
+    char num[12];
+    char left[17];
     std::snprintf(num, sizeof(num), "%d", v);
     if (counts[v]) {
       target.fill(r, kWhite, kRadius);
@@ -758,7 +760,8 @@ void buildTally(toybox::Screen& screen, const l::Match& m) {
 void buildConfirm(toybox::Screen& screen) {
   toybox::absoluteChrome(screen);
   title(screen, "Leave this match?");
-  screen.button(pill("Keep playing", ActionKeepPlaying, false), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
+  screen.button(pill("Keep playing", ActionKeepPlaying, false),
+                screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   screen.button(pill("Start a new match", ActionAbandon), screen.takeBottom(toybox::kPillHeight, toybox::kGutter));
   const fui::Rect area = screen.body();
   prose(screen, rect(area.x, area.y + 30, area.width, 60), "The scores of this match will be lost.", Face::Large, 2);
@@ -773,7 +776,8 @@ void endPicture(toybox::Screen& screen, const int top, const bool wolfThere) {
   const int16_t w = screen.device().width;
   const int tableBottom = top + 300;
   wolfScene(screen, top, tableBottom, wolfThere);
-  if (!wolfThere) figure(screen, (w - wolf_hat_ink.w) / 2, tableBottom - 14 - wolf_hat_ink.h, wolf_hat_mask, wolf_hat_ink);
+  if (!wolfThere)
+    figure(screen, (w - wolf_hat_ink.w) / 2, tableBottom - 14 - wolf_hat_ink.h, wolf_hat_mask, wolf_hat_ink);
   screen.target().fill(rect(0, tableBottom, w, 2), kBlack);
 }
 
@@ -796,10 +800,12 @@ void buildHandOver(toybox::Screen& screen, const l::Match& m) {
   scoresLine(screen, 480, m);
   if (m.youTookHand) {
     std::snprintf(line, sizeof(line), "%s",
-                  m.handPoints ? "The points left in your hand go to you." : "An empty hand of your own: clean, but worth nothing.");
+                  m.handPoints ? "The points left in your hand go to you."
+                               : "An empty hand of your own: clean, but worth nothing.");
   } else {
-    std::snprintf(line, sizeof(line), "%s",
-                  m.handPoints <= 6 ? "A cheap fold. The Wolf gets little." : "Every point still in the Wolf's hand is his.");
+    std::snprintf(
+        line, sizeof(line), "%s",
+        m.handPoints <= 6 ? "A cheap fold. The Wolf gets little." : "Every point still in the Wolf's hand is his.");
   }
   const int left = l::kReshuffleEvery - m.since;
   const size_t used = std::strlen(line);
@@ -879,8 +885,8 @@ void lessonTap(toybox::Screen& screen, const fui::Rect& area) {
   // cannot join faded; the bar and the button as they would read.
   const int cw = kCardW, ch = kCardH;
   const int x0 = area.x + (area.width - 3 * cw - 2 * 14) / 2;
-  const uint8_t wolf[3] = {3, 17, 28};   // 4 moon, 8 paw, 9 fang
-  const uint8_t you[2] = {38, 1};        // 9 pine, 2 moon
+  const uint8_t wolf[3] = {3, 17, 28};  // 4 moon, 8 paw, 9 fang
+  const uint8_t you[2] = {38, 1};       // 9 pine, 2 moon
   for (int i = 0; i < 3; ++i) {
     CardLook look;
     look.selected = i == 0;
@@ -943,8 +949,8 @@ void lessonDeck(toybox::Screen& screen, const fui::Rect& area) {
       target.fill(r, kLight, kRadius);
       target.stroke(r, kGrey, 2, kRadius);
     }
-    char num[8];
-    char note[12];
+    char num[12];
+    char note[17];
     std::snprintf(num, sizeof(num), "%d", vals[i]);
     if (left[i]) {
       std::snprintf(note, sizeof(note), "%d LEFT", left[i]);

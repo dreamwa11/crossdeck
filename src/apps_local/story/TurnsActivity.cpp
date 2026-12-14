@@ -231,7 +231,7 @@ void TurnsActivity::render(RenderLock&&) {
       renderer.drawRoundedRect(s, ry, width - 2 * s, h, 2, 8, true);
     }
     // The initiative, in a box of its own.
-    char init[8];
+    char init[12];
     std::snprintf(init, sizeof(init), "%d", e.init);
     renderer.drawLine(s + boxW, ry + 6, s + boxW, ry + h - 6, 2, !now);
     const int iw = renderer.getTextWidth(UI_12_FONT_ID, init, EpdFontFamily::BOLD);

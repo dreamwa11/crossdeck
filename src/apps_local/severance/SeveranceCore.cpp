@@ -241,8 +241,7 @@ void toWaiting(Game& g, int id, const char* why) {
   takeFromGrid(g, id);
   g.card[id].faceUp = true;
   g.waiting.push(id);
-  logLine(g, Kind::Good, "%s %s and waits aside for %s.", lab(g, id), why,
-          g.card[id].red ? "the outie" : "the innie");
+  logLine(g, Kind::Good, "%s %s and waits aside for %s.", lab(g, id), why, g.card[id].red ? "the outie" : "the innie");
 }
 
 int caseyMains(const Game& g, Top* out) {
@@ -340,10 +339,11 @@ void onReveal(Game& g, int id, int i) {
   if (d.wild) {
     char how[96];
     rollGoat(g, id, how, sizeof(how));
-    logLine(g, Kind::Good,
-            "Emile the Goat is revealed in Zone %d. He is worth %d, set by %s, and counts as round or square, whichever "
-            "you choose.",
-            zone, g.card[id].val, how);
+    logLine(
+        g, Kind::Good,
+        "Emile the Goat is revealed in Zone %d. He is worth %d, set by %s, and counts as round or square, whichever "
+        "you choose.",
+        zone, g.card[id].val, how);
     return;
   }
   if (d.type == Type::Num) {
@@ -360,8 +360,8 @@ void onReveal(Game& g, int id, int i) {
     }
     return;
   }
-  logLine(g, d.fx == Fx::Kier || d.fx == Fx::Casey ? Kind::Good : Kind::Bad, "%s is revealed in Zone %d.",
-          cardName(id), zone);
+  logLine(g, d.fx == Fx::Kier || d.fx == Fx::Casey ? Kind::Good : Kind::Bad, "%s is revealed in Zone %d.", cardName(id),
+          zone);
   g.stacks[i].n--;
   g.gone.push(id);
   applySpecial(g, id, i);
@@ -373,8 +373,7 @@ bool revealOne(Game& g) {
   for (int pass = 0; pass < 2; ++pass) {
     for (int i = 0; i < kStacks; ++i) {
       const int c = g.stacks[i].top();
-      if (c != kNone && !g.card[c].faceUp && g.unlocked[zoneOf(i)] &&
-          (pass == 1 || cardDef(c).type != Type::Special)) {
+      if (c != kNone && !g.card[c].faceUp && g.unlocked[zoneOf(i)] && (pass == 1 || cardDef(c).type != Type::Special)) {
         g.card[c].faceUp = true;
         onReveal(g, c, i);
         return true;
@@ -409,7 +408,7 @@ void applySpecial(Game& g, const int id, const int at) {
         std::snprintf(text, sizeof(text), "%s escorts %s out of the grid to wait for %s.", who, lab(g, m),
                       g.card[m].red ? "the outie" : "the innie");
         say(g, id, "Wellness Session", text, Kind::Good);
-        char why[64];
+        char why[67];
         std::snprintf(why, sizeof(why), "is escorted out by %s", who);
         toWaiting(g, m, why);
       } else if (ms) {
@@ -512,8 +511,9 @@ void applySpecial(Game& g, const int id, const int at) {
     }
     case Fx::Jame: {
       Text t(text, sizeof(text));
-      t.add("Helly's Defiance is cancelled for the rest of the quarter, and she cannot be paired until your next "
-            "refined pair.");
+      t.add(
+          "Helly's Defiance is cancelled for the rest of the quarter, and she cannot be paired until your next "
+          "refined pair.");
       const bool m = g.seenMilchick;
       const bool c = g.seenCobel;
       if (m || c) {
@@ -580,16 +580,18 @@ void applySpecial(Game& g, const int id, const int at) {
         // Never the only number card on the grid: that would leave nothing to refine with.
         if (nn + (g.blocked != kNone ? 1 : 0) >= 2 && nn) {
           const Top o = tops[g.rng.below(nn)];
-          std::snprintf(text, sizeof(text), "Nobody is paired, so Cobel blocks %s in Zone %d until your next refined pair.",
-                        lab(g, o.c), zoneOf(o.i) + 1);
+          std::snprintf(text, sizeof(text),
+                        "Nobody is paired, so Cobel blocks %s in Zone %d until your next refined pair.", lab(g, o.c),
+                        zoneOf(o.i) + 1);
           say(g, id, "Kier, Chosen One, Kier!", text, Kind::Bad);
           g.blocked = static_cast<int8_t>(o.c);
         } else if (nn) {
           say(g, id, "Kier, Chosen One, Kier!",
-              "Nobody is paired, and Cobel will not block the only numerical card on the grid. No effect.", Kind::Plain);
-        } else {
-          say(g, id, "Kier, Chosen One, Kier!", "Cobel finds no pair to split and no numerical card to block. No effect.",
+              "Nobody is paired, and Cobel will not block the only numerical card on the grid. No effect.",
               Kind::Plain);
+        } else {
+          say(g, id, "Kier, Chosen One, Kier!",
+              "Cobel finds no pair to split and no numerical card to block. No effect.", Kind::Plain);
         }
         return;
       }
@@ -662,9 +664,10 @@ void reshuffle(Game& g) {
   }
   char text[kLogLen];
   Text t(text, sizeof(text));
-  t.add("The draw pile ran out while Zone 3 still hides cards, so its %d used cards, Gemma among them, are reshuffled "
-        "and used once more.",
-        n);
+  t.add(
+      "The draw pile ran out while Zone 3 still hides cards, so its %d used cards, Gemma among them, are reshuffled "
+      "and used once more.",
+      n);
   if (cobelStays) t.add(" Cobel stays on the card she blocks.");
   if (!g.hallPass)
     t.add(" After your next refined pair, main characters get the Hall Pass and exit their stacks when they appear.");
@@ -698,7 +701,8 @@ void drawOne(Game& g, const int dieter) {
     } else {
       bool dieterHeld = false;
       for (int k = 0; k < g.hand.n; ++k) dieterHeld |= g.card[g.hand.c[k]].keep;
-      logLine(g, Kind::Plain, "You drew %s.%s%s", lab(g, c), dieterHeld ? " It can be used together with Dieter's cards." : "",
+      logLine(g, Kind::Plain, "You drew %s.%s%s", lab(g, c),
+              dieterHeld ? " It can be used together with Dieter's cards." : "",
               wasteDepth(g) > 1 ? " It goes on top of your earlier draws." : "");
     }
     return;
@@ -977,7 +981,8 @@ void newGame(Game& g, const uint32_t seed, const bool lenient) {
   uint8_t draw[kCards];
   int nd = 0;
   for (int id = kAdminNums; id < kMains; ++id) draw[nd++] = static_cast<uint8_t>(id);
-  for (const int id : {kDieter, kGemma, kGraner, kMilchick, kCobel, kReghabi, kJame}) draw[nd++] = static_cast<uint8_t>(id);
+  for (const int id : {kDieter, kGemma, kGraner, kMilchick, kCobel, kReghabi, kJame})
+    draw[nd++] = static_cast<uint8_t>(id);
   shuffle(g, draw, nd);
   for (int k = 0; k < nd; ++k) g.draw.push(draw[k]);
   uint8_t rest[kCards];
@@ -1377,17 +1382,21 @@ void pendingText(const Game& g, char* title, const int titleSize, char* text, co
       return;
     case Pend::CaseyNum:
       std::snprintf(title, titleSize, "Wellness Session");
-      std::snprintf(text, textSize, "No unmatched character is on the grid. Tap one numerical card for %s to move away, then Confirm. Or Skip.",
-                    cardName(p.who));
+      std::snprintf(
+          text, textSize,
+          "No unmatched character is on the grid. Tap one numerical card for %s to move away, then Confirm. Or Skip.",
+          cardName(p.who));
       return;
     case Pend::Reghabi:
       std::snprintf(title, titleSize, "Reintegration");
       if (p.max == 2) {
         std::snprintf(text, textSize,
-                      "Tap up to two stacks. Reghabi frees any hidden match of a revealed main character. Then Confirm, or Skip.");
+                      "Tap up to two stacks. Reghabi frees any hidden match of a revealed main character. Then "
+                      "Confirm, or Skip.");
       } else {
         std::snprintf(text, textSize,
-                      "No main character is revealed. Tap up to four stacks; Reghabi frees the first hidden one she finds. Then Confirm, or Skip.");
+                      "No main character is revealed. Tap up to four stacks; Reghabi frees the first hidden one she "
+                      "finds. Then Confirm, or Skip.");
       }
       return;
     case Pend::None:
@@ -1490,7 +1499,7 @@ int serialize(const Game& g, char* out, const int size) {
   w.num(g.nLog);
   w.line("");
   for (int k = 0; k < g.nLog; ++k) {
-    char head[16];
+    char head[24];
     std::snprintf(head, sizeof(head), "%u %d ", g.log[k].turn, static_cast<int>(g.log[k].kind));
     if (!w.ok) break;
     const int x = std::snprintf(out + w.n, size - w.n, "%s%s\n", head, g.log[k].text);
@@ -1541,7 +1550,8 @@ bool parse(const char* in, Game& out) {
     g.card[id].keep = b & 4;
   }
   for (int i = 0; i < kStacks; ++i) g.stacks[i].n = static_cast<uint8_t>(r.list(g.stacks[i].c, kStackCap));
-  for (List* l : {&g.draw, &g.hand, &g.waiting, &g.gone, &g.lastPair}) l->n = static_cast<uint8_t>(r.list(l->c, kCards));
+  for (List* l : {&g.draw, &g.hand, &g.waiting, &g.gone, &g.lastPair})
+    l->n = static_cast<uint8_t>(r.list(l->c, kCards));
   g.nPaired = static_cast<uint8_t>(r.num(0, kChars));
   for (int p = 0; p < g.nPaired; ++p) {
     g.paired[p].ch = static_cast<uint8_t>(r.num(0, kChars - 1));
