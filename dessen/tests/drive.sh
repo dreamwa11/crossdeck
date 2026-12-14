@@ -92,6 +92,65 @@ cards() {
   done
 }
 
+hp() {
+  value() { last "counter .*\| $2\$" <<< "$1" | sed -E 's/.*value=(-?[0-9]+).*/\1/'; }
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out
+    out=$(run "$size" buttons "")
+    check "$size: a fresh counter is You at 20" test "$(value "$out" You)" = 20
+    check "$size: with no changes, the line says so" has "$out" "^text .*No changes yet\.$"
+    check "$size: only one counter" bash -c "! grep -q 'counter .*| Foe' <<< \"\$1\"" _ "$out"
+
+    out=$(run "$size" buttons "c")
+    check "$size: Confirm on the first key takes one" test "$(value "$out" You)" = 19
+    out=$(run "$size" buttons "")
+    check "$size: and it is saved" test "$(value "$out" You)" = 19
+    check "$size: the change shows on the line" has "$out" "^text .*Changes: -1$"
+
+    # Touch: the keys and the start, where they are described.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| \+5 You');")
+    check "$size: a tap on +5 adds five" test "$(value "$out" You)" = 24
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Start 20');")
+    check "$size: a tap on Start moves it to the next usual value, and starts there" \
+      test "$(value "$out" You)" = 21
+    check "$size: the button shows it" has "$out" "button \| Start 21"
+
+    # Renaming: a tap on the name, then the text the keyboard returns.
+    out=$(run "$size" touch "t$(centre "$out" 'text role=name \| You');Goblin Chieftain
+")
+    check "$size: a tap on the name renames it" has "$(last 'counter' <<< "$out")" "\| Goblin Chieftain$"
+    out=$(run "$size" touch "t$(centre "$out" 'text role=name \| Goblin Chieftain');")
+    check "$size: a cancelled rename keeps the name" has "$(last 'counter' <<< "$out")" "\| Goblin Chieftain$"
+    out=$(run "$size" touch "t$(centre "$out" 'text role=name \| Goblin Chieftain');
+")
+    check "$size: an empty name brings the default back" has "$(last 'counter' <<< "$out")" "\| You$"
+
+    # More counters, each with its own Reset; then back to one.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Add Foe');")
+    check "$size: Add Foe shows a second counter" test "$(value "$out" Foe)" = 20
+    out=$(run "$size" touch "t$(centre "$out" 'button \| -5 Foe');t$(centre "$out" 'button \| Add Foe');")
+    check "$size: a foe takes its own hits" test "$(value "$out" Foe)" = 15
+    check "$size: and a third counter comes" test "$(value "$out" "Foe 2")" = 20
+    check "$size: the bar then offers one counter" has "$out" "button \| One Counter"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Reset Foe$');")
+    check "$size: a counter's own Reset puts the foe back to 20" test "$(value "$out" Foe)" = 20
+    check "$size: and leaves You alone" test "$(value "$out" You)" = 21
+    out=$(run "$size" touch "t$(centre "$out" 'button \| One Counter');")
+    check "$size: One Counter goes back to one" bash -c "! grep -q 'counter .*| Foe' <<< \"\$(tail -12 <<< \"\$1\")\"" _ "$out"
+
+    # Reset in the bar: every counter to its start.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Reset$');")
+    check "$size: Reset puts You back to its start" test "$(value "$out" You)" = 21
+    check "$size: and clears the changes" has "$out" "^text .*No changes yet\.$"
+  done
+
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

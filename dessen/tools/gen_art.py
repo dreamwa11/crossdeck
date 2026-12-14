@@ -9,6 +9,11 @@ DSN_BITMAP_MASK (a clear bit is ink, rows MSB first, padded to a byte).
 
     gen_art.py <out.h> <icon name>...      write the header
     gen_art.py --check <out.h> <name>...   exit 1 if it is not what it would write
+
+An item `font:<face>:<chars>` takes those characters' glyphs from CrossDeck's
+font src/apps_local/ui/fonts/<face>.h instead (1-bit, as fontconvert.py
+packs them: rows run on without padding, a set bit is ink), unpacked into
+the same mask format, with their advance and offsets for laying them out.
 """
 import os
 import re
@@ -16,6 +21,39 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "..", "..", "src", "apps_local", "tabletop", "TabletopArt.h")
+FONTS = os.path.join(HERE, "..", "..", "src", "apps_local", "ui", "fonts")
+
+
+def glyphs(face, chars):
+    """[(char, w, h, advance in 1/16 px, left, top, mask bytes)] from a font."""
+    text = open(os.path.join(FONTS, face + ".h"), encoding="utf-8").read()
+    if "mode: 1-bit" not in text:
+        sys.exit(f"gen_art.py: {face} is not a 1-bit font")
+    blob = re.search(rf"static const uint8_t {face}Bitmaps\[\d+\] = \{{([^}}]*)\}};", text)
+    data = bytes(int(b, 16) for b in re.findall(r"0x[0-9A-Fa-f]{2}", blob.group(1)))
+    table = {}
+    for m in re.finditer(r"\{ *(\d+), *(\d+), *(\d+), *(-?\d+), *(-?\d+), *(\d+), *(\d+) *\}, // (.+)", text):
+        name = m.group(8).strip()
+        ch = " " if name == "U+0020" else name
+        if len(ch) == 1 and ch not in table:
+            table[ch] = tuple(int(m.group(i)) for i in range(1, 8))
+    out = []
+    for ch in chars:
+        if ch not in table:
+            sys.exit(f"gen_art.py: no glyph {ch!r} in {face}")
+        w, h, adv, left, top, length, offset = table[ch]
+        stride = (w + 7) // 8
+        rows = bytearray(b"\xff" * stride * h)  # paper
+        for y in range(h):
+            for x in range(w):
+                bit = y * w + x
+                if data[offset + bit // 8] & (0x80 >> (bit % 8)):
+                    rows[y * stride + x // 8] &= ~(0x80 >> (x % 8)) & 0xFF
+        out.append((ch, w, h, adv, left, top, bytes(rows)))
+    return out
+
+
+GLYPH_NAMES = {"-": "minus", "+": "plus", " ": "space"}
 
 
 def icons():
@@ -40,7 +78,40 @@ def render(out_path, names):
         "// clang-format off",
     ]
     total = 0
+    if any(n.startswith("font:") for n in names):
+        lines += [
+            "#ifndef ART_GLYPH_DEFINED",
+            "#define ART_GLYPH_DEFINED",
+            "// One glyph: its bitmap's size, the advance in 1/16 px, and where its",
+            "// top left sits from the pen (left across, top up from the baseline).",
+            "typedef struct {",
+            "  char ch;",
+            "  uint8_t w, h;",
+            "  uint16_t advance16;",
+            "  int16_t left, top;",
+            "  const uint8_t* bits;",
+            "} art_glyph;",
+            "#endif",
+            "",
+        ]
     for name in names:
+        if name.startswith("font:"):
+            _, face, chars = name.split(":", 2)
+            entries = []
+            for ch, w, h, adv, left, top, rows in glyphs(face, chars):
+                ident = f"art_{face}_{GLYPH_NAMES.get(ch, ch)}"
+                hexes = [f"0x{b:02X}" for b in rows]
+                lines.append(f"static const uint8_t {ident}[{len(rows)}] = {{")
+                lines += [f"    {', '.join(hexes[i:i + 16])}," for i in range(0, len(hexes), 16)]
+                lines.append("};")
+                entries.append(f"    {{'{ch}', {w}, {h}, {adv}, {left}, {top}, {ident}}},")
+                total += len(rows)
+            lines.append(f"#define ART_{face.upper()}_GLYPHS {len(entries)}")
+            lines.append(f"static const art_glyph art_{face}[{len(entries)}] = {{")
+            lines += entries
+            lines.append("};")
+            lines.append("")
+            continue
         if name not in bits or name not in sizes:
             sys.exit(f"gen_art.py: no icon {name} in TabletopArt.h")
         w, h = sizes[name]

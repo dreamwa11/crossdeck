@@ -7,7 +7,7 @@ FREEINK_SDK ?= $(DESSEN)/../freeink-sdk
 RISCV ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf- || \
                  echo $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-)
 
-APPS = cards
+APPS = cards hp
 SDK = $(DESSEN)/sdk
 APPFLAGS = -march=rv32im -mabi=ilp32 -Os -ffreestanding -nostdlib -mno-relax \
            -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -I$(SDK) -Iapps \
@@ -22,6 +22,8 @@ ART_cards = icon_tt_spades_96 icon_tt_hearts_96 icon_tt_diamonds_96 icon_tt_club
             icon_tt_spades_40 icon_tt_hearts_40 icon_tt_diamonds_40 icon_tt_clubs_40 \
             icon_tt_spades_24 icon_tt_hearts_24 icon_tt_diamonds_24 icon_tt_clubs_24 \
             icon_tt_joker_220 icon_tt_joker_40 icon_tt_back0_224x318 icon_tt_back1_224x318
+
+ART_hp = font:toybox_64:0123456789- font:toybox_44:0123456789-+ font:toybox_30:15-+
 
 .PHONY: all test shots sd clean runner art
 all: $(APPS:%=build/%.bin)
@@ -38,6 +40,7 @@ build/test_%: tests/test_%.cpp apps/%_core.h $(TABLETOP_SRC)
 
 art:
 	python3 tools/gen_art.py apps/cards_art.h $(ART_cards)
+	python3 tools/gen_art.py apps/hp_art.h $(ART_hp)
 
 runner:
 	$(MAKE) -C $(DESSEN) build/dessen FREEINK_SDK=$(abspath $(FREEINK_SDK)) RISCV=$(RISCV)
@@ -46,6 +49,7 @@ runner:
 # in the desktop runner, on a buttons board and a touch board.
 test: $(APPS:%=build/test_%) $(APPS:%=build/%.bin) runner
 	python3 tools/gen_art.py --check apps/cards_art.h $(ART_cards)
+	python3 tools/gen_art.py --check apps/hp_art.h $(ART_hp)
 	@for a in $(APPS); do build/test_$$a || exit 1; done
 	@for a in $(APPS); do ./tests/drive.sh $(RUNNER) $$a || exit 1; done
 

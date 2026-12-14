@@ -15,7 +15,8 @@ trap 'rm -rf "$FS"' EXIT
 # folder, which exists because the app is in it.
 mkdir -p "$FS/app"
 
-# state name, seed, keys on stdin (c confirm, n next, p prev, t<x>,<y>; tap).
+# state name, seed, keys on stdin (c confirm, n next, p prev, t<x>,<y>; tap;
+# | ends a line of text typed into a text-input prompt).
 case $APP in
   cards)
     STATES=(
@@ -24,6 +25,16 @@ case $APP in
       "joker 78 nncnccc"
       "empty 3 $(printf 'c%.0s' $(seq 1 52))"
     ) ;;
+  hp)
+    # Focus order: per counter -1, +1, -5, +5, name, start (and its own Reset
+    # with several); then the bar's counters button and Reset.
+    STATES=(
+      "fresh 1 "
+      "hits 1 ccnncnc"
+      "two 1 ppc"
+      "three 1 ppcnnnnnnnnc"
+      "renamed 1 nnnncGoblin Chieftain|"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 
@@ -31,7 +42,7 @@ for size in 480x800 800x480 1448x1072; do
   for state in "${STATES[@]}"; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
-    printf '%s' "${keys:-}" | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
+    printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
       DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
   done
 done
