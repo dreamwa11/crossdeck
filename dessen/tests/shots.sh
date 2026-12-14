@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Pictures of an app's screens in the desktop runner, with FreeInk's own
+# framebuffer and fonts, at the three sizes Dessen's screen tests use:
+# build/shots/<app>-<state>-<size>.png. Look at them after a change.
+#
+#   tests/shots.sh <runner> <app>
+set -euo pipefail
+RUNNER=$1 APP=$2
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+OUT=$HERE/build/shots
+mkdir -p "$OUT"
+FS=$(mktemp -d)
+trap 'rm -rf "$FS"' EXIT
+# The app's own folder: /app on the desktop. On a device it is the plugin's
+# folder, which exists because the app is in it.
+mkdir -p "$FS/app"
+
+# state name, seed, keys on stdin (c confirm, n next, p prev, t<x>,<y>; tap).
+case $APP in
+  cards)
+    STATES=(
+      "back 3 "
+      "drawn 3 cccccc"
+      "joker 78 nncnccc"
+      "empty 3 $(printf 'c%.0s' $(seq 1 52))"
+    ) ;;
+  *) echo "shots.sh: no states for $APP"; exit 1 ;;
+esac
+
+for size in 480x800 800x480 1448x1072; do
+  for state in "${STATES[@]}"; do
+    read -r name seed keys <<< "$state"
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    printf '%s' "${keys:-}" | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
+      DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
+  done
+done
+echo "shots: $(ls "$OUT"/$APP-*.png | wc -l) pictures in build/shots/"

@@ -1,0 +1,49 @@
+# CrossDeck tools as Dessen apps
+
+CrossDeck's Tabletop tools, ported to [Dessen](https://github.com/Free-Ink/dessen):
+small sandboxed apps that run inside a CrossPoint firmware built with Dessen
+support, launched from its Plugins menu instead of being built into the
+firmware. One `app.bin` runs on every board.
+
+| App | What it is |
+| --- | --- |
+| Cards | A deck of playing cards: draw, the last five draws in a strip, shuffle, jokers in or out. Saved between launches. |
+
+Hit Points, Oracle and Dice are to follow.
+
+Each app keeps CrossDeck's behaviour and follows Dessen's screen standards
+(a bar, the content, one primary button). Cards deals exactly what CrossDeck's
+Cards deals from the same seed; `tests/test_cards.cpp` checks that against
+CrossDeck's own code.
+
+## Putting one on a device
+
+Download `dessen-plugins` from the latest run of the **Dessen apps** workflow
+(or `make sd` here), and copy its folders into `/plugins/` on the SD card. The
+firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
+`feat/dessen-apps` branch); CrossDeck's own firmware is not. Then
+**Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
+
+## Building and testing
+
+Needs a Dessen checkout with a FreeInk SDK checkout beside it, and an RV32 GCC
+(Ubuntu: `apt install gcc-riscv64-unknown-elf`).
+
+```sh
+make test     # unit tests, then every screen driven in Dessen's desktop runner
+make shots    # pictures of every screen at 480x800, 800x480 and 1448x1072, in build/shots/
+make sd       # build/sd/plugins/<app>/, ready for the card
+```
+
+`DESSEN=` and `FREEINK_SDK=` point at the checkouts (default `../../dessen`
+and the SDK beside it). CI pins both to the commits these apps were tested
+against (`.github/workflows/dessen.yml`): Dessen's call list is pre-release.
+
+Nothing here has run on a device yet.
+
+## Layout
+
+- `apps/<app>.c` the app; `apps/<app>_core.h` its logic, plain C with no Dessen
+  calls; `apps/<app>.json` its manifest.
+- `tests/test_<app>.cpp` unit tests for the logic, `tests/drive.sh` the runner
+  drive, `tests/shots.sh` the pictures.

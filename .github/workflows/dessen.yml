@@ -1,0 +1,59 @@
+# CrossDeck's Tabletop tools as Dessen apps (dessen/): their unit tests, a
+# drive through every screen in Dessen's desktop runner, and the SD-card
+# folders as a downloadable artifact.
+name: Dessen apps
+
+on:
+  push:
+    branches: [main, "qa/**"]
+    paths: ["dessen/**", "src/apps_local/tabletop/**", ".github/workflows/dessen.yml"]
+  pull_request:
+    paths: ["dessen/**", "src/apps_local/tabletop/**", ".github/workflows/dessen.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      # Dessen's call list is pre-release and changes without notice, so the
+      # runtime and the SDK are pinned to what these apps were last tested
+      # against. Move both together, then run `make test` and look at `make shots`.
+      DESSEN_REF: 3c16403eb095f2bf756d2f0d3d51e08e01738751
+      FREEINK_REF: f588436f25c226d4d9e9de53ab042d1871a885ac
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: crossdeck
+      - uses: actions/checkout@v4
+        with:
+          repository: Free-Ink/dessen
+          ref: ${{ env.DESSEN_REF }}
+          path: dessen-runtime
+      - uses: actions/checkout@v4
+        with:
+          repository: Free-Ink/freeink-sdk
+          ref: ${{ env.FREEINK_REF }}
+          path: freeink-sdk
+
+      - name: Install the toolchains
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends gcc-riscv64-unknown-elf libssl-dev zlib1g-dev
+
+      - name: Test
+        working-directory: crossdeck/dessen
+        run: make test DESSEN=$GITHUB_WORKSPACE/dessen-runtime FREEINK_SDK=$GITHUB_WORKSPACE/freeink-sdk
+
+      - name: Screens and SD folders
+        working-directory: crossdeck/dessen
+        run: |
+          make shots sd DESSEN=$GITHUB_WORKSPACE/dessen-runtime FREEINK_SDK=$GITHUB_WORKSPACE/freeink-sdk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dessen-plugins
+          path: crossdeck/dessen/build/sd/plugins/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dessen-screens
+          path: crossdeck/dessen/build/shots/

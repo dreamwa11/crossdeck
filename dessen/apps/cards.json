@@ -1,0 +1,7 @@
+{
+  "title": "Cards",
+  "description": "A deck of playing cards: draw, shuffle, jokers",
+  "id": "io.github.dreamwa11.crossdeck.cards",
+  "version": "1.0.0",
+  "website": "https://github.com/dreamwa11/crossdeck"
+}
