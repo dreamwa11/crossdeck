@@ -39,7 +39,10 @@ C library by `tests/test_libc.cpp`.
 Download `dessen-plugins` from the latest run of the **Dessen apps** workflow
 (or `make sd` here), and copy its folders into `/plugins/` on the SD card. The
 firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
-`feat/dessen-apps` branch); CrossDeck's own firmware is not. Then
+`feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint's
+maintainers plan to merge Dessen once 2.1 is released; until then it takes a
+build of that branch. The Oracle shows only on a board with PSRAM (the X4 Pro,
+the Sticky, the PaperMono), not on the original X4. Then
 **Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
 
 ## Building and testing
