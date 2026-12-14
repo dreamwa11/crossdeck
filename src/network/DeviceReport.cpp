@@ -52,7 +52,10 @@ char id[kIdLen + 1] = {};
 char report[kMaxReportBytes + 1];
 char scratch[kStateSize];
 
-bool enabled() { return SETTINGS.deviceReport != 0; }
+// FORK CHANGE (CrossDeck): always off. The reporting zone (kOwnZone) is CrossPlay's, so a
+// CrossDeck device would send its id and crash traces to servers this fork
+// does not run. The setting row is hidden in SettingsList.cpp.
+bool enabled() { return false; }
 
 void save() {
   const size_t n = formatState(state, scratch, sizeof(scratch));

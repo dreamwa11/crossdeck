@@ -237,10 +237,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            "removeReadBooksFromRecents", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_MOVE_FINISHED_TO_READ, &CrossPointSettings::moveFinishedToReadFolder,
                            "moveFinishedToReadFolder", StrId::STR_CAT_SYSTEM));
-  // The stored key keeps the heartbeat-era name on purpose: a device
-  // whose owner turned that off must not come back on under a new key.
-  emit(SettingInfo::Toggle(StrId::STR_DEVICE_REPORT, &CrossPointSettings::deviceReport, "heartbeat",
-                           StrId::STR_CAT_SYSTEM));
+  // FORK CHANGE (CrossDeck): no Device report row. Reporting is always off here (see
+  // enabled() in src/network/DeviceReport.cpp), so a toggle would do nothing.
   // Placed last by SettingsActivity, after the action rows, not by this
   // declaration order: it is the one setting that opens the device to
   // the network, so it should not sit next to a reading preference.

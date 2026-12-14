@@ -426,7 +426,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // requests the device was making anyway; it never makes one to report. On
   // by default and off means nothing is added and nothing is recorded; see
   // src/network/DeviceReport.h.
-  uint8_t deviceReport = 1;
+  // FORK CHANGE (CrossDeck): off, and DeviceReport.cpp ignores it; see enabled() there.
+  uint8_t deviceReport = 0;
   // Show US-centric questions in Trivia (0 = hidden, 1 = shown). The pack ships
   // international by default -- the levels are calibrated for an international
   // table -- and this opts a US player back into the US-centric questions,
