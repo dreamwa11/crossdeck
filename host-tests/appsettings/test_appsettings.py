@@ -160,7 +160,12 @@ for b in builders:
 check(len(rows) >= 30, f"only found {len(rows)} categorised rows; the parser has drifted")
 
 APPS_DIR = "src/apps_local"
-apps = sorted(d for d in os.listdir(APPS_DIR) if os.path.isdir(os.path.join(APPS_DIR, d)))
+# FORK CHANGE (CrossDeck): ui/ is the toybox every game draws through, not an
+# app, so a setting only it reads (the result light, gameLightFx) is one for
+# every game and belongs in the device's Settings.
+SHARED = {"ui"}
+apps = sorted(d for d in os.listdir(APPS_DIR)
+              if os.path.isdir(os.path.join(APPS_DIR, d)) and d not in SHARED)
 check(len(apps) > 10, f"only found {len(apps)} apps under {APPS_DIR}; the sweep would be vacuous")
 
 

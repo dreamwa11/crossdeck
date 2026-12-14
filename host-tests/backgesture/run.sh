@@ -174,6 +174,70 @@ def reachable_back(body):
     return gate is None
 
 
+def inherited_back(path, text):
+    """An activity that defines no frame-path function of its own runs its base
+    class's. FORK CHANGE (CrossDeck): Pyramid (PatienceActivity) and the Home
+    row (UiListActivity) are such, and their Back is the base's. Followed one
+    level, through the header's `: public Base`, to Base.cpp anywhere in src/."""
+    if any(on_frame_path(n) for n, _ in functions(text)):
+        return False
+    header = path[:-len('.cpp')] + '.h'
+    if not os.path.exists(header):
+        return False
+    m = re.search(r':\s*public\s+(\w+)', open(header, encoding='utf-8').read())
+    if not m:
+        return False
+    src = path[:path.rfind(os.sep + 'src' + os.sep) + len(os.sep + 'src')] if (os.sep + 'src' + os.sep) in path else None
+    if not src:
+        return False
+    for dirpath, _dirs, files in os.walk(src):
+        if m.group(1) + '.cpp' in files:
+            base = open(os.path.join(dirpath, m.group(1) + '.cpp'), encoding='utf-8').read()
+            fns = dict(functions(base))
+            readers = {n for n, b in fns.items() if BACK_READ.search(b)}
+            for n, b in fns.items():
+                if not on_frame_path(n):
+                    continue
+                if reachable_back(b):
+                    return True
+                # One call deep, within the base: loop() -> handleButtons().
+                gate = TAP_GATE.search(b)
+                head = b[:gate.start()] if gate else b
+                if any(re.search(r'\b' + r + r'\s*\(', head) for r in readers):
+                    return True
+            return False
+    return False
+
+
+# What a sideways swipe must not do: leave the screen, which makes it Back.
+EXIT = re.compile(r'\b(leave|goHome|goBack|finish|closeApp)\s*\(')
+
+
+def leaves_on_sideways(body):
+    """Does any horizontal swipe comparison in `body` lead straight to an exit?
+
+    Read from the comparison to the end of the statement it guards: the
+    condition's closing paren, then either a braced block or one statement.
+    """
+    for m in SIDEWAYS.finditer(body):
+        rest = body[m.end():]
+        brace, semi = rest.find('{'), rest.find(';')
+        if brace != -1 and (semi == -1 or brace < semi):
+            depth, i = 0, brace
+            while i < len(rest):
+                depth += rest[i] == '{'
+                depth -= rest[i] == '}'
+                if depth == 0:
+                    break
+                i += 1
+            guarded = rest[brace:i + 1]
+        else:
+            guarded = rest[:semi + 1]
+        if EXIT.search(guarded):
+            return True
+    return False
+
+
 def offenders(tree):
     """Activities under `tree` with no Button::Back read a swipe can reach."""
     missing, sideways = [], []
@@ -187,10 +251,19 @@ def offenders(tree):
             text = open(path, encoding='utf-8').read()
             rel = os.path.relpath(path, tree)
             if not any(on_frame_path(n) and reachable_back(b)
-                       for n, b in functions(text)):
+                       for n, b in functions(text)) and not inherited_back(path, text):
                 missing.append(rel)
             for n, b in functions(text):
-                if SIDEWAYS.search(b):
+                side = SIDEWAYS.search(b)
+                # FORK CHANGE (CrossDeck): a mid-screen sideways swipe that
+                # pages is allowed (MappedInputManager keeps it for exactly
+                # that) when the same function has already read Back and
+                # returned: the left-edge swipe is then always Back, never
+                # also a page turn. Without that Back read first, it is a
+                # second Back and still fails.
+                back = BACK_READ.search(b)
+                if side and not (back and back.start() < side.start()
+                                 and not leaves_on_sideways(b)):
                     sideways.append('%s (%s)' % (rel, n))
     return missing, sideways
 
