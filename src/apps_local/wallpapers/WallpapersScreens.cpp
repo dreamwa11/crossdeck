@@ -831,8 +831,7 @@ constexpr const char* kLiveRevokeFoot = "BACK KEEPS THEM";
 // The first version of this sentence was four lines and arrived as "...means a
 // new", with the clause about how to undo it missing: the fact a person most
 // needs before pressing REMOVE was the fact that fell off.
-constexpr const char* kLiveRevokeWhy =
-    "They stop being able to send. Nobody tells them, and coming back needs a new code.";
+constexpr const char* kLiveRevokeWhy = "Silently cut off. Coming back takes a new code.";
 
 // QrUtils pins version 4 for every payload under 114 bytes, so this screen's
 // code is 33 modules whatever the link says. A side that is a whole multiple of
@@ -1445,15 +1444,37 @@ void buildLiveRevoke(toybox::Screen& screen, const RevokeModel& model) {
   const int16_t dateW = dated ? screen.target().measureText(dateCut.font, model.since, dateCut).width : 0;
   const int16_t sinceW =
       dated ? static_cast<int16_t>((labelW > dateW ? labelW : dateW) + toybox::kMargin) : static_cast<int16_t>(0);
-  drawFitted(screen, fui::makeRect(body.x, body.y, static_cast<int16_t>(body.width - sinceW), headH), model.who,
-             liveCut(screen, kLiveAddressSlot, fui::TextAlign::Left));
-  if (sinceW > 0) {
+  // FORK CHANGE (CrossDeck): its title face is wider than CrossPlay's, and a
+  // phone's usual name no longer fits beside the column. Then the name takes
+  // the whole row at its own cut and "Added <date>" goes on a line under it:
+  // the name is what this screen is for, and the prose box below shrinks by
+  // one small line rather than the name by a cut.
+  const fui::TextStyle whoCut = liveCut(screen, kLiveAddressSlot, fui::TextAlign::Left);
+  const int16_t small = screen.target().lineHeight(fui::FONT_SLOT_SMALL);
+  const bool besideFits =
+      sinceW == 0 || screen.target().measureText(whoCut.font, model.who, whoCut).width <= body.width - sinceW;
+  int16_t underH = 0;
+  if (besideFits) {
+    drawFitted(screen, fui::makeRect(body.x, body.y, static_cast<int16_t>(body.width - sinceW), headH), model.who,
+               whoCut);
+  } else {
+    drawFitted(screen, fui::makeRect(body.x, body.y, body.width, headH), model.who, whoCut);
+    const fui::TextStyle under = liveCut(screen, fui::FONT_SLOT_SMALL, fui::TextAlign::Left);
+    const int16_t underY = static_cast<int16_t>(body.y + headH);
+    const int16_t space = screen.target().measureText(under.font, " ", under).width;
+    drawFitted(screen, fui::makeRect(body.x, underY, labelW, small), kLiveAddedLabel, under);
+    drawFitted(screen,
+               fui::makeRect(static_cast<int16_t>(body.x + labelW + space), underY,
+                             static_cast<int16_t>(body.width - labelW - space), small),
+               model.since, under);
+    underH = small;
+  }
+  if (sinceW > 0 && besideFits) {
     // ADDED over the date, both in the column. The list's rows cannot carry
     // this word -- four copies of it over a list whose point is brevity -- so
     // this is the one place on the device that says what a bare date beside a
     // name means. Without it somewhere it reads as when that phone last SENT,
     // which is a different fact and the one somebody would act on.
-    const int16_t small = screen.target().lineHeight(fui::FONT_SLOT_SMALL);
     const int16_t columnX = static_cast<int16_t>(body.right() - sinceW);
     const int16_t stackY = static_cast<int16_t>(body.y + (headH - small * 2) / 2);
     drawFitted(screen, fui::makeRect(columnX, stackY > body.y ? stackY : body.y, sinceW, small), kLiveAddedLabel,
@@ -1462,7 +1483,8 @@ void buildLiveRevoke(toybox::Screen& screen, const RevokeModel& model) {
                fui::makeRect(columnX, static_cast<int16_t>((stackY > body.y ? stackY : body.y) + small), sinceW, small),
                model.since, dateCut);
   }
-  const int16_t y = static_cast<int16_t>(body.y + headH + toybox::kGutter);
+  // Under a stacked date, the date line is the separation; no gutter on top.
+  const int16_t y = static_cast<int16_t>(body.y + headH + (underH > 0 ? underH : toybox::kGutter));
 
   // Derived from BOTH ends, the way the wallpaper confirm's prose is: the box
   // runs from under the name down to the first control, so moving either

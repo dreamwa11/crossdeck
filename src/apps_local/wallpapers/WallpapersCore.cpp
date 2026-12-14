@@ -128,7 +128,7 @@ CellAction cellAction(const bool heldLong, const bool choosing, const int index,
 std::string deleteConsequence(const bool builtIn, const bool isActive) {
   std::string out;
   if (builtIn) {
-    out += "A built-in wallpaper. Getting it back means downloading the whole set again, not just this one.";
+    out += "A built-in wallpaper. Getting it back means downloading the whole set again.";
   } else {
     out += "Your own wallpaper. The card holds the only copy, so this cannot be undone.";
   }
@@ -266,7 +266,7 @@ const char* modeTakeoverNote(const uint8_t previousMode) {
     case kSleepNote:
       return "Was Note, now Custom.";
     case kSleepCoverTransparent:
-      return "Was Cover + Transparent, now Custom.";
+      return "Was Cover + Transp., now Custom.";
     default:
       return nullptr;
   }
@@ -308,7 +308,7 @@ StripLine stripLineAfterSelection(const SleepChoice& choice, const Reach reach) 
       line.saysCaveat = true;
       return line;
     }
-    line.text = "Quick Resume on Timeout turned off.";
+    line.text = "Quick Resume turned off.";
     line.saysQuickResumeCleared = true;
     return line;
   }

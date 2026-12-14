@@ -343,7 +343,12 @@ void theLadderItself() {
     fui::TextStyle style;
     style.font = fui::FONT_SLOT_TITLE;
     style.color = fui::Color::White;
-    const std::string out = toybox::fittedTitle(target, "FAMOUS PEOPLE", 200, style);
+    // The width is the small cut's own measure rather than a number typed for
+    // one face: wide enough for SMALL, too narrow for TITLE, whatever the font.
+    const int16_t atSmall = target.measureText(fui::FONT_SLOT_SMALL, "FAMOUS PEOPLE", style).width;
+    ok(target.measureText(fui::FONT_SLOT_TITLE, "FAMOUS PEOPLE", style).width > atSmall,
+       "FAMOUS PEOPLE is no wider at TITLE than at SMALL, so this case proves nothing");
+    const std::string out = toybox::fittedTitle(target, "FAMOUS PEOPLE", atSmall, style);
     ok(out == "FAMOUS PEOPLE", "a title that fits a smaller cut was elided instead of shrunk");
     ok(style.font == fui::FONT_SLOT_SMALL, "fitting did not walk down to the smallest cut this screen bound");
   }
@@ -613,8 +618,7 @@ void heartsScoreAndMenu() {
     expectAtCut(sheet, paint.target, "RULES", toybox::kUiFont);
     expectAtCut(sheet, paint.target, model.sharp ? "TABLE: SHARP" : "TABLE: ROOKIE", toybox::kUiFont);
     expectAtCut(sheet, paint.target, model.hasSave ? "GAME SAVED" : "FOUR SEATS", toybox::kDisplayFont);
-    if (model.hasSave)
-      expectAtCut(sheet, paint.target, model.confirmingNew ? "SURE?" : "NEW GAME", toybox::kUiFont);
+    if (model.hasSave) expectAtCut(sheet, paint.target, model.confirmingNew ? "SURE?" : "NEW GAME", toybox::kUiFont);
     static const char* kCells[3] = {"GAMES", "WON", "BEST"};
     for (const char* cell : kCells) expectAtCut(sheet, paint.target, cell, toybox::kSmallFont);
     expectNothingCut(sheet, paint.target, "menu");

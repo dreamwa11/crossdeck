@@ -344,8 +344,8 @@ void drawHand(toybox::Screen& screen, const BoardModel& model, Layout& layout) {
 }
 
 // The status line and its right-hand note share one row, so neither may spill
-// into the other. Both are assembled at runtime -- "WEST TAKES IT, 13 POINTS",
-// "PICK THREE CARDS TO PASS ACROSS" -- and label() neither wraps nor clips, so
+// into the other. Both are assembled at runtime -- "WEST TAKES 13 POINTS",
+// "PASS THREE ACROSS" -- and label() neither wraps nor clips, so
 // each gets its own half and the fitting ladder.
 void drawStatus(toybox::Screen& screen, const BoardModel& model) {
   const int16_t width = static_cast<int16_t>(kScreenW - kPageMargin * 2);
@@ -895,7 +895,7 @@ void buildScore(toybox::Screen& screen, const ScoreModel& model) {
   menu.borderEdges = fui::EdgesNone;
   const int16_t menuY = 8;
   const int16_t menuH = static_cast<int16_t>(toybox::headerBandRect(screen).height - menuY * 2);
-  screen.button(menu, fui::makeRect(kScreenW - 122, menuY, 106, menuH));
+  screen.button(menu, fui::makeRect(kScreenW - 146, menuY, 130, menuH));  // the board's MENU, same place
 
   // The rule, on the one screen where it decides how you feel about the numbers
   // above it. Hearts is the wrong way round from most games and a player two
@@ -943,7 +943,7 @@ const HowToPage kHowTo[] = {
     {"TAKING A TRICK",
      {"THE TWO OF CLUBS OPENS A HAND.", "FOLLOW THE SUIT LED IF YOU CAN.", "HIGHEST CARD OF THAT SUIT TAKES IT",
       "AND LEADS THE NEXT TRICK.", nullptr}},
-    {"THE TWO THAT CATCH PEOPLE",
+    {"TWO RULES TO WATCH",
      {"YOU MAY NOT LEAD A HEART UNTIL", "SOMEBODY HAS DISCARDED ONE.", "ON TRICK ONE, NO HEART AND NO",
       "QUEEN, UNLESS THAT IS ALL YOU HOLD.", "A GREY CARD IS ONE THE RULES REFUSE."}},
     {"PASSING, AND THE MOON",
@@ -962,7 +962,7 @@ const char* refusalText(const Refusal why) {
     case Refusal::TwoOfClubsOpens:
       return "THE TWO OF CLUBS OPENS";
     case Refusal::MustFollowSuit:
-      return "YOU STILL HOLD THAT SUIT";
+      return "YOU MUST FOLLOW SUIT";
     case Refusal::NoPointsFirstTrick:
       return "NO POINTS ON TRICK ONE";
     case Refusal::HeartsNotBroken:
@@ -983,7 +983,7 @@ const char* refusalText(const Refusal why) {
 const char* statusTemplate(const Status which) {
   switch (which) {
     case Status::PickToPass:
-      return "PICK THREE TO PASS %s";
+      return "PASS THREE %s";
     case Status::Thinking:
       return "%s IS THINKING";
     case Status::YourLeadFirst:
@@ -995,7 +995,7 @@ const char* statusTemplate(const Status which) {
     case Status::TakesIt:
       return "%s %s IT";
     case Status::TakesItPoints:
-      return "%s %s IT, %d POINT%s";
+      return "%s %s %d POINT%s";
     case Status::HandOver:
       return "HAND OVER";
     case Status::GameOver:

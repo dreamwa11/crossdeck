@@ -64,7 +64,7 @@ void barLabel(const uint32_t seconds, char* out, const size_t size) {
   if (minutes < 1000) {
     std::snprintf(out, size, "%u", static_cast<unsigned>(minutes));
   } else {
-    std::snprintf(out, size, "%uH", static_cast<unsigned>(minutes / 60));
+    std::snprintf(out, size, "%uh", static_cast<unsigned>(minutes / 60));
   }
 }
 
@@ -243,8 +243,11 @@ int16_t topHalf(toybox::Screen& screen, const MainModel& model) {
   screen.target().text(state, streak, styleOf(toybox::kUiFont, fui::TextAlign::Right));
   screen.target().fill(fui::makeRect(body.x, body.y + 104, body.width, toybox::kRule), kInk);
 
-  const fui::Rect panel = fui::makeRect(body.x + 14, body.y + 134, body.width - 28, 176);
-  brackets(screen, fui::makeRect(panel.x - 14, panel.y - 14, panel.width + 28, panel.height + 28), 28);
+  // 10px inside the brackets across, 14 down: at 14 across a column was 30px,
+  // exactly "999" in CrossDeck's tile cut, and the hours label "23h" (31px)
+  // was cut. The brackets stay where they were.
+  const fui::Rect panel = fui::makeRect(body.x + 10, body.y + 134, body.width - 20, 176);
+  brackets(screen, fui::makeRect(panel.x - 10, panel.y - 14, panel.width + 20, panel.height + 28), 28);
   if (model.anySession) {
     barChart(screen, panel, model);
   } else {

@@ -513,7 +513,7 @@ void renderPause(toybox::Screen& screen, const PauseModel& model) {
   y = static_cast<int16_t>(y + 72 + 28);
   fill(screen, fui::makeRect(toybox::kMargin, y, inner, toybox::kRule));
   y = static_cast<int16_t>(y + toybox::kRule + 15);
-  caps(screen, fui::makeRect(toybox::kMargin, y, inner, lineH), "THIS ROUND IS SCRAPPED. THE NEXT", toybox::kSmallFont,
+  caps(screen, fui::makeRect(toybox::kMargin, y, inner, lineH), "ROUND SCRAPPED. THE NEXT", toybox::kSmallFont,
        fui::TextAlign::Left);
   y = static_cast<int16_t>(y + lineH);
   caps(screen, fui::makeRect(toybox::kMargin, y, inner, lineH), "PLAYER GETS A NEW NUMBER, AND", toybox::kSmallFont,
@@ -549,7 +549,7 @@ void renderPassLeft(toybox::Screen& screen, const PassModel& model) {
   const int16_t titleH = toybox::kDisplayCut.lineHeight;
   const int16_t lineH = toybox::kButtonCut.lineHeight;
   const int16_t passY = static_cast<int16_t>(screen.body().y + 170);
-  caps(screen, fui::makeRect(toybox::kMargin, passY, inner, titleH), "PASS THE DEVICE", toybox::kBodyFont,
+  caps(screen, fui::makeRect(toybox::kMargin, passY, inner, titleH), "PASS IT", toybox::kBodyFont,
        fui::TextAlign::Center);
   const int16_t leftY = static_cast<int16_t>(passY + titleH + 12);
   caps(screen, fui::makeRect(toybox::kMargin, leftY, inner, toybox::kHugeCut.lineHeight), "LEFT", toybox::kDisplayFont,
@@ -875,7 +875,7 @@ void renderCall(toybox::Screen& screen, const CallModel& model) {
               toybox::kBodyFont);
     caps(screen, fui::makeRect(toybox::kMargin, static_cast<int16_t>(btnY + 260 + 40), inner, lineH),
          "THE ONLY WAY LEFT.", toybox::kSmallFont, fui::TextAlign::Center);
-    caps(screen, fui::makeRect(toybox::kMargin, practiceY, inner, lineH), "PRACTICE ROUND. NOTHING SCORES.",
+    caps(screen, fui::makeRect(toybox::kMargin, practiceY, inner, lineH), "PRACTICE ROUND. NO POINTS.",
          toybox::kSmallFont, fui::TextAlign::Center);
     return;
   }
@@ -900,8 +900,8 @@ void renderCall(toybox::Screen& screen, const CallModel& model) {
   // killed everywhere except here. CLUE-GIVER costs 60px more, which is why
   // the sentence is the negative half: it is the half that prevents the fault.
   caps(screen, fui::makeRect(toybox::kMargin, static_cast<int16_t>(botBtnY + 200 + 18), inner, lineH),
-       "THE CLUE-GIVER STAYS OUT OF THIS.", toybox::kSmallFont, fui::TextAlign::Center);
-  caps(screen, fui::makeRect(toybox::kMargin, practiceY, inner, lineH), "PRACTICE ROUND. NOTHING SCORES.",
+       "CLUE-GIVER, STAY OUT OF THIS.", toybox::kSmallFont, fui::TextAlign::Center);
+  caps(screen, fui::makeRect(toybox::kMargin, practiceY, inner, lineH), "PRACTICE ROUND. NO POINTS.",
        toybox::kSmallFont, fui::TextAlign::Center);
 }
 
@@ -1481,11 +1481,11 @@ void renderSummary(toybox::Screen& screen, const SummaryModel& model) {
        fui::TextAlign::Left);
   caps(screen, fui::makeRect(toybox::kMargin, howFarY, inner, lineH), "ROUNDS", toybox::kSmallFont,
        fui::TextAlign::Right);
-  // 168 is a FLOOR, not a preference. ornament() gives each bucket
-  // (height - 20) / kBucketCount, which at 168 is 29 -- exactly the button
-  // cut's line height, so the row labels have zero slack. A sixth bucket or a
-  // larger cut collides here silently; give it more height, not less.
-  const int16_t ornamentH = 168;
+  // A FLOOR, not a preference. ornament() gives each bucket
+  // (height - 20) / kBucketCount, and the row labels need the button cut's
+  // whole line height, so it is derived from that cut rather than typed: 168
+  // was the floor at a 29px cut, and CrossDeck's is 30.
+  const int16_t ornamentH = static_cast<int16_t>(wavelength::kBucketCount * toybox::kButtonCut.lineHeight + 20);
   const int16_t ornamentY = static_cast<int16_t>(howFarY + lineH + 1);
   ornament(screen, fui::makeRect(toybox::kMargin, ornamentY, inner, ornamentH), rec);
 

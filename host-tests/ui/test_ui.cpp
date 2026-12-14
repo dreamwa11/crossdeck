@@ -9573,16 +9573,18 @@ void testInkCentredPutsTheInkInTheMiddleOfAnyBox() {
 // needed correcting.
 void testAShortBoxIsWhatMakesTheCorrectionNecessary() {
   const toybox::CutMetrics& cut = toybox::kDisplayCut;
-  // A 50px box under a 63px line box: the clamp pins the offset at zero, so the
-  // ink lands `ascender - inkHeight` down and its foot leaves the box. That is
-  // exactly what a Knucklebones total used to do.
-  const fui::Rect tight = fui::makeRect(0, 0, 100, 50);
+  // A box one pixel shorter than the ascender, under a taller line box: the
+  // clamp pins the offset at zero, so the ink lands `ascender - inkHeight`
+  // down and its foot leaves the box. That is exactly what a Knucklebones
+  // total used to do. Derived from the cut (FORK CHANGE (CrossDeck): its
+  // ascender is 49, and a typed 50 stopped being short).
+  const fui::Rect tight = fui::makeRect(0, 0, 100, static_cast<int16_t>(cut.ascender - 1));
   CHECK(inkTopIn(tight, cut) == cut.ascender - cut.inkHeight);
   CHECK(inkTopIn(tight, cut) + cut.inkHeight > tight.height);
   CHECK(inkTopIn(toybox::inkCentred(tight, cut), cut) + cut.inkHeight <= tight.height);
   // And the error grows as the box shrinks, which is why it reads as an
   // intermittent font problem rather than as a rule.
-  const fui::Rect tighter = fui::makeRect(0, 0, 100, 44);
+  const fui::Rect tighter = fui::makeRect(0, 0, 100, static_cast<int16_t>(cut.ascender - 7));
   const int offBy = [&](const fui::Rect& box) { return inkTopIn(box, cut) - (box.height - cut.inkHeight) / 2; }(tight);
   const int offByMore = [&](const fui::Rect& box) {
     return inkTopIn(box, cut) - (box.height - cut.inkHeight) / 2;
@@ -14069,10 +14071,10 @@ void testWallpapersConfirmReusesTheSheetsDeletePixelsForItsSafeHalf() {
 
 // The layout is DERIVED now (positions hang off screen.body().y and off each
 // other) rather than written as ~100 absolute panel literals. This pins the
-// result of that derivation to the exact coordinates the literals used to
-// produce, so a cursor-arithmetic slip is a red suite rather than a screen that
-// looks nearly right; and it checks the one property the derivation buys that
-// the old literals could not -- the front door rect tracks the content top.
+// result of that derivation to exact coordinates (FORK CHANGE (CrossDeck):
+// re-pinned for its Rubik cuts, whose line heights differ from CrossPlay's), so a cursor-arithmetic slip is a red suite
+// rather than a screen that looks nearly right; and it checks the one property the derivation buys that the old
+// literals could not -- the front door rect tracks the content top.
 void testWavelengthLayoutIsDerivedNotAbsolute() {
   const auto hasFill = [](const Rendered& r, int16_t x, int16_t y, int16_t w, int16_t h) {
     for (const fui::Rect& f : r.target.fills)
@@ -14103,7 +14105,7 @@ void testWavelengthLayoutIsDerivedNotAbsolute() {
     m.sessionScored = 5;
     wavelengthui::renderMenu(screen, m);
     CHECK(hasFill(out, 16, 190, 448, R));                               // the rule under the session line
-    CHECK(hasFill(out, 16, 296, 14, 4));                                // the ornament's top-left bracket arm
+    CHECK(hasFill(out, 16, 299, 14, 4));                                // the ornament's top-left bracket arm
     CHECK(out.tap(240, 563).action == wavelengthui::ActionStartRound);  // PLAY, y 530..596
     CHECK(out.tap(240, 639).action == wavelengthui::ActionHowTo);       // HOW TO PLAY, y 612..666
     CHECK(out.tap(240, 701).action == wavelengthui::ActionEndSession);  // score sheet, y 674..728
@@ -14122,7 +14124,7 @@ void testWavelengthLayoutIsDerivedNotAbsolute() {
     m.minutesAgo = 12;
     wavelengthui::renderResume(screen, m);
     CHECK(hasFill(out, 16, 126, 448, R));
-    CHECK(hasFill(out, 16, 246, 448, R));
+    CHECK(hasFill(out, 16, 249, 448, R));
     CHECK(out.tap(240, 563).action == wavelengthui::ActionCarryOn);     // shares the front door rect
     CHECK(out.tap(240, 763).action == wavelengthui::ActionStartFresh);  // y 736..790
   }
@@ -14139,8 +14141,8 @@ void testWavelengthLayoutIsDerivedNotAbsolute() {
     m.abandoned = 2;
     m.nextRound = 8;
     wavelengthui::renderSummary(screen, m);
-    CHECK(hasFill(out, 16, 252, 448, R));
-    CHECK(hasFill(out, 16, 434, 14, 4));                                 // ornament frame at its floor height
+    CHECK(hasFill(out, 16, 250, 448, R));
+    CHECK(hasFill(out, 16, 433, 14, 4));                                 // ornament frame at its floor height
     CHECK(out.tap(240, 641).action == wavelengthui::ActionKeepPlaying);  // y 612..670
     CHECK(out.tap(240, 763).action == wavelengthui::ActionNewSession);   // y 736..790
   }
@@ -14156,7 +14158,7 @@ void testWavelengthLayoutIsDerivedNotAbsolute() {
     m.abandoned = 2;
     wavelengthui::renderPause(screen, m);
     CHECK(hasFill(out, 16, 126, 448, R));
-    CHECK(hasFill(out, 16, 440, 448, R));
+    CHECK(hasFill(out, 16, 445, 448, R));
     CHECK(out.tap(240, 376).action == wavelengthui::ActionResume);  // y 340..412
   }
 }
@@ -17940,7 +17942,7 @@ void testReadingStatsChartNumbersNeverCollide() {
   rstats::buildMain(out, model, titles);
   std::vector<fui::Rect> numbers;
   for (const auto& run : out.target.texts) {
-    if (run.text == "999" || run.text == "23H") numbers.push_back(run.rect);
+    if (run.text == "999" || run.text == "23h") numbers.push_back(run.rect);
   }
   CHECK(numbers.size() == 14);
   CHECK(rstats::runOf(out, "1439") == nullptr);
