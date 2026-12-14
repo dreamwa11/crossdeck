@@ -25,8 +25,13 @@ hardcoded screen sizes) still apply.
 There is no device yet, so nothing here is hardware-tested.
 
 - **Host tests**: `./scripts_local/check.sh --tests` runs every suite in
-  `host-tests/`. Run `git submodule update --init --recursive` once first, or
-  it refuses to start.
+  `host-tests/`. Once per clone, first: `git submodule update --init
+  --recursive` (or it refuses to start), `git remote add crosspoint
+  https://github.com/crosspoint-reader/crosspoint-reader.git && git fetch
+  --depth 1 crosspoint develop` (the suites that compare against upstream),
+  `zstd` on PATH (Wikipedia's packs) and clang-format 21 (`pip install
+  "clang-format>=21,<22"`). The whole-tree format check can take over half an
+  hour on a small machine; `./bin/clang-format-fix -g` checks what you changed.
 - **Screens**: push to a `qa/*` branch. `simshots.yml` builds the X4 Pro
   simulator, runs `qa/simshots.sh` and puts the PNGs on the `qa-shots` branch.
   A `qa/**` push also rebuilds the web emulator.
