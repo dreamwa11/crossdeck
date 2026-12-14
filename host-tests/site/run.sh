@@ -156,7 +156,13 @@ fi
 # "29 checks, 0 failed" and exit 0, which is the worst possible outcome: a
 # guard that has stopped guarding while still saying it is fine. Verified by
 # replacing the script with `raise SystemExit("boom")` and watching it pass.
-if shelf_missing="$(python3 "$HERE/shelf_coverage.py" "$ROOT" 2>&1)"; then
+# FORK CHANGE (CrossDeck): site/ is CrossPlay's website, which CrossDeck does
+# not publish (its pages are web/, its README is its own), so the shelf is not
+# held against it here.
+if [ -f "$ROOT/.crossplay-sync" ]; then
+  echo "      shelf coverage not held: CrossDeck does not publish site/"
+  ok
+elif shelf_missing="$(python3 "$HERE/shelf_coverage.py" "$ROOT" 2>&1)"; then
   if [ -z "$shelf_missing" ]; then
     ok
   else

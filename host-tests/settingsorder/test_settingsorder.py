@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Every CrossPlay settings row renders below every CrossPoint one."""
+import os
 import re
 import subprocess
 import sys
@@ -47,6 +48,12 @@ if not MERGE_BASE:
     if _have.returncode != 0:
         print("SKIP settingsorder  crosspoint/develop not fetched; nothing to "
               "compare against (git fetch crosspoint develop)")
+        sys.exit(0)
+    # FORK CHANGE (CrossDeck): CrossDeck began as a copy of CrossPlay, so it
+    # shares no history with upstream at any depth, and deepening cannot help.
+    if os.path.exists(".crossplay-sync"):
+        print("SKIP settingsorder  CrossDeck shares no git history with "
+              "upstream, so row ownership cannot be decided from it")
         sys.exit(0)
     print("FAIL settingsorder  crosspoint/develop is fetched but too shallow to "
           "share history with HEAD, so ownership cannot be decided and every "

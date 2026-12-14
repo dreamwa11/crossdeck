@@ -253,6 +253,11 @@ classify() {
     # wording and exactly right about its firmware.
     docs/*|site/*|host-tests/*|server/*|tools_local/*) echo "no no"   ;;
     .github/*|.githooks/*|.skills/*|bin/*)            echo "no no"   ;;
+    # FORK CHANGE (CrossDeck): its own trees. qa/ is the screenshot harness
+    # and its seed cards, web/ the phone versions and the browser emulator's
+    # page, .crossplay-sync the CrossPlay commit the last sync took. None of
+    # them reaches a device image.
+    qa/*|web/*|.crossplay-sync)                       echo "no no"   ;;
   esac
 }
 

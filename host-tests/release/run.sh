@@ -96,7 +96,16 @@ else
   bad "OtaUpdater no longer requests CROSSPOINT_RELEASE_ASSET; the asset-name contract has no pin site"
 fi
 legacy="$(grep -oE '#define CROSSPOINT_RELEASE_ASSET "[^"]+"$' "$TAGH" | sed 's/.*"\(.*\)"$/\1/')"
-if [ -z "$legacy" ]; then
+if [ -z "$legacy" ] && [ -f "$ROOT/.crossplay-sync" ]; then
+  # FORK CHANGE (CrossDeck): no legacy name; its x4pro asks for
+  # firmware-x4pro.bin like every other board, and papermono.yml publishes it.
+  if grep -q 'CROSSPOINT_RELEASE_ASSET "firmware-" CROSSPOINT_BOARD_NAME ".bin"' "$TAGH" &&
+     grep -q 'dist/firmware-x4pro.bin' "$ROOT/.github/workflows/papermono.yml"; then
+    ok
+  else
+    bad "CrossDeck's x4pro asset is not firmware-x4pro.bin in both FirmwareBoardTag.h and papermono.yml"
+  fi
+elif [ -z "$legacy" ]; then
   bad "cannot find the x4pro legacy asset literal in FirmwareBoardTag.h"
 elif grep -qE "dist/$legacy( |\"|$)" "$WF"; then
   ok
@@ -992,7 +1001,12 @@ EOF
   # whole number -- followed by end of line or by something that is not a digit
   # or a dot.
   ESCAPED="$(printf '%s' "$NOTES_VERSION" | sed 's/\./\\./g')"
-  if ! printf '%s' "$NOTES_BODY" | grep -qE "What is new in $ESCAPED([^0-9.]|$)"; then
+  # FORK CHANGE (CrossDeck): papermono.yml publishes its own release text, not
+  # this file, so a stale version here reaches no release page.
+  if [ -f "$ROOT/.crossplay-sync" ] && ! grep -q 'release-body' "$ROOT/.github/workflows/papermono.yml"; then
+    echo "      release-body.md version not held: CrossDeck's releases do not publish it"
+    ok
+  elif ! printf '%s' "$NOTES_BODY" | grep -qE "What is new in $ESCAPED([^0-9.]|$)"; then
     bad "$(basename "$NOTES_FILE") does not say \"What is new in $NOTES_VERSION\" -- it is the previous release's notes, and the tag will publish them"
   else
     ok

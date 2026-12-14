@@ -98,78 +98,91 @@ if not games or not apps:
     print(f"{checks} checks, {failed} failed")
     sys.exit(1)
 
-# ---------------------------------------------------------------------------
-# README.md: the headline count, and the two tables under it.
-# ---------------------------------------------------------------------------
-readme = read("README.md")
-
-m = re.search(r"\*\*(\S+) games and (\S+) apps\*\*", readme)
-check(bool(m), "README.md has no '**N games and M apps**' claim to check")
-if m:
-    said_games, said_apps = number(m.group(1)), number(m.group(2))
-    check(said_games == len(games), "README.md games count",
-          f"says {m.group(1)}, Shelf.cpp kGames has {len(games)}")
-    check(said_apps == len(apps), "README.md apps count",
-          f"says {m.group(2)}, Shelf.cpp kApps has {len(apps)}")
-
-
-def readme_section(heading):
-    m = re.search(r"^### " + heading + r"\s*$(.*?)(?=^#{2,3} |\Z)",
-                  readme, re.S | re.M)
-    return m.group(1) if m else ""
-
-
-def bold_rows(text):
-    return [key(t) for t in re.findall(r"^\|\s*\*\*([^*]+)\*\*", text, re.M)]
-
-
-for heading, table, label in (("Games", games, "kGames"), ("Apps", apps, "kApps")):
-    listed = bold_rows(readme_section(heading))
-    want = [key(t) for t in table]
-    check(bool(listed), f"README.md '### {heading}' table has no rows")
-    missing = [t for t in want if t not in listed]
-    extra = [t for t in listed if t not in want]
-    check(not missing, f"README.md '### {heading}' table is missing shelf entries",
-          ", ".join(missing))
-    check(not extra, f"README.md '### {heading}' table lists rows {label} does not",
-          ", ".join(extra))
-    # Length as well as membership. Set comparison alone passes a table that
-    # lists one game twice, which is a table with the wrong number of rows
-    # sitting under a headline count this same suite checks.
-    check(len(listed) == len(want),
-          f"README.md '### {heading}' table has the wrong number of rows",
-          f"{len(listed)} rows, {label} has {len(want)}")
-
-# ---------------------------------------------------------------------------
-# PLAY NEARBY. An app plays nearby exactly when it includes the link activity,
-# so the sentence is checked against the includes rather than against itself.
-# ---------------------------------------------------------------------------
-nearby_dirs = set()
 apps_local = os.path.join(root, "src/apps_local")
-for entry in sorted(os.listdir(apps_local)):
-    d = os.path.join(apps_local, entry)
-    if not os.path.isdir(d):
-        continue
-    for fn in os.listdir(d):
-        if not fn.endswith((".cpp", ".h")):
-            continue
-        with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as f:
-            if '"../link/LinkActivity.h"' in f.read():
-                nearby_dirs.add(key(entry))
-                break
 
-m = re.search(r"(\w+) of the games play over \*\*PLAY NEARBY\*\*:\s*(.+?)\.",
-              readme, re.S)
-check(bool(m), "README.md has no PLAY NEARBY sentence to check")
-if m:
-    said = number(m.group(1))
-    named = [key(n) for n in re.split(r",\s*|\s+and\s+", m.group(2).strip()) if n.strip()]
-    check(said == len(named), "README.md PLAY NEARBY count disagrees with its own list",
-          f"says {m.group(1)}, names {len(named)}")
-    check(set(named) == nearby_dirs,
-          "README.md PLAY NEARBY list disagrees with which apps include link/LinkActivity.h",
-          f"named-not-linked={sorted(set(named) - nearby_dirs)} "
-          f"linked-not-named={sorted(nearby_dirs - set(named))}")
+# FORK CHANGE (CrossDeck): its README does not use CrossPlay's headline count,
+# Games/Apps tables or PLAY NEARBY line. What it does promise is that it names
+# everything on the device, so that is checked instead.
+if os.path.exists(os.path.join(root, ".crossplay-sync")):
+    readme = read("README.md")
+    readme_keys = key(readme)
+    tools = shelf_table("kTabletop") or []
+    check(bool(tools), "Shelf.cpp kTabletop table not found")
+    for label, table in (("game", games), ("app", apps), ("Tabletop tool", tools)):
+        missing = [t for t in table if key(t) not in readme_keys]
+        check(not missing, f"README.md names every {label} on the shelf", ", ".join(missing))
+else:
+    # ---------------------------------------------------------------------------
+    # README.md: the headline count, and the two tables under it.
+    # ---------------------------------------------------------------------------
+    readme = read("README.md")
+
+    m = re.search(r"\*\*(\S+) games and (\S+) apps\*\*", readme)
+    check(bool(m), "README.md has no '**N games and M apps**' claim to check")
+    if m:
+        said_games, said_apps = number(m.group(1)), number(m.group(2))
+        check(said_games == len(games), "README.md games count",
+              f"says {m.group(1)}, Shelf.cpp kGames has {len(games)}")
+        check(said_apps == len(apps), "README.md apps count",
+              f"says {m.group(2)}, Shelf.cpp kApps has {len(apps)}")
+
+
+    def readme_section(heading):
+        m = re.search(r"^### " + heading + r"\s*$(.*?)(?=^#{2,3} |\Z)",
+                      readme, re.S | re.M)
+        return m.group(1) if m else ""
+
+
+    def bold_rows(text):
+        return [key(t) for t in re.findall(r"^\|\s*\*\*([^*]+)\*\*", text, re.M)]
+
+
+    for heading, table, label in (("Games", games, "kGames"), ("Apps", apps, "kApps")):
+        listed = bold_rows(readme_section(heading))
+        want = [key(t) for t in table]
+        check(bool(listed), f"README.md '### {heading}' table has no rows")
+        missing = [t for t in want if t not in listed]
+        extra = [t for t in listed if t not in want]
+        check(not missing, f"README.md '### {heading}' table is missing shelf entries",
+              ", ".join(missing))
+        check(not extra, f"README.md '### {heading}' table lists rows {label} does not",
+              ", ".join(extra))
+        # Length as well as membership. Set comparison alone passes a table that
+        # lists one game twice, which is a table with the wrong number of rows
+        # sitting under a headline count this same suite checks.
+        check(len(listed) == len(want),
+              f"README.md '### {heading}' table has the wrong number of rows",
+              f"{len(listed)} rows, {label} has {len(want)}")
+
+    # ---------------------------------------------------------------------------
+    # PLAY NEARBY. An app plays nearby exactly when it includes the link activity,
+    # so the sentence is checked against the includes rather than against itself.
+    # ---------------------------------------------------------------------------
+    nearby_dirs = set()
+    for entry in sorted(os.listdir(apps_local)):
+        d = os.path.join(apps_local, entry)
+        if not os.path.isdir(d):
+            continue
+        for fn in os.listdir(d):
+            if not fn.endswith((".cpp", ".h")):
+                continue
+            with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as f:
+                if '"../link/LinkActivity.h"' in f.read():
+                    nearby_dirs.add(key(entry))
+                    break
+
+    m = re.search(r"(\w+) of the games play over \*\*PLAY NEARBY\*\*:\s*(.+?)\.",
+                  readme, re.S)
+    check(bool(m), "README.md has no PLAY NEARBY sentence to check")
+    if m:
+        said = number(m.group(1))
+        named = [key(n) for n in re.split(r",\s*|\s+and\s+", m.group(2).strip()) if n.strip()]
+        check(said == len(named), "README.md PLAY NEARBY count disagrees with its own list",
+              f"says {m.group(1)}, names {len(named)}")
+        check(set(named) == nearby_dirs,
+              "README.md PLAY NEARBY list disagrees with which apps include link/LinkActivity.h",
+              f"named-not-linked={sorted(set(named) - nearby_dirs)} "
+              f"linked-not-named={sorted(nearby_dirs - set(named))}")
 
 # ---------------------------------------------------------------------------
 # No reader must be able to reach a build or an upload that names no

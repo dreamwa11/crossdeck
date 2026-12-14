@@ -171,6 +171,28 @@ def png():
     )
 
 
+def png_pixels(data):
+    """The decoded IDAT of one of these PNGs: zlib builds differ in the bytes
+    they write for the same input (zlib-ng does), so a PNG is compared by the
+    pixels it holds rather than by its compressed bytes."""
+    idat, i = b"", 8
+    while i < len(data):
+        (n,) = struct.unpack(">I", data[i : i + 4])
+        if data[i + 4 : i + 8] == b"IDAT":
+            idat += data[i + 8 : i + 8 + n]
+        i += 12 + n
+    return data[8:33], zlib.decompress(idat)
+
+
+def same(path, have, want):
+    if path.endswith(".png"):
+        try:
+            return png_pixels(have) == png_pixels(want)
+        except (zlib.error, struct.error):
+            return False
+    return have == want
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     targets = {
@@ -179,7 +201,7 @@ def main():
         os.path.join(root, "src", "images", "Logo120.png"): png(),
     }
     if "--check" in sys.argv[1:]:
-        stale = [p for p, want in targets.items() if not os.path.exists(p) or open(p, "rb").read() != want]
+        stale = [p for p, want in targets.items() if not os.path.exists(p) or not same(p, open(p, "rb").read(), want)]
         for p in stale:
             print(f"stale: {os.path.relpath(p, root)}", file=sys.stderr)
         if stale:

@@ -15,13 +15,13 @@ namespace s = scoundrel;
 
 static int failures = 0;
 static int checks = 0;
-#define CHECK(cond)                                                    \
-  do {                                                                 \
-    ++checks;                                                          \
-    if (!(cond)) {                                                     \
-      ++failures;                                                      \
-      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);      \
-    }                                                                  \
+#define CHECK(cond)                                               \
+  do {                                                            \
+    ++checks;                                                     \
+    if (!(cond)) {                                                \
+      ++failures;                                                 \
+      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+    }                                                             \
   } while (0)
 
 // A game with a known room and deck. Cards are given as (kind, value).
@@ -394,6 +394,6 @@ int main(int argc, char** argv) {
   testSaveRoundTrip();
   testRoomLooks();
   testSoak();
-  std::printf("scoundrel: %d checks, %d failures\n", checks, failures);
+  std::printf("scoundrel: %d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }

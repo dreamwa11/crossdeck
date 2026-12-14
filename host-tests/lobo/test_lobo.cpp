@@ -10,13 +10,13 @@
 namespace l = lobo;
 
 static int checks = 0, failures = 0;
-#define CHECK(c)                                                    \
-  do {                                                              \
-    ++checks;                                                       \
-    if (!(c)) {                                                     \
-      ++failures;                                                   \
+#define CHECK(c)                                                                 \
+  do {                                                                           \
+    ++checks;                                                                    \
+    if (!(c)) {                                                                  \
+      ++failures;                                                                \
       if (failures < 20) std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); \
-    }                                                               \
+    }                                                                            \
   } while (0)
 
 static uint8_t C(int value, int suit = 0) { return static_cast<uint8_t>(suit * 10 + value - 1); }
@@ -28,12 +28,19 @@ static l::Match setup(std::vector<uint8_t> wolf, std::vector<uint8_t> you, l::Le
   bool used[50] = {};
   m.wolfLen = 0;
   m.youLen = 0;
-  for (uint8_t c : wolf) { m.wolf[m.wolfLen++] = c; used[c] = true; }
-  for (uint8_t c : you) { m.you[m.youLen++] = c; used[c] = true; }
+  for (uint8_t c : wolf) {
+    m.wolf[m.wolfLen++] = c;
+    used[c] = true;
+  }
+  for (uint8_t c : you) {
+    m.you[m.youLen++] = c;
+    used[c] = true;
+  }
   m.deckLen = 0;
   m.playedLen = 0;
   for (int c = 49; c >= 0; --c)
-    if (!used[c] && l::valueOf(static_cast<uint8_t>(c)) <= l::maxValue(level)) m.deck[m.deckLen++] = static_cast<uint8_t>(c);
+    if (!used[c] && l::valueOf(static_cast<uint8_t>(c)) <= l::maxValue(level))
+      m.deck[m.deckLen++] = static_cast<uint8_t>(c);
   return m;
 }
 
@@ -149,18 +156,44 @@ static void testMatchFlow() {
 static bool bruteExtendable(const l::Match& m, const std::vector<uint8_t>& p, const std::vector<uint8_t>& w) {
   const int ny = m.youLen, nw = m.wolfLen;
   for (int a = 1; a < (1 << ny); ++a) {
-    uint8_t P[12]; int np = 0; bool okp = true;
-    for (int i = 0; i < ny; ++i) if (a >> i & 1) { if (np >= 10) { okp = false; break; } P[np++] = m.you[i]; }
+    uint8_t P[12];
+    int np = 0;
+    bool okp = true;
+    for (int i = 0; i < ny; ++i)
+      if (a >> i & 1) {
+        if (np >= 10) {
+          okp = false;
+          break;
+        }
+        P[np++] = m.you[i];
+      }
     if (!okp) continue;
     bool hasAll = true;
-    for (uint8_t c : p) { bool f = false; for (int i = 0; i < np; ++i) f |= P[i] == c; hasAll &= f; }
+    for (uint8_t c : p) {
+      bool f = false;
+      for (int i = 0; i < np; ++i) f |= P[i] == c;
+      hasAll &= f;
+    }
     if (!hasAll) continue;
     for (int b = 1; b < (1 << nw); ++b) {
-      uint8_t W[12]; int k = 0; bool okw = true;
-      for (int j = 0; j < nw; ++j) if (b >> j & 1) { if (k >= 10) { okw = false; break; } W[k++] = m.wolf[j]; }
+      uint8_t W[12];
+      int k = 0;
+      bool okw = true;
+      for (int j = 0; j < nw; ++j)
+        if (b >> j & 1) {
+          if (k >= 10) {
+            okw = false;
+            break;
+          }
+          W[k++] = m.wolf[j];
+        }
       if (!okw) continue;
       bool all = true;
-      for (uint8_t c : w) { bool f = false; for (int j = 0; j < k; ++j) f |= W[j] == c; all &= f; }
+      for (uint8_t c : w) {
+        bool f = false;
+        for (int j = 0; j < k; ++j) f |= W[j] == c;
+        all &= f;
+      }
       if (!all) continue;
       if (l::classify(m, P, np, W, k).ok) return true;
     }
@@ -168,7 +201,10 @@ static bool bruteExtendable(const l::Match& m, const std::vector<uint8_t>& p, co
   return false;
 }
 
-static uint32_t rnd(uint32_t& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
+static uint32_t rnd(uint32_t& s) {
+  s = s * 1664525u + 1013904223u;
+  return s >> 8;
+}
 
 static void testSoak() {
   for (uint32_t seed = 1; seed <= 3000; ++seed) {
@@ -178,12 +214,17 @@ static void testSoak() {
     uint32_t r = seed * 2654435761u;
     for (int step = 0; step < 400 && m.phase != l::Phase::MatchOver; ++step) {
       CHECK(countAll(m) == total);
-      if (m.phase == l::Phase::HandOver) { CHECK(l::nextHand(m)); continue; }
+      if (m.phase == l::Phase::HandOver) {
+        CHECK(l::nextHand(m));
+        continue;
+      }
       // a random selection: check extendable against brute force when small
       if (m.wolfLen <= 12 && m.youLen <= 8) {
         std::vector<uint8_t> p, w;
-        for (int i = 0; i < m.youLen; ++i) if (rnd(r) % 3 == 0) p.push_back(m.you[i]);
-        for (int j = 0; j < m.wolfLen; ++j) if (rnd(r) % 4 == 0) w.push_back(m.wolf[j]);
+        for (int i = 0; i < m.youLen; ++i)
+          if (rnd(r) % 3 == 0) p.push_back(m.you[i]);
+        for (int j = 0; j < m.wolfLen; ++j)
+          if (rnd(r) % 4 == 0) w.push_back(m.wolf[j]);
         if (p.size() <= 10 && w.size() <= 10)
           CHECK(l::extendable(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size())) ==
                 bruteExtendable(m, p, w));
@@ -204,23 +245,30 @@ static void testSoak() {
         // add a random card that keeps the selection extendable
         std::vector<std::pair<bool, uint8_t>> options;
         for (int i = 0; i < m.youLen; ++i) {
-          bool in = false; for (uint8_t c : p) in |= c == m.you[i];
+          bool in = false;
+          for (uint8_t c : p) in |= c == m.you[i];
           if (in) continue;
           p.push_back(m.you[i]);
-          if (l::extendable(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size()))) options.push_back({true, m.you[i]});
+          if (l::extendable(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size())))
+            options.push_back({true, m.you[i]});
           p.pop_back();
         }
         for (int j = 0; j < m.wolfLen; ++j) {
-          bool in = false; for (uint8_t c : w) in |= c == m.wolf[j];
+          bool in = false;
+          for (uint8_t c : w) in |= c == m.wolf[j];
           if (in) continue;
           w.push_back(m.wolf[j]);
-          if (l::extendable(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size()))) options.push_back({false, m.wolf[j]});
+          if (l::extendable(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size())))
+            options.push_back({false, m.wolf[j]});
           w.pop_back();
         }
         if (options.empty()) {
           // only possible when the selection is already a complete move
           CHECK(v.ok);
-          if (v.ok) { CHECK(l::play(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size()))); moved = true; }
+          if (v.ok) {
+            CHECK(l::play(m, p.data(), static_cast<int>(p.size()), w.data(), static_cast<int>(w.size())));
+            moved = true;
+          }
           break;
         }
         auto o = options[rnd(r) % options.size()];
@@ -249,6 +297,6 @@ int main() {
   testMoves();
   testMatchFlow();
   testSoak();
-  std::printf("lobo: %d checks, %d failures\n", checks, failures);
+  std::printf("lobo: %d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }

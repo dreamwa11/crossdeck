@@ -314,7 +314,10 @@ grep -q "issue #31" <<< "$SWEEP" && ok "a sweep with no --from-json shells out t
 GID=$(sed -n 's/^#\([0-9]*\) <- issue #31.*/\1/p' <<< "$SWEEP")
 grep -q -- "--state open" "$GH_LOG" && ok "it asks gh for open issues only" || bad "gh was not asked for open issues: $(cat "$GH_LOG")"
 ghboard issues | grep -q "0 new card" && ok "the live path dedupes on a second sweep" || bad "the live path duplicated a card"
-ghboard tick | grep -q "0 new card" && ok "tick sweeps and then lists" || bad "tick did not sweep"
+# Captured, not piped: grep -q stops reading at its match and the rest of the
+# board then dies on a broken pipe, which pipefail reports as a failed tick.
+TICK=$(ghboard tick)
+grep -q "0 new card" <<< "$TICK" && ok "tick sweeps and then lists" || bad "tick did not sweep"
 ghboard tick | grep -q "#$GID " && ok "tick prints the open board after the sweep" || bad "tick printed no board"
 
 # --close-released had no test at all: the half of the flow that reaches out
@@ -508,7 +511,11 @@ echo "what the rebuild commits, against what CI ignores"
 # skipped release, neither of which says why.
 CI="$HERE/../../.github/workflows/crossplay-ci.yml"
 added="$(grep -oE '^ *git add [^|&;]+' "$EM" | sed -E 's/^ *git add //' | tr -s ' ' '\n' | grep -v '^$' | sort -u)"
-if [ -z "$added" ]; then
+if [ ! -f "$EM" ] && [ ! -f "$CI" ] && [ -f "$HERE/../../.crossplay-sync" ]; then
+  # FORK CHANGE (CrossDeck): neither workflow exists here; emulator.yml
+  # uploads to a release and commits nothing.
+  ok "CrossDeck has no crossplay-emulator.yml or crossplay-ci.yml to keep in step"
+elif [ -z "$added" ]; then
   bad "crossplay-emulator.yml stages nothing; the check cannot tell what CI must ignore"
 else
   ok "the rebuild stages: $(printf '%s' "$added" | tr '\n' ' ')"

@@ -102,6 +102,9 @@ class GateAndRelease(unittest.TestCase):
         self.assertIn('if [ "$_kept" = 16 ]', gate)
 
     def test_the_nightly_build_compiles_and_stack_checks_the_picco(self):
+        # FORK CHANGE (CrossDeck): no Picco image is built or published here.
+        if not (ROOT / ".github/workflows/crossplay-ci.yml").exists():
+            self.skipTest("CrossDeck does not build a Picco release")
         ci = (ROOT / ".github/workflows/crossplay-ci.yml").read_text()
         self.assertRegex(ci, r"pio run[^\n]*-e gh_release_picco(?: |$)")
         self.assertIn("--build-dir .pio/build/gh_release_picco", ci)

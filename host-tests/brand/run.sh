@@ -325,8 +325,10 @@ guide_bad = [
 check(not guide_bad, "USER_GUIDE.md says CrossPlay throughout, not just its heading",
       "\n       " + "\n       ".join(guide_bad) if guide_bad else "")
 
-check('STR_CROSSPLAY: "CrossPlay"' in read("lib/I18n/translations/english.yaml"),
-      "the wordmark string is CrossPlay")
+# FORK CHANGE (CrossDeck): the wordmark key keeps CrossPlay's name so syncs
+# merge, and its value is CrossDeck's.
+check('STR_CROSSPLAY: "CrossDeck"' in read("lib/I18n/translations/english.yaml"),
+      "the wordmark string is CrossDeck")
 missing = [n for n in langs if "STR_CROSSPLAY:" not in read(f"lib/I18n/translations/{n}")]
 check(not missing, "every language defines the wordmark", ", ".join(missing))
 

@@ -20,6 +20,12 @@ YML="$HERE/../../.github/workflows/crossplay-ci.yml"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# FORK CHANGE (CrossDeck): CrossDeck has no crossplay-ci.yml; its CI is
+# papermono.yml, which host-tests/papermono checks.
+if [ ! -f "$YML" ] && [ -f "$HERE/../../.crossplay-sync" ]; then
+  echo "ok   ci  CrossDeck has no crossplay-ci.yml; papermono.yml is checked by host-tests/papermono"
+  exit 0
+fi
 [ -f "$YML" ] || { echo "FAIL cannot find $YML"; exit 1; }
 
 # ---------------------------------------------------------------------------
