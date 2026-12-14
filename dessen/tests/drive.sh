@@ -209,6 +209,114 @@ dice() {
   done
 }
 
+oracle() {
+  # The oracle needs PSRAM (it asks for 128 KB): without it the runner refuses.
+  printf 'b' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+  check "a board without PSRAM does not start it" test $? -eq 103
+  export DESSEN_PSRAM=1
+  frame() {
+    local n
+    n=$(grep -n '^refresh' <<< "$1" | tail -2 | cut -d: -f1)
+    if [ "$(wc -l <<< "$n")" -lt 2 ]; then printf '%s\n' "$1"; else sed -n "$(head -1 <<< "$n"),\$p" <<< "$1"; fi
+  }
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f
+    out=$(run "$size" buttons "")
+    check "$size: nothing asked yet" has "$out" "reading \| none"
+    check "$size: the genre is Fantasy" has "$out" "button \| Genre Fantasy"
+    check "$size: Again is greyed" has "$out" "button style=prominent state=disabled \| Ask Again"
+    check "$size: nine tables" test "$(grep -c 'button | Roll ' <<< "$out")" -eq 9
+
+    out=$(run "$size" buttons "c")
+    f=$(frame "$out")
+    check "$size: Confirm asks at 50/50 (the focus starts there)" has "$f" "reading .*meta=50/50,%20rolled%20[0-9]+ \| (YES|NO)"
+    check "$size: and marks the odds asked" has "$f" "button state=selected \| Ask 50/50 50%"
+    local answer
+    answer=$(last 'reading ' <<< "$f")
+    out=$(run "$size" buttons "")
+    check "$size: the reading is saved" test "$(last 'reading ' <<< "$out")" = "$answer"
+
+    # Touch: each table, then Again, then the log.
+    local taps=""
+    for k in Spark Detail Twist Person Place Clue Danger Chance Fight; do
+      taps="${taps}t$(centre "$out" "button \| Roll $k");"
+    done
+    out=$(run "$size" touch "$taps")
+    check "$size: the last table rolled was Fight" has "$(frame "$out")" "reading body=.+ \| FIGHT"
+    out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Ask Again');")
+    check "$size: Again rolls Fight again" has "$(frame "$out")" "reading body=.+ \| FIGHT"
+    check "$size: the two before show under the card" has "$(frame "$out")" "list count=2 \| Before"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Log');")
+    check "$size: the log holds all eleven" has "$(frame "$out")" "^text .* (11|[0-9]+/[0-9]+)$"
+    check "$size: newest first" has "$(grep 'entry' <<< "$(frame "$out")" | head -1)" "\| FIGHT$"
+    check "$size: with the tables' credit" has "$(frame "$out")" "^text .*Ironsworn by Shawn Tomkin, CC BY 4.0$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Log');t$(centre "$out" 'button \| Back');")
+    check "$size: its back arrow comes back to the oracle" has "$(frame "$out")" "button \| Open the Log"
+
+    # Genres: tap through all five; the engines' keys follow.
+    local genre
+    for want in Sci-Fi Mystery "One Page" Recluse Fantasy; do
+      genre=$(centre "$out" 'button \| Genre ')
+      out=$(run "$size" touch "t$genre;")
+      check "$size: the genre turns to $want" has "$(frame "$out")" "button \| Genre $want$"
+      case $want in
+        "One Page")
+          check "$size: One Page has HOW" has "$(frame "$out")" "button \| How$"
+          check "$size: and its twelve tables" test "$(grep -c 'button | Roll ' <<< "$(frame "$out")")" -eq 12
+          local npc
+          npc=$(centre "$out" 'button \| Roll NPC')
+          check "$size: NPC deals a card" has "$(frame "$(run "$size" touch "t$npc;")")" \
+            "reading kind=NPC .*meta=Card:%20.+%20of%20.+ \|"
+          out=$(run "$size" touch "t$(centre "$out" 'button \| Ask Even');")
+          check "$size: its Even question says its dice" has "$(frame "$out")" "reading .*meta=EVEN%20\(yes%20on%204\+\):%20rolled"
+          ;;
+        Recluse)
+          check "$size: Recluse has three odds and no tables" has "$(frame "$out")" "button \| Ask Likely$"
+          check "$size: (no tables)" test "$(grep -c 'button | Roll ' <<< "$(frame "$out")")" -eq 0
+          out=$(run "$size" touch "t$(centre "$out" 'button \| Ask Likely');")
+          check "$size: its answer reads the white and black dice" has "$(frame "$out")" "reading .*meta=LIKELY:%20white"
+          ;;
+      esac
+    done
+
+    # Again repeats the last question in its own genre, whatever the genre now.
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    out=$(run "$size" touch "")
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Ask Almost certain');t$(centre "$out" 'button \| Genre ')")
+    out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Ask Again');")
+    check "$size: Again in Sci-Fi asks Fantasy's Sure again" has "$(frame "$out")" "reading .*meta=Almost%20certain,%20rolled"
+    check "$size: and the genre stays Sci-Fi" has "$(frame "$out")" "button \| Genre Sci-Fi"
+
+    # Clear, from the log.
+    out=$(run "$size" buttons "ppppc")
+    check "$size: Prev four times reaches Log (past Again)" has "$(frame "$out")" "button \| Clear the Log"
+    local logkey clear
+    logkey=$(centre "$(run "$size" touch "")" 'button \| Open the Log')
+    clear=$(centre "$(run "$size" touch "t$logkey;")" 'button \| Clear the Log')
+    out=$(run "$size" touch "t$logkey;t$clear;")
+    check "$size: Clear empties the log" has "$(frame "$out")" "^text .*Nothing asked yet\.$"
+    out=$(run "$size" buttons "b")
+    check "$size: Back from the oracle leaves, from a fresh start" test "$(grep -c '^refresh' <<< "$out")" -eq 1
+  done
+
+  # Many readings: the log pages, and Back from it returns to the oracle.
+  rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+  out=$(run 480x800 buttons "$(printf 'c%.0s' $(seq 1 60))")
+  out=$(run 480x800 buttons "ppppc")
+  check "the log keeps fifty" has "$(frame "$out")" "^text .* 1/[2-9]$"
+  check "and pages with Next Page" has "$(frame "$out")" "button style=prominent \| Next Page"
+  out=$(run 480x800 buttons "ppppcc")
+  check "Next Page turns it" has "$(frame "$out")" "^text .* 2/[2-9]$"
+  out=$(run 480x800 buttons "ppppcb")
+  check "Back from the log returns to the oracle" has "$(frame "$out")" "button \| Open the Log"
+
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

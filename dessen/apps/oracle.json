@@ -1,0 +1,8 @@
+{
+  "title": "Oracle",
+  "description": "Yes-or-no answers and random tables for solo play, in five genres",
+  "id": "io.github.dreamwa11.crossdeck.oracle",
+  "version": "1.0.0",
+  "website": "https://github.com/dreamwa11/crossdeck",
+  "requires": ["psram"]
+}

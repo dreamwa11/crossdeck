@@ -556,8 +556,8 @@ void draw_log() {
   const int cw = capsule_w("Clear");
   capsule(right - cw, top, cw, bar_h, "Clear", T_CLEAR, 0, false, oracle.len > 0, "Clear the Log");
 
-  if (!oracle.len) text(left, list_top + room / 2 - lh_body, width, lh_body, "Nothing asked yet.", DSN_FONT_BODY,
-                        DSN_ALIGN_CENTER, 0);
+  if (!oracle.len)
+    text(left, list_top + room / 2 - lh_body, width, lh_body, "Nothing asked yet.", DSN_FONT_BODY, DSN_ALIGN_CENTER, 0);
   int y = list_top;
   for (int i = pages ? starts[shown] : 0; i < (pages ? starts[shown + 1] : 0); ++i) {
     const int eh = entry_h(oracle.log[oracle.len - 1 - i], width, true, left, y);

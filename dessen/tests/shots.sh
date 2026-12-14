@@ -45,6 +45,19 @@ case $APP in
       "empty 4 pc"
       "full 4 ppppppppppccccccccccpc"
     ) ;;
+  oracle)
+    # Focus starts on the 50/50 question; before it come Genre, Log and (once
+    # there is a reading) Again, after it the other odds and the tables.
+    STATES=(
+      "fresh 5 "
+      "asked 5 c"
+      "spark 5 nnnc"
+      "before 5 cnnnnnncc"
+      "onepage 5 ppppcccnnncnnnnnnnnnnc"
+      "recluse 5 ppppccccnnnc"
+      "log 5 cnnnnnnccppppppppppc"
+      "pages 5 $(printf 'c%.0s' $(seq 1 30))ppppcc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 
@@ -52,7 +65,7 @@ for size in 480x800 800x480 1448x1072; do
   for state in "${STATES[@]}"; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
-    printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
+    printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS DESSEN_PSRAM=1 \
       DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
   done
 done
