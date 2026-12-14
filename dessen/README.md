@@ -11,8 +11,11 @@ firmware. One `app.bin` runs on every board.
 
 Hit Points, Oracle and Dice are to follow.
 
-Each app keeps CrossDeck's behaviour and follows Dessen's screen standards
-(a bar, the content, one primary button). Cards deals exactly what CrossDeck's
+Each app keeps CrossDeck's behaviour and its artwork, and follows Dessen's
+screen standards (a bar, the content, one primary button). The art is
+CrossDeck's own: `tools/gen_art.py` copies the bitmaps an app draws from
+`src/apps_local/tabletop/TabletopArt.h` into `apps/<app>_art.h` (`make art`),
+and `make test` fails if a copy falls behind. Cards deals exactly what CrossDeck's
 Cards deals from the same seed; `tests/test_cards.cpp` checks that against
 CrossDeck's own code.
 
@@ -44,6 +47,6 @@ Nothing here has run on a device yet.
 ## Layout
 
 - `apps/<app>.c` the app; `apps/<app>_core.h` its logic, plain C with no Dessen
-  calls; `apps/<app>.json` its manifest.
+  calls; `apps/<app>_art.h` its art, generated; `apps/<app>.json` its manifest.
 - `tests/test_<app>.cpp` unit tests for the logic, `tests/drive.sh` the runner
   drive, `tests/shots.sh` the pictures.

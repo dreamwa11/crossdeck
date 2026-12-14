@@ -17,10 +17,16 @@ TABLETOP_SRC = $(TABLETOP)/TabletopCore.cpp $(TABLETOP)/TabletopOracle.cpp $(TAB
 RUNNER = $(DESSEN)/build/dessen
 CXX ?= c++
 
-.PHONY: all test shots sd clean runner
+# The CrossDeck art each app draws, copied from src/apps_local/tabletop/TabletopArt.h.
+ART_cards = icon_tt_spades_96 icon_tt_hearts_96 icon_tt_diamonds_96 icon_tt_clubs_96 \
+            icon_tt_spades_40 icon_tt_hearts_40 icon_tt_diamonds_40 icon_tt_clubs_40 \
+            icon_tt_spades_24 icon_tt_hearts_24 icon_tt_diamonds_24 icon_tt_clubs_24 \
+            icon_tt_joker_220 icon_tt_joker_40 icon_tt_back0_224x318 icon_tt_back1_224x318
+
+.PHONY: all test shots sd clean runner art
 all: $(APPS:%=build/%.bin)
 
-build/%.bin: apps/%.c apps/%_core.h $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
+build/%.bin: apps/%.c apps/%_core.h $(wildcard apps/*_art.h) $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
 	@mkdir -p build
 	$(RISCV)gcc $(APPFLAGS) $(SDK)/crt0.S $(SDK)/rt.c $< -o build/$*.elf
 	$(RISCV)objcopy -O binary build/$*.elf $@
@@ -30,12 +36,16 @@ build/test_%: tests/test_%.cpp apps/%_core.h $(TABLETOP_SRC)
 	@mkdir -p build
 	$(CXX) -std=c++20 -Wall -Wextra -Werror -o $@ $< $(TABLETOP_SRC)
 
+art:
+	python3 tools/gen_art.py apps/cards_art.h $(ART_cards)
+
 runner:
 	$(MAKE) -C $(DESSEN) build/dessen FREEINK_SDK=$(abspath $(FREEINK_SDK)) RISCV=$(RISCV)
 
 # Unit tests for each app's logic, then each app driven through its screens
 # in the desktop runner, on a buttons board and a touch board.
 test: $(APPS:%=build/test_%) $(APPS:%=build/%.bin) runner
+	python3 tools/gen_art.py --check apps/cards_art.h $(ART_cards)
 	@for a in $(APPS); do build/test_$$a || exit 1; done
 	@for a in $(APPS); do ./tests/drive.sh $(RUNNER) $$a || exit 1; done
 

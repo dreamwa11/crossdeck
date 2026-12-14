@@ -6,6 +6,7 @@
 // Touch: tap a button. Buttons: Prev/Next move between Draw, Shuffle and
 // Jokers, Confirm presses the one ringed, Back leaves. The deck is saved in
 // the app's own folder after every change, so it is where you left it.
+#include "cards_art.h"
 #include "cards_core.h"
 #include "dessen.h"
 
@@ -57,11 +58,6 @@ static void describe(int x, int y, int bw, int bh, const char* report) {
   dsn_describe(x, y, bw, bh, report, str_len(report));
 }
 
-static void circle(int cx, int cy, int r, int color) {
-  if (r < 1) r = 1;
-  dsn_fill_round(cx - r, cy - r, 2 * r, 2 * r, color, r > 255 ? 255 : r, DSN_CORNERS_ALL);
-}
-
 // ---- saving ------------------------------------------------------------------
 
 static void save(void) {
@@ -85,150 +81,112 @@ static void load_or_start(void) {
   save();
 }
 
-// ---- suits -------------------------------------------------------------------
+// ---- the art ---------------------------------------------------------------
 //
-// Each suit fills an s x s box centred on (cx, cy). Black suits are solid ink;
-// red ones are an ink edge around paper, the same shape drawn again inside in
-// white, so the two colours read apart on one bit. Too small for an edge,
-// red is the grey.
+// CrossDeck's own Tabletop artwork (cards_art.h, generated from
+// src/apps_local/tabletop/TabletopArt.h), laid out as CrossDeck lays out a
+// card: a 236 x 330 frame, the back's pattern 6px inside it, the rank and a
+// 40px suit in two corners, a 96px suit in the middle. A card k times that
+// size draws the art k times over, so it stays sharp; a card smaller than it
+// shrinks the art to fit.
 
-// Two lobes of radius r centred on row `y`, r either side of cx, and a tip 3r
-// beyond them (dir 1: below, a heart; -1: above, a spade). The sides run along
-// the lobes' tangents, which touch them at (+-1.8r, 0.6r) from their centres,
-// so the outline flows into the curves. `in` insets it evenly: the lobes
-// shrink about their centres and the tip moves in 5/3 px per px.
-static void lobes(int cx, int y, int r, int dir, int in, int color) {
-  const int ri = r - in;
-  if (ri < 1) return;
-  const int tip = y + dir * (3 * r - in * 5 / 3);
-  const int px = r + ri * 4 / 5, py = y + dir * (ri * 3 / 5);
-  circle(cx - r, y, ri, color);
-  circle(cx + r, y, ri, color);
-  dsn_triangle(cx, tip, cx + px, py, cx + r, y, color);
-  dsn_triangle(cx, tip, cx + r, y, cx - r, y, color);
-  dsn_triangle(cx, tip, cx - r, y, cx - px, py, color);
+#define CARD_W 236
+#define CARD_H 330
+
+typedef struct {
+  const uint8_t* bits;
+  int w, h;
+} art;
+
+static art suit_art(int suit, int size) {
+  static const art big[4] = {{art_spades_96, ART_SPADES_96_W, ART_SPADES_96_H},
+                             {art_hearts_96, ART_HEARTS_96_W, ART_HEARTS_96_H},
+                             {art_diamonds_96, ART_DIAMONDS_96_W, ART_DIAMONDS_96_H},
+                             {art_clubs_96, ART_CLUBS_96_W, ART_CLUBS_96_H}};
+  static const art mid[4] = {{art_spades_40, ART_SPADES_40_W, ART_SPADES_40_H},
+                             {art_hearts_40, ART_HEARTS_40_W, ART_HEARTS_40_H},
+                             {art_diamonds_40, ART_DIAMONDS_40_W, ART_DIAMONDS_40_H},
+                             {art_clubs_40, ART_CLUBS_40_W, ART_CLUBS_40_H}};
+  static const art small[4] = {{art_spades_24, ART_SPADES_24_W, ART_SPADES_24_H},
+                               {art_hearts_24, ART_HEARTS_24_W, ART_HEARTS_24_H},
+                               {art_diamonds_24, ART_DIAMONDS_24_W, ART_DIAMONDS_24_H},
+                               {art_clubs_24, ART_CLUBS_24_W, ART_CLUBS_24_H}};
+  suit &= 3;
+  return size >= 96 ? big[suit] : size >= 40 ? mid[suit] : small[suit];
 }
 
-// `in` shrinks the shape by that many pixels all round, about its own centres
-// rather than its box's, so an edge drawn as shape-minus-inset is even.
-static void suit_shape(int suit, int cx, int cy, int s, int in, int color) {
-  const int half = s / 2;
-  if (suit == 2) {  // diamond
-    const int dx = s * 38 / 100 - in * 3 / 2, dy = half - in * 2;
-    dsn_triangle(cx, cy - dy, cx + dx, cy, cx - dx, cy, color);
-    dsn_triangle(cx, cy + dy, cx + dx, cy, cx - dx, cy, color);
-  } else if (suit == 1) {  // heart: lobes on top, tip down
-    lobes(cx, cy - half + s / 4, s / 4, 1, in, color);
-  } else if (suit == 0) {  // spade: lobes below, tip up, on a stem
-    const int r = s / 5, row = cy - half + 3 * r;
-    lobes(cx, row, r, -1, in, color);
-    if (!in) dsn_triangle(cx, row, cx - s * 16 / 100, cy + half, cx + s * 16 / 100, cy + half, color);
-  } else {  // club
-    const int r = s * 21 / 100, low = cy + s * 2 / 100;
-    circle(cx, cy - half + r, r, color);
-    circle(cx - r * 115 / 100, low, r, color);
-    circle(cx + r * 115 / 100, low, r, color);
-    circle(cx, low - r / 2, r * 2 / 3, color);
-    dsn_triangle(cx, low, cx - s * 16 / 100, cy + half, cx + s * 16 / 100, cy + half, color);
-  }
+// The art drawn into a box: at its own size when the box is that size,
+// scaled to it otherwise.
+static void put_art(art a, int x, int y, int bw, int bh) {
+  dsn_bitmap(x, y, bw, bh, a.bits, (a.w + 7) / 8 * a.h, a.w, a.h, DSN_BITMAP_MASK,
+             bw == a.w && bh == a.h ? DSN_BITMAP_CENTER : DSN_BITMAP_STRETCH, DSN_BLACK, 0);
 }
 
-static void suit(int s_id, int cx, int cy, int s) {
-  const int red = s_id == 1 || s_id == 2;
-  if (!red) {
-    suit_shape(s_id, cx, cy, s, 0, DSN_BLACK);
-    return;
-  }
-  if (s < 18) {
-    suit_shape(s_id, cx, cy, s, 0, DSN_DARK_GRAY);
-    return;
-  }
-  const int edge = s / 14 < 2 ? 2 : s / 14;
-  suit_shape(s_id, cx, cy, s, 0, DSN_BLACK);
-  suit_shape(s_id, cx, cy, s, edge, DSN_WHITE);
+// The largest suit art no bigger than `room`, centred on (cx, cy), drawn at
+// `scale` (in 1/16ths) of its size.
+static void suit_at(int suit, int cx, int cy, int size, int scale16) {
+  const art a = suit_art(suit, size);
+  const int w = a.w * scale16 / 16, h = a.h * scale16 / 16;
+  put_art(a, cx - w / 2, cy - h / 2, w, h);
 }
 
-// A six-pointed star for the jokers: two triangles.
-static void star(int cx, int cy, int s, int color) {
-  const int half = s / 2, dx = s * 43 / 100, q = s / 4;
-  dsn_triangle(cx, cy - half, cx + dx, cy + q, cx - dx, cy + q, color);
-  dsn_triangle(cx, cy + half, cx + dx, cy - q, cx - dx, cy - q, color);
-}
-
-// ---- cards -------------------------------------------------------------------
-
-static int card_radius(int cw) { return cw / 10 < 3 ? 3 : cw / 10; }
-
-static void card_face(int x, int y, int cw, int ch, uint8_t id, int big) {
-  const int r = card_radius(cw);
+static void card_frame(int x, int y, int cw, int ch, int edge) {
+  const int r = cw * 12 / CARD_W < 4 ? 4 : cw * 12 / CARD_W;
   dsn_fill_round(x, y, cw, ch, DSN_WHITE, r, DSN_CORNERS_ALL);
-  dsn_stroke(x, y, cw, ch, DSN_BLACK, 2, r, DSN_CORNERS_ALL);
-  const int font = big ? DSN_FONT_TITLE : DSN_FONT_SMALL;
-  const int lh = big ? lh_title : lh_small;
-  const int pad = cw / 12 < 4 ? 4 : cw / 12;
+  dsn_stroke(x, y, cw, ch, DSN_BLACK, edge, r, DSN_CORNERS_ALL);
+}
+
+// x, y, cw, ch: the card. Its size is CARD_W x CARD_H times scale16/16.
+static void card_face(int x, int y, int cw, int ch, uint8_t id) {
+  const int k = cw * 16 / CARD_W;  // the scale, in 1/16ths
+  card_frame(x, y, cw, ch, 3 * k / 16 < 2 ? 2 : 3 * k / 16);
   if (cards_is_joker(id)) {
-    // The star alone; its name is under the card.
-    star(x + cw / 2, y + ch / 2, cw * (big ? 45 : 60) / 100, DSN_BLACK);
+    const int jw = ART_JOKER_220_W * k / 16, jh = ART_JOKER_220_H * k / 16;
+    const art a = {art_joker_220, ART_JOKER_220_W, ART_JOKER_220_H};
+    put_art(a, x + (cw - jw) / 2, y + (ch - jh) / 2, jw, jh);
     return;
   }
   const char* rank = cards_rank_short(cards_rank(id));
-  const int s_id = cards_suit(id);
-  // Room for the full face (ranks in two corners, a small suit under the top
-  // one, a big suit between them)? A card too short for that, in landscape on
-  // a small panel, gets the compact face: one rank, one large suit.
-  const int cornerW = text_w("10", DSN_FONT_TITLE, DSN_TEXT_BOLD) + 2;
-  const int small = lh * 6 / 10;
-  const int tall = ch - 2 * (pad / 2 + lh + small) - 2 * GAP;
-  const int wide = cw - 2 * (pad + cornerW) - 2 * GAP;
-  int mid = cw * 45 / 100;
-  if (mid > tall) mid = tall;
-  if (mid > wide && wide > tall) mid = wide;
-  if (big && mid >= lh * 3 / 2) {
-    text(x + pad, y + pad / 2, cornerW, lh, rank, font, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
-    suit(s_id, x + pad + cornerW / 2, y + pad / 2 + lh + small / 2, small);
-    text(x + cw - pad - cornerW, y + ch - pad / 2 - lh, cornerW, lh, rank, font, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
-    suit(s_id, x + cw / 2, y + ch / 2, mid);
-  } else if (big) {
-    text(x + pad, y + pad / 2, cornerW, lh, rank, font, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
-    int s = ch - 2 * (pad / 2 + lh);
-    if (s > cw * 6 / 10) s = cw * 6 / 10;
-    suit(s_id, x + cw / 2, y + pad / 2 + lh + (ch - pad / 2 - lh) / 2 - pad / 2, s);
-  } else {
-    // A strip card: the rank over its suit.
-    const int s = cw * 5 / 10;
-    const int block = lh + s + 2;
-    const int top = y + (ch - block) / 2;
-    text(x, top, cw, lh, rank, font, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
-    suit(s_id, x + cw / 2, top + lh + 2 + s / 2, s);
-  }
+  const int suit = cards_suit(id);
+  // CrossDeck's places, scaled: the rank in a 60 x 44 box 10px in from the
+  // top left, its 40px suit centred at (40, 58) from there; the same from the
+  // bottom right; the 96px suit in the middle.
+  const int bw = 60 * k / 16, bh = lh_title > 44 * k / 16 ? lh_title : 44 * k / 16;
+  const int in = 10 * k / 16;
+  text(x + in, y + in, bw, bh, rank, DSN_FONT_TITLE, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
+  text(x + cw - in - bw, y + ch - in - bh, bw, bh, rank, DSN_FONT_TITLE, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
+  const int corner = k >= 16 ? 40 : 24;  // below full size, the 24px suit, unscaled
+  const int cs = k >= 16 ? k : 16;
+  suit_at(suit, x + 40 * k / 16, y + in + bh + 20 * k / 16, corner, cs);
+  suit_at(suit, x + cw - 40 * k / 16, y + ch - in - bh - 20 * k / 16, corner, cs);
+  suit_at(suit, x + cw / 2, y + ch / 2, k >= 12 ? 96 : 40, k >= 12 ? k : 16);
 }
 
-// The back: an ink edge, then a paper inset holding the deck's pattern in thin
-// ink lines, cut to the inset.
-static void card_back(int x, int y, int cw, int ch) {
-  const int r = card_radius(cw);
-  dsn_fill_round(x, y, cw, ch, DSN_WHITE, r, DSN_CORNERS_ALL);
-  dsn_stroke(x, y, cw, ch, DSN_BLACK, 2, r, DSN_CORNERS_ALL);
-  const int in = cw / 10 < 6 ? 6 : cw / 10;
-  const int ix = x + in, iy = y + in, iw = cw - 2 * in, ih = ch - 2 * in;
-  dsn_stroke(ix, iy, iw, ih, DSN_BLACK, 1, 0, 0);
-  dsn_set_clip(ix + 1, iy + 1, iw - 2, ih - 2);
-  const int step = iw / 6 < 8 ? 8 : iw / 6;
-  if (deck.back == 0) {
-    // Diamonds: two sets of diagonals.
-    for (int k = -ih; k < iw + ih; k += step) {
-      dsn_line(ix + k, iy, ix + k + ih, iy + ih, 1, DSN_BLACK);
-      dsn_line(ix + k, iy + ih, ix + k + ih, iy, 1, DSN_BLACK);
-    }
-  } else {
-    // Chevrons: rows of V.
-    for (int row = iy - step; row < iy + ih + step; row += step / 2 + 2)
-      for (int col = ix - step; col < ix + iw + step; col += step) {
-        dsn_line(col, row, col + step / 2, row + step / 2, 2, DSN_BLACK);
-        dsn_line(col + step / 2, row + step / 2, col + step, row, 2, DSN_BLACK);
-      }
+// A card in the strip: the rank over a suit.
+static void card_mini(int x, int y, int cw, int ch, uint8_t id) {
+  card_frame(x, y, cw, ch, 2);
+  const int s = cw >= 52 ? 40 : 24;
+  if (cards_is_joker(id)) {
+    const art a = {art_joker_40, ART_JOKER_40_W, ART_JOKER_40_H};
+    const int js = s;
+    put_art(a, x + (cw - js) / 2, y + (ch - js) / 2, js, js);
+    return;
   }
-  dsn_set_clip(0, 0, -1, -1);
+  const int block = lh_small + 2 + s;
+  const int top = y + (ch - block) / 2;
+  text(x, top, cw, lh_small, cards_rank_short(cards_rank(id)), DSN_FONT_SMALL, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
+  suit_at(cards_suit(id), x + cw / 2, top + lh_small + 2 + s / 2, s, 16);
+}
+
+// The back: the deck's pattern, The Pale Motel's diamonds or chevrons, 6px
+// inside the frame (scaled with the card).
+static void card_back(int x, int y, int cw, int ch) {
+  const int k = cw * 16 / CARD_W;
+  card_frame(x, y, cw, ch, 3 * k / 16 < 2 ? 2 : 3 * k / 16);
+  const int in = 6 * k / 16 < 3 ? 3 : 6 * k / 16;
+  const art a = deck.back ? (art){art_back1_224x318, ART_BACK1_224X318_W, ART_BACK1_224X318_H}
+                          : (art){art_back0_224x318, ART_BACK0_224X318_W, ART_BACK0_224X318_H};
+  put_art(a, x + in, y + in, cw - 2 * in, ch - 2 * in);
 }
 
 // ---- buttons -----------------------------------------------------------------
@@ -314,7 +272,7 @@ static void draw(void) {
   const int content_top = rule_y + GUTTER;
   int strip_h = (line_y - content_top) / 5;
   if (strip_h > 2 * lh_title) strip_h = 2 * lh_title;
-  const int strip_w = strip_h * 5 / 7;
+  const int strip_w = strip_h * 70 / 104;  // the shape of CrossDeck's small cards
   const int strip_y = line_y - GUTTER - strip_h;
   const int show_strip = strip_w >= lh_small + 4;
   if (show_strip) {
@@ -324,10 +282,10 @@ static void draw(void) {
       const int x = sx0 + i * (strip_w + GAP);
       const int k = i - (CARDS_HISTORY - deck.history_len);  // right-aligned
       if (k >= 0) {
-        card_face(x, strip_y, strip_w, strip_h, deck.history[k], 0);
+        card_mini(x, strip_y, strip_w, strip_h, deck.history[k]);
       } else {
         // An empty place: a thin grey outline.
-        dsn_stroke(x, strip_y, strip_w, strip_h, DSN_LIGHT_GRAY, 1, card_radius(strip_w), DSN_CORNERS_ALL);
+        dsn_stroke(x, strip_y, strip_w, strip_h, DSN_LIGHT_GRAY, 1, 6, DSN_CORNERS_ALL);
       }
     }
   }
@@ -336,12 +294,12 @@ static void draw(void) {
   // with its name under it.
   const int name_h = lh_body;
   const int avail_bottom = (show_strip ? strip_y : line_y) - GUTTER - name_h - GAP;
-  int ch = avail_bottom - content_top;
-  int cw = ch * 5 / 7;
-  if (cw > w - 2 * GUTTER) {
-    cw = w - 2 * GUTTER;
-    ch = cw * 7 / 5;
-  }
+  // CrossDeck's card size in whole steps where it fits, so the art is drawn
+  // at 1x, 2x...; shrunk to fit where it does not.
+  const int aw = w - 2 * GUTTER, ah = avail_bottom - content_top;
+  int k16 = aw * 16 / CARD_W < ah * 16 / CARD_H ? aw * 16 / CARD_W : ah * 16 / CARD_H;
+  if (k16 >= 16) k16 = k16 / 16 * 16;
+  const int cw = CARD_W * k16 / 16, ch = CARD_H * k16 / 16;
   const int cx = (w - cw) / 2, cy = content_top + (avail_bottom - content_top - ch) / 2;
   char name[32];
   if (deck.current == CARDS_NONE) {
@@ -351,7 +309,7 @@ static void draw(void) {
     p = put_str(p, " cards, shuffled.");
     *p = 0;
   } else {
-    card_face(cx, cy, cw, ch, deck.current, 1);
+    card_face(cx, cy, cw, ch, deck.current);
     cards_name(deck.current, name, sizeof name);
     char report[48];
     p = put_str(report, "card\n");
