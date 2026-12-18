@@ -256,9 +256,10 @@ classify() {
     # FORK CHANGE (CrossDeck): its own trees. qa/ is the screenshot harness
     # and its seed cards, web/ the phone versions and the browser emulator's
     # page, dessen/ the tools as Dessen apps (built and tested by their own
-    # workflow), .crossplay-sync the CrossPlay commit the last sync took. None
-    # of them reaches a device image.
-    qa/*|web/*|dessen/*|.crossplay-sync)              echo "no no"   ;;
+    # workflow), examples/ files to copy onto a card by hand, .crossplay-sync
+    # the CrossPlay commit the last sync took. None of them reaches a device
+    # image.
+    qa/*|web/*|dessen/*|examples/*|.crossplay-sync)   echo "no no"   ;;
   esac
 }
 
