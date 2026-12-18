@@ -1,0 +1,37 @@
+# Example oracle deck for CrossDeck's Prompts tool.
+# Lines starting with one # are notes and never shown.
+# Lines starting with ## start a new section.
+# Every other line is one card. Empty lines are ignored.
+# Put this file in the "prompts" folder on the SD card.
+
+## Yes or no
+Yes, and something good comes with it.
+Yes.
+Yes, but it costs you something.
+No, but you learn something useful.
+No.
+No, and things get worse.
+
+## Complications
+Someone you trusted wants something in return.
+The way ahead is blocked.
+You are being followed.
+Your supplies run low.
+The weather turns against you.
+An old enemy hears where you are.
+Something you carry breaks.
+
+## Discoveries
+A letter nobody was meant to read.
+Footprints that stop in the middle of the path.
+A locked box, lighter than it looks.
+A map with one place crossed out.
+A stranger who knows your name.
+Fresh flowers on a forgotten grave.
+
+## Moods
+Quiet, before something happens.
+Warm, like coming home.
+Tense, every sound too loud.
+Strange, as if time has slipped.
+Hopeful, for the first time in days.
