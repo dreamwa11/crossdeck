@@ -249,7 +249,7 @@ void miniPlaying(toybox::Screen& screen, const fui::Rect& r, const uint8_t id) {
 
 // ---- tarot ----------------------------------------------------------------------
 
-// A major arcanum: Pamela Colman Smith's drawing, inflated from flash into a
+// A tarot card: Pamela Colman Smith's drawing, inflated from flash into a
 // buffer for the one draw, and turned there when the card came up reversed.
 // The drawing carries its own number and title, as the printed card does.
 void drawRws(toybox::Screen& screen, const int x, const int y, const tabletopart::Packed& p, const bool turned) {
@@ -293,48 +293,25 @@ void drawRws(toybox::Screen& screen, const int x, const int y, const tabletopart
   icon(screen, rect(x, y, p.w, p.h), art);
 }
 
-const freeink::Icon& tarotSuitArt(const int suit, const int size, const bool turned) {
-#define SUIT(n)                                                      \
-  (size >= 128  ? (turned ? icon_tt_##n##_128_r : icon_tt_##n##_128) \
-   : size >= 64 ? (turned ? icon_tt_##n##_64_r : icon_tt_##n##_64)   \
-                : icon_tt_##n##_40)
+// A minor's suit, for the strip of earlier draws.
+const freeink::Icon& tarotSuitArt(const int suit) {
   switch (suit & 3) {
     case 0:
-      return SUIT(wands);
+      return icon_tt_wands_40;
     case 1:
-      return SUIT(cups);
+      return icon_tt_cups_40;
     case 2:
-      return SUIT(swords);
+      return icon_tt_swords_40;
     default:
-      return SUIT(pentacles);
+      return icon_tt_pentacles_40;
   }
-#undef SUIT
 }
 
-// A tarot card at full size (one card) or spread size: the number or rank at
-// the top, the picture, the name at the foot. Reversed turns the picture.
+// A tarot card at full size (one card) or spread size, all 78 drawn.
 void tarotCard(toybox::Screen& screen, const fui::Rect& r, const tt::Drawn& d, const bool big) {
   cardFrame(screen, r);
-  if (tt::isMajor(d.id)) {
-    const tabletopart::Packed& p = (big ? tabletopart::kRws_big : tabletopart::kRws_spread)[d.id];
-    drawRws(screen, r.x + (r.width - p.w) / 2, r.y + (r.height - p.h) / 2, p, d.reversed);
-    return;
-  }
-  const fui::Rect inner = rect(r.x + 7, r.y + 7, r.width - 14, r.height - 14);
-  screen.target().stroke(inner, kBlack, 1, 8);
-  const Face top = big ? Face::Ui : Face::Button;
-  const int topH = big ? 40 : 30;
-  char name[32];
-  tt::cardName(d.id, true, name, sizeof(name));
-  say(screen, rect(inner.x, inner.y + 4, inner.width, topH), tt::rankWord(tt::tarotRank(d.id)), top);
-  const int nameH = big ? 56 : 44;
-  const int nameTop = inner.bottom() - nameH - 2;
-  const freeink::Icon& art = tarotSuitArt(tt::tarotSuit(d.id), big ? 128 : 64, d.reversed);
-  const int artTop = inner.y + 4 + topH;
-  const int room = nameTop - artTop;
-  iconAt(screen, r.x + r.width / 2, artTop + (room - art.h) / 2, art);
-  const Face nameFace = big ? fit(screen, name, inner.width - 8, {Face::Ui, Face::Button}) : Face::Tile;
-  prose(screen, rect(inner.x + 4, nameTop, inner.width - 8, nameH), name, nameFace, 2);
+  const tabletopart::Packed& p = (big ? tabletopart::kRws_big : tabletopart::kRws_spread)[d.id];
+  drawRws(screen, r.x + (r.width - p.w) / 2, r.y + (r.height - p.h) / 2, p, d.reversed);
 }
 
 void miniTarot(toybox::Screen& screen, const fui::Rect& r, const tt::Drawn& d) {
@@ -348,7 +325,7 @@ void miniTarot(toybox::Screen& screen, const fui::Rect& r, const tt::Drawn& d) {
     prose(screen, rect(r.x + 3, r.y + 40, r.width - 6, 44), shortName, Face::Tile, 3);
   } else {
     say(screen, rect(r.x + 2, r.y + 4, r.width - 4, 22), tt::rankWord(tt::tarotRank(d.id)), Face::Tile);
-    iconAt(screen, r.x + r.width / 2, r.y + 30, tarotSuitArt(tt::tarotSuit(d.id), 40, false));
+    iconAt(screen, r.x + r.width / 2, r.y + 30, tarotSuitArt(tt::tarotSuit(d.id)));
   }
   if (d.reversed) say(screen, rect(r.x + 2, r.bottom() - 26, r.width - 4, 22), "REV", Face::Tile);
 }

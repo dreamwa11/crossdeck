@@ -1,11 +1,13 @@
 # Tabletop artwork
 
-- **Major arcana** (`rws/`): Pamela Colman Smith's drawings for the
-  Rider-Waite-Smith deck (Rider, 1909), public domain (US: published 1909;
-  UK/EU: Smith died 1951). From Steve P.'s restored scans of a 1909 Pam-A
-  deck, via github.com/mixvlad/TarotCards; reduced to line art by the
-  generator.
-- **Tarot suits** (`wands`, `cups`, `swords`, `pentacles`), **playing suits**
+- **Tarot cards** (`rws/`, all 78, majors and minors): Pamela Colman Smith's
+  drawings for the Rider-Waite-Smith deck (Rider, 1909), public domain (US:
+  published 1909; UK/EU: Smith died 1951). From Steve P.'s restored scans of
+  a 1909 Pam-A deck, via github.com/mixvlad/TarotCards
+  (`tarot/rider-waite/720px`), kept here at 360x600; reduced to line art by
+  the generator.
+- **Tarot suits** (`wands`, `cups`, `swords`, `pentacles`, which mark a
+  minor in the strip of earlier draws), **playing suits**
   and the **joker**: game-icons.net, by Lorc, Skoll and Delapouite,
   CC BY 3.0.
 - **Crystal ball** (`crystal_ball`, the oracle's menu tile): game-icons.net,

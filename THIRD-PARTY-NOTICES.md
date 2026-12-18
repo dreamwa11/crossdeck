@@ -85,7 +85,7 @@ it, starting with Pyramid) are traditional public-domain patiences. Their
 suits are Tabletop's game-icons.net drawings (CC BY 3.0), drawn at their card
 sizes by `tools_local/patience/gen_patience_art.py`.
 
-**Tabletop's art**: the major arcana are Pamela Colman Smith's 1909
+**Tabletop's art**: all 78 tarot cards are Pamela Colman Smith's 1909
 Rider-Waite-Smith drawings (public domain), in `TabletopRws.h`; the suits and
 joker are by Lorc, Skoll and Delapouite from game-icons.net, CC BY 3.0, in
 `src/apps_local/tabletop/TabletopArt.h`; details in
