@@ -150,7 +150,14 @@ PaperMono's and the other way round.
 2. Connect the device to a computer with a USB-C cable that carries data, and
    wake it. A PaperMono needs download mode: hold the power button for about
    two seconds until the red LED flashes, then release it.
-3. Install [esptool](https://github.com/espressif/esptool) with
+3. Flash it, in the browser or with esptool.
+
+   **Browser:** open the flash tools on
+   [crosspointreader.com](https://crosspointreader.com), pick the device and
+   choose the custom .bin option with the file from step 1. Use Chrome or
+   Edge, which can talk to USB devices.
+
+   **esptool:** install [esptool](https://github.com/espressif/esptool) with
    `pip install esptool` (the same on Windows, macOS and Linux), then run the
    line for your device:
 
