@@ -420,6 +420,12 @@ void formula(const tt::Dice& d, char* out, const int size) {
   }
 }
 
+// The genre under the Oracle's name, the two engines included.
+const char* genreTile(const tt::Genre genre) {
+  static constexpr const char* kGenreTile[tt::kGenres] = {"Fantasy", "Sci-fi", "Mystery", "One Page", "Recluse"};
+  return kGenreTile[static_cast<int>(genre) % tt::kGenres];
+}
+
 }  // namespace
 
 void useFonts(FontBinder* binder) { gFonts = binder; }
@@ -457,10 +463,7 @@ void status(const tt::Table& t, const Screen tool, char* line, const size_t line
       } else {
         std::snprintf(line, lineSize, "Ask a question");
       }
-      std::snprintf(sub, subSize, "%s",
-                    o.genre == tt::Genre::SciFi     ? "Sci-fi"
-                    : o.genre == tt::Genre::Mystery ? "Mystery"
-                                                    : "Fantasy");
+      std::snprintf(sub, subSize, "%s", genreTile(o.genre));
       break;
     }
     case Screen::HitPoints: {
@@ -541,9 +544,7 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
       } else {
         std::snprintf(line, sizeof(line), "Ask a question");
       }
-      // Every genre, the two engines included.
-      static constexpr const char* kGenreTile[tt::kGenres] = {"Fantasy", "Sci-fi", "Mystery", "One Page", "Recluse"};
-      std::snprintf(sub, sizeof(sub), "%s", kGenreTile[static_cast<int>(o.genre) % tt::kGenres]);
+      std::snprintf(sub, sizeof(sub), "%s", genreTile(o.genre));
     }
     say(screen, rect(r.x + 8, r.y + kTileH - 106, r.width - 16, 44), title, Face::Display);
     say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line,
