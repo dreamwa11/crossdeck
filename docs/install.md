@@ -85,12 +85,22 @@ slots permanently.
 ## A USB-locked X4 Pro
 
 Some X4 Pros sold through third-party stores (AliExpress among them) ship
-with USB flashing locked. The browser installer and `esptool` cannot reach
-one: the serial device picker never shows it. Units bought from xteink.com
-are not locked.
+with USB flashing locked. `esptool` cannot reach one: the device never shows
+up as a serial port. Units bought from xteink.com are not locked.
 
-The route that works, reported by a user on
-[issue #206](https://github.com/ma-r-s/crossplay/issues/206) (2026-09-23):
+**CrossDeck does not fit one today.** A locked unit can only be updated over
+the air or from the SD card, and neither rewrites the partition table, so it
+keeps the 6.25MB application slots that stock CrossPoint uses (`0x640000` in
+CrossPoint's `partitions.csv`). CrossDeck's `firmware-x4pro.bin` is about
+7.6MB (7,569,504 bytes at v1.18.0), so the updater stops with **Firmware too
+large for partition** before it erases anything. Nothing is lost, but nothing
+is installed either. Until a release fits in 6.25MB, a locked X4 Pro cannot run
+CrossDeck.
+
+The route below is how a locked unit gets CrossPlay or another smaller
+firmware, reported by a user on
+[issue #206](https://github.com/ma-r-s/crossplay/issues/206) (2026-09-23). It
+applies to CrossDeck too, if a release ever fits in the smaller slot:
 
 1. Install stock CrossPoint with the
    [Xteink Unlocker](https://crosspointreader.com/unlocker), which delivers
@@ -102,7 +112,7 @@ The route that works, reported by a user on
 3. Copy it to the root of the SD card, then on the device:
    **Settings > System > SD Card Firmware Update**, and pick it.
 
-From then on **Settings > Check for updates** works over Wi-Fi like on any
+From then on **Settings > System > Check for Updates** works over Wi-Fi like on any
 other unit, and the same SD Card Firmware Update screen takes CrossPoint's
 own `firmware.bin` if you ever want to go back.
 

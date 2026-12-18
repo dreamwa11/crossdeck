@@ -172,7 +172,8 @@ The device restarts into CrossDeck when it finishes.
   Update**.
 
 An X4 Pro bought from a third-party store such as AliExpress may have USB
-flashing locked. [docs/install.md](docs/install.md) has the route for those,
+flashing locked. CrossDeck is too large to install on one of those for now:
+[docs/install.md](docs/install.md) explains why,
 and [docs/papermono.md](docs/papermono.md) has more on the PaperMono.
 
 Flashing replaces the firmware, not the SD card: books, reading positions and
