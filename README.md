@@ -143,11 +143,37 @@ tagged versions are published as
 Each device only accepts its own update file, so an X4 Pro will refuse the
 PaperMono's and the other way round.
 
-To put the PaperMono into download mode, hold the power button for about two
-seconds until the red LED flashes, then release it.
-[docs/papermono.md](docs/papermono.md) and [docs/install.md](docs/install.md)
-have the details and the esptool commands. Once installed, **Settings → Check
-for updates** reads this repository's releases.
+### First install, over USB
+
+1. Download the `-full.bin` for your device from the
+   [latest release](https://github.com/dreamwa11/crossdeck/releases/latest).
+2. Connect the device to a computer with a USB-C cable that carries data, and
+   wake it. A PaperMono needs download mode: hold the power button for about
+   two seconds until the red LED flashes, then release it.
+3. Install [esptool](https://github.com/espressif/esptool) with
+   `pip install esptool` (the same on Windows, macOS and Linux), then run the
+   line for your device:
+
+   ```bash
+   # X4 Pro
+   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-x4pro-full.bin
+   # PaperMono / PaperMono-Lite
+   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-papermono-full.bin
+   ```
+
+The device restarts into CrossDeck when it finishes.
+
+### Updating
+
+- **Over Wi-Fi:** **Settings → System → Check for Updates** reads this repository's
+  releases and installs your device's file.
+- **From the SD card:** copy `firmware-x4pro.bin` or `firmware-papermono.bin`
+  to the card, then pick it under **Settings → System → SD Card Firmware
+  Update**.
+
+An X4 Pro bought from a third-party store such as AliExpress may have USB
+flashing locked. [docs/install.md](docs/install.md) has the route for those,
+and [docs/papermono.md](docs/papermono.md) has more on the PaperMono.
 
 Flashing replaces the firmware, not the SD card: books, reading positions and
 settings stay where they are.

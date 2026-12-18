@@ -1,109 +1,67 @@
-# Installing CrossPlay
+# Installing CrossDeck
 
-The README covers the one-click browser install, which is what almost
-everybody wants. This file is the rest: installing by hand, updating a device
-you already flashed, and reflashing with no cable at all.
+This file has the details behind the README's install steps: installing over
+USB, updating a device you already flashed, a USB-locked X4 Pro, and reflashing
+with no cable at all.
 
-Everything here is for the **Xteink X4 Pro**, **Seeed reTerminal Sticky**,
-**M5Stack PaperMono / PaperMono-Lite** and, where it says so, the **BOOX Picco**.
-All are ESP32-S3. The plain X4 and the X3 are
-ESP32-C3, these binaries are not for them, and flashing one there is a
+CrossDeck's releases carry images for the **Xteink X4 Pro** and the **M5Stack
+PaperMono / PaperMono-Lite**. Both are ESP32-S3. The plain X4 and the X3 are
+ESP32-C3: these binaries are not for them, and flashing one there is a
 cross-chip flash. Install [CrossPoint](https://crosspointreader.com/) on those
-instead: it is excellent, and it is what this is built on.
+instead: it is excellent, and it is what this is built on. CrossDeck's code
+also builds for the Seeed reTerminal Sticky and the BOOX Picco, but its
+releases do not include those images; [CrossPlay's
+releases](https://github.com/ma-r-s/crossplay/releases) do.
 
-Between the supported S3 devices the firmware protects you. Every image carries its
-board name and both updaters refuse an image built for the other board.
+Between the supported devices the firmware protects you. Every image carries
+its board name and both updaters refuse an image built for another board.
 
 You do not need to have installed CrossPoint first.
 
 ## By hand, over USB
 
 1. Download your device's full image from the
-   [releases page](https://github.com/ma-r-s/crossplay/releases):
-   `crossplay-<version>-x4pro-full.bin` for the X4 Pro,
-   `crossplay-<version>-sticky-full.bin` for the Sticky, or
-   `crossplay-<version>-papermono-full.bin` for PaperMono / Lite. Each is the whole
-   firmware: second-stage bootloader at `0x0`, partition table at `0x8000`,
-   application at `0x10000`, in one file.
-2. Plug the device into a computer over USB.
+   [releases page](https://github.com/dreamwa11/crossdeck/releases):
+   `crossdeck-<version>-x4pro-full.bin` for the X4 Pro or
+   `crossdeck-<version>-papermono-full.bin` for PaperMono / Lite. Each is the
+   whole firmware: second-stage bootloader at `0x0`, partition table at
+   `0x8000`, application at `0x10000`, in one file.
+2. Plug the device into a computer with a USB-C cable that carries data (a
+   charge-only cable shows no device), and wake it.
 3. Install [esptool](https://github.com/espressif/esptool) if you have not
    (`pip install esptool`, same on Windows, macOS and Linux) and run the line
    for your device:
 
    ```bash
-   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossplay-<version>-x4pro-full.bin
+   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-x4pro-full.bin
    ```
 
    ```bash
-   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossplay-<version>-sticky-full.bin
+   esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-papermono-full.bin
    ```
 
-For PaperMono / Lite, use:
+   esptool finds the port on its own; if it picks the wrong one, add
+   `--port /dev/cu.usbmodemXXXX` (macOS), `--port /dev/ttyACM0` (Linux) or
+   `--port COM5` (Windows) after `esptool.py`.
 
-```bash
-esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossplay-<version>-papermono-full.bin
-```
-
-To enter its download mode, hold the power button for about two seconds until
-the red LED flashes, then release it. If it does not restart after flashing, double-click the power button to turn
-it off, then press it once to start. PaperMono and Lite use the same image; the Lite omits NFC and LoRa,
-which CrossPlay does not use. See [PaperMono support](papermono.md) for build and
-hardware verification details.
-
-### BOOX Picco
-
-Experimental, and untested on hardware by anyone working on CrossPlay; see
-[BOOX Picco support](picco.md) for what is and is not known.
-
-The Picco keeps its maker's bootloader, partition table, NVS and `safeboot`
-recovery partition, so nothing above applies to it: there is no full image and
-no write at `0x0`. Its file in each release is `firmware-picco.bin`, and it goes
-at `0xE0000`, the one app slot, and nowhere else. Read the whole flash first and
-keep the file; it is the only copy of the vendor's partitions you will have:
-
-```bash
-esptool.py --chip esp32s3 read_flash 0 0x1000000 picco-stock.bin
-```
-
-Two ways to write the slot:
-
-- **[CrossPoint's web flasher](https://crosspointreader.com/)**: choose BOOX
-  Picco, then Custom .bin, and give it `firmware-picco.bin`. Its BOOX Picco
-  install reads the device's partition table and writes only the app partition
-  the bootloader boots, no bootloader, table, otadata or NVS (`flashAppOnly` in
-  its source, crosspoint-tools `flasher.js`).
-- **esptool**: turn the device off, then hold **Power** and **Volume Up**
-  together while connecting USB, for about ten seconds, to enter the ROM
-  bootloader. Then:
-
-  ```bash
-  esptool.py --chip esp32s3 --baud 921600 write_flash 0xE0000 firmware-picco.bin
-  ```
-
-From a source checkout, `pio run -e gh_release_picco -t upload` makes the same
-write. It refuses to run if any other offset would be written, and refuses
-`-t erase`, `erase_upload`, `uploadfs`, `uploadfsota` and `pio debug`, which
-would write outside the slot. It also deletes the build's
-`firmware.factory.bin`, which for this board is 0xFF up to `0xE0000` and then
-the app: written at `0x0` it would erase the vendor's boot region.
-
-The sections below do not apply. A Picco has one app slot, so Check for updates
-and the SD-card update are not offered on it, Developer Mode's Wi-Fi flash
-refuses it, and every update is this same write over USB. The browser installer
-and `scripts_local/usb-flash.sh` read the device's partition table and refuse a
-Picco rather than lay this fork's table over the vendor's. The way back to
-stock is the backup above, written whole at `0x0`.
+To put a PaperMono into download mode, hold the power button for about two
+seconds until the red LED flashes, then release it. If it does not restart
+after flashing, double-click the power button to turn it off, then press it
+once to start. PaperMono and Lite use the same image; the Lite omits NFC and
+LoRa, which CrossDeck does not use. See [PaperMono support](papermono.md) for
+build and hardware verification details.
 
 If a flash goes wrong, [fix-bricked-xteink.md](fix-bricked-xteink.md) is the
 way back.
 
 ## Updating an install you already have
 
-The release also carries application-only images: `firmware.bin` for X4 Pro,
-`firmware-sticky.bin` for Sticky, and `firmware-papermono.bin` for PaperMono / Lite.
-Use the file for your device. Updating needs no cable: **Settings > Check for updates** fetches it over Wi-Fi, or you can copy
-it onto the SD card and choose it from the same screen. The updater matches
-that exact filename, so do not rename it.
+The release also carries application-only images: `firmware-x4pro.bin` for
+the X4 Pro and `firmware-papermono.bin` for PaperMono / Lite.
+Use the file for your device. Updating needs no cable: **Settings > System > Check
+for Updates** fetches it over Wi-Fi, or copy it onto the SD card and choose it
+under **Settings > System > SD Card Firmware Update**. The Wi-Fi updater looks
+for that exact filename in each release, so do not rename the assets.
 
 `-full.bin` is for the USB install only. Do not hand it to the on-device
 updater: that would be writing a bootloader into a slot meant for the
@@ -138,9 +96,9 @@ The route that works, reported by a user on
    [Xteink Unlocker](https://crosspointreader.com/unlocker), which delivers
    it through the device's own update mechanism over Wi-Fi. Use CrossPoint's
    stable release.
-2. Download CrossPlay's **`firmware.bin`** from the
-   [releases page](https://github.com/ma-r-s/crossplay/releases). The
-   app-only file, exactly that name: not the `-full.bin`, not the `.elf`.
+2. Download CrossDeck's **`firmware-x4pro.bin`** from the
+   [releases page](https://github.com/dreamwa11/crossdeck/releases). The
+   app-only file: not the `-full.bin`.
 3. Copy it to the root of the SD card, then on the device:
    **Settings > System > SD Card Firmware Update**, and pick it.
 
@@ -148,13 +106,13 @@ From then on **Settings > Check for updates** works over Wi-Fi like on any
 other unit, and the same SD Card Firmware Update screen takes CrossPoint's
 own `firmware.bin` if you ever want to go back.
 
-What the updater's refusals mean, on CrossPoint and on CrossPlay alike:
+What the updater's refusals mean, on CrossPoint and on CrossDeck alike:
 
 - **Invalid firmware file**: the file is not an application image. The
-  `.elf` from the releases page, a download that stopped early, or a file
-  that was renamed from something else. Download `firmware.bin` again.
-- **Firmware is for a different device**: the Sticky's `firmware-sticky.bin`
-  on an X4 Pro, or the other way round.
+  `-full.bin`, a download that stopped early, or a file that was renamed
+  from something else. Download the app-only file again.
+- **Firmware is for a different device**: the PaperMono's
+  `firmware-papermono.bin` on an X4 Pro, or the other way round.
 - **Firmware too large for partition**: the device's partition table has
   smaller application slots than the image needs (CrossPlay's `firmware.bin`
   passed 6.25MB at v1.12.51). A USB flash would rewrite the table, and on a
@@ -163,7 +121,7 @@ What the updater's refusals mean, on CrossPoint and on CrossPlay alike:
 
 Read CrossPoint's own warning before you start: the unlock tool officially
 supports only CrossPoint and CrossInk, and a USB-locked device has no way
-back except over the air or from the card. CrossPlay keeps both doors open
+back except over the air or from the card. CrossDeck keeps both doors open
 (the update check and the SD updater are CrossPoint's), but a firmware that
 loses them would be the end of the road on that unit.
 
