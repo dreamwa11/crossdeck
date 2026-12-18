@@ -541,10 +541,9 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
       } else {
         std::snprintf(line, sizeof(line), "Ask a question");
       }
-      std::snprintf(sub, sizeof(sub), "%s",
-                    o.genre == tt::Genre::SciFi     ? "Sci-fi"
-                    : o.genre == tt::Genre::Mystery ? "Mystery"
-                                                    : "Fantasy");
+      // Every genre, the two engines included.
+      static constexpr const char* kGenreTile[tt::kGenres] = {"Fantasy", "Sci-fi", "Mystery", "One Page", "Recluse"};
+      std::snprintf(sub, sizeof(sub), "%s", kGenreTile[static_cast<int>(o.genre) % tt::kGenres]);
     }
     say(screen, rect(r.x + 8, r.y + kTileH - 106, r.width - 16, 44), title, Face::Display);
     say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line,

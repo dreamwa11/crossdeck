@@ -350,7 +350,7 @@ function drawMenu() {
       iconAt('crystal_ball_120', cx, y + 38);
       const o = t.oracle;
       a = o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question';
-      b = ['Fantasy', 'Sci-fi', 'Mystery'][o.genre || 0];
+      b = ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse'][o.genre || 0] || 'Fantasy';
     }
     ctx.restore();
     say(x + 8, y + th - 104, tw - 16, 44, ['CARDS', 'TAROT', 'DICE', 'ORACLE'][i], 'display');
