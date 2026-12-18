@@ -614,25 +614,35 @@ void buildTarot(toybox::Screen& screen, const tt::Table& t) {
     say(screen, rect(0, card.bottom() + 6, w, 30), deck.left ? "Shuffled. Tap DRAW." : "The deck is empty.",
         Face::Button);
   } else if (deck.shown == 1) {
+    // The card, its name under it.
+    const tt::Drawn& d = deck.current[0];
     const fui::Rect card = rect((w - 236) / 2, 156, 236, 360);
-    tarotCard(screen, card, deck.current[0], true);
-    if (deck.current[0].reversed) say(screen, rect(0, card.bottom() + 6, w, 30), "REVERSED", Face::Button);
+    tarotCard(screen, card, d, true);
+    char name[32];
+    tt::cardName(d.id, true, name, sizeof(name));
+    char line[48];
+    std::snprintf(line, sizeof(line), d.reversed ? "%s, REVERSED" : "%s", name);
+    say(screen, rect(m, card.bottom() + 6, w - 2 * m, 30), line,
+        fit(screen, line, w - 2 * m, {Face::Button, Face::Tile}));
   } else {
     const char* const places[3] = {"PAST", "PRESENT", "FUTURE"};
     constexpr int kW = 140;
     constexpr int kH = 226;
     const int gap = (w - 3 * kW - 2 * m) / 2;
-    // The cards and their labels (place, then REVERSED) centred between the
-    // chips and the earlier cards' strip, as the single card is.
-    constexpr int kBlockH = kH + 8 + 26 + 4 + 22;
-    const int top = 148 + (552 - 148 - kBlockH) / 2;
+    // The place heads each card, its name under it, REVERSED last; all of it
+    // centred between the chips and the earlier cards' strip.
+    constexpr int kBlockH = 32 + kH + 6 + 40 + 2 + 22;
+    const int top = 148 + (552 - 148 - kBlockH) / 2 + 32;
     for (int i = 0; i < deck.shown; ++i) {
+      const tt::Drawn& d = deck.current[i];
       const int x = m + i * (kW + gap);
+      sayGrey(screen, rect(x, top - 32, kW, 26), places[i], Face::Button);
       const fui::Rect card = rect(x, top, kW, kH);
-      tarotCard(screen, card, deck.current[i], false);
-      // REVERSED right under its card, the place below that.
-      if (deck.current[i].reversed) say(screen, rect(x, card.bottom() + 8, kW, 22), "REVERSED", Face::Tile);
-      sayGrey(screen, rect(x, card.bottom() + 34, kW, 26), places[i], Face::Button);
+      tarotCard(screen, card, d, false);
+      char name[32];
+      tt::cardName(d.id, true, name, sizeof(name));
+      prose(screen, rect(x, card.bottom() + 6, kW, 40), name, Face::Tile, 2);
+      if (d.reversed) say(screen, rect(x, card.bottom() + 48, kW, 22), "REVERSED", Face::Tile);
     }
   }
   earlier(screen, deck, true, 556);

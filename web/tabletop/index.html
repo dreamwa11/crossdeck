@@ -520,18 +520,22 @@ function drawTarot() {
     cardBack(x, y, 236, 360, d.back);
     say(0, y + 366, W, 30, d.order.length ? 'Shuffled. Tap DRAW.' : 'The deck is empty.', 'button');
   } else if (d.current.length === 1) {
-    const x = (W - 236) / 2, y = 156;
-    tarotCard(x, y, 236, 360, d.current[0], true);
-    if (d.current[0].rev) say(0, y + 366, W, 30, 'REVERSED', 'button');
+    // The card, its name under it.
+    const c = d.current[0], x = (W - 236) / 2, y = 156;
+    tarotCard(x, y, 236, 360, c, true);
+    const line = c.rev ? `${cardName(c.id, true)}, REVERSED` : cardName(c.id, true);
+    say(M, y + 366, W - 2 * M, 30, line, fitFace(line, W - 2 * M, ['button', 'tile']));
   } else {
-    // The cards and their labels centred between the chips and the earlier strip.
-    const kw = 140, kh = 226, gap = (W - 3 * kw - 2 * M) / 2, top = 148 + Math.floor((552 - 148 - (kh + 60)) / 2);
+    // The place heads each card, its name under it, REVERSED last; all of it
+    // centred between the chips and the earlier strip.
+    const kw = 140, kh = 226, gap = (W - 3 * kw - 2 * M) / 2;
+    const top = 148 + Math.floor((552 - 148 - (kh + 100)) / 2) + 32;
     d.current.forEach((c, i) => {
       const x = M + i * (kw + gap);
+      say(x, top - 32, kw, 26, ['PAST', 'PRESENT', 'FUTURE'][i], 'button', 'center', false, true);
       tarotCard(x, top, kw, kh, c, false);
-      // REVERSED right under its card, the place below that.
-      if (c.rev) say(x, top + kh + 8, kw, 22, 'REVERSED', 'tile');
-      say(x, top + kh + 34, kw, 26, ['PAST', 'PRESENT', 'FUTURE'][i], 'button', 'center', false, true);
+      prose(x, top + kh + 6, kw, 40, cardName(c.id, true), 'tile');
+      if (c.rev) say(x, top + kh + 48, kw, 22, 'REVERSED', 'tile');
     });
   }
   earlier(d, true, 556);
