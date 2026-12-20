@@ -133,6 +133,24 @@ int main() {
   CHECK(!cards_load(&back, bad, n), "load refuses a count past the deck");
   CHECK(same(back, before), "a refused load leaves the deck alone");
 
+  // CrossDeck's table save: a three-card spread from the last two of the 56
+  // minors leaves two on the table, and the save must load back (it once
+  // did not, and a table that will not load starts over).
+  {
+    tabletop::Table t;
+    tabletop::start(t, 99);
+    t.spread = true;
+    t.arcana = tabletop::Arcana::Minor;
+    tabletop::shuffle(t, t.tarot, true);
+    while (t.tarot.left) tabletop::draw(t, t.tarot, tabletop::kSpread, true);
+    static char buf[8192];
+    const int n = tabletop::serialize(t, buf, sizeof buf);
+    tabletop::Table back;
+    CHECK(t.tarot.shown == 2, "the 56 minors end on a spread of two");
+    CHECK(n > 0 && tabletop::parse(buf, back) && back.tarot.shown == 2 && back.tarot.left == 0,
+          "a table with a short spread loads back");
+  }
+
   std::printf("cards: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;
 }

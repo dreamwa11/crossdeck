@@ -92,8 +92,9 @@ bool readDeck(const char*& p, Deck& d, const int maxSize, const bool hasBack) {
   long back = 0;
   if (hasBack && (!num(p, back) || back < 0 || back >= kBacks)) return false;
   d.back = static_cast<uint8_t>(back);
-  if (v[0] < 1 || v[0] > maxSize || v[1] < 0 || v[1] > v[0] || !(v[2] == 0 || v[2] == 1 || v[2] == kSpread))
-    return false;
+  // Any count up to a spread is on the table: a spread drawn from the last
+  // one or two cards of the deck leaves that many.
+  if (v[0] < 1 || v[0] > maxSize || v[1] < 0 || v[1] > v[0] || v[2] < 0 || v[2] > kSpread) return false;
   d.size = static_cast<uint8_t>(v[0]);
   d.left = static_cast<uint8_t>(v[1]);
   d.shown = static_cast<uint8_t>(v[2]);
