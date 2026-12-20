@@ -7,7 +7,7 @@ FREEINK_SDK ?= $(DESSEN)/../freeink-sdk
 RISCV ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf- || \
                  echo $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-)
 
-APPS = cards hp dice oracle clocks turns prompts mapcrawl
+APPS = cards hp dice oracle clocks turns prompts mapcrawl tarot
 # The apps with logic of their own to unit-test, and the oracle's C library.
 UNITS = cards hp dice libc
 SDK = $(DESSEN)/sdk
@@ -26,6 +26,8 @@ ART_cards = icon_tt_spades_96 icon_tt_hearts_96 icon_tt_diamonds_96 icon_tt_club
             icon_tt_joker_220 icon_tt_joker_40 icon_tt_back0_224x318 icon_tt_back1_224x318
 
 ART_hp = font:toybox_64:0123456789- font:toybox_44:0123456789-+ font:toybox_30:15-+
+
+ART_tarot = icon_tt_back2_224x348 icon_tt_wands_40 icon_tt_cups_40 icon_tt_swords_40 icon_tt_pentacles_40
 
 ART_dice = icon_tt_d4_96 icon_tt_d6_96 icon_tt_d8_96 icon_tt_d10_96 icon_tt_d12_96 icon_tt_d20_96 icon_tt_d100_96 \
            icon_tt_d4_48 icon_tt_d6_48 icon_tt_d8_48 icon_tt_d10_48 icon_tt_d12_48 icon_tt_d20_48 icon_tt_d100_48 \
@@ -57,6 +59,13 @@ CXX_SRC_clocks = $(TABLETOP)/TabletopCore.cpp $(TABLETOP)/TabletopOracle.cpp $(T
 CXX_SRC_turns = $(STORY)/TurnsCore.cpp
 CXX_SRC_prompts = $(STORY)/PromptsCore.cpp
 CXX_SRC_mapcrawl = $(STORY)/MapCrawlCore.cpp
+# Tarot's 78 drawings are a megabyte: they live in build/tarot.dat, beside the
+# app on the card (see tools/gen_tarot_file.py).
+CXX_SRC_tarot = $(CXX_SRC_clocks)
+EXTRA_tarot = apps/tarot_art.h
+build/tarot.dat: $(TABLETOP)/TabletopRws.h tools/gen_tarot_file.py
+	@mkdir -p build
+	python3 tools/gen_tarot_file.py $< $@
 CXXFLAGS_APP = $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
                -fno-use-cxa-atexit -ffunction-sections -fdata-sections
 
@@ -74,7 +83,7 @@ build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(EXTRA_$(1)) $(wildcard
 	@echo "$$@: $$$$(wc -c < $$@) bytes"
 endef
 comma = ,
-CXX_APPS = oracle clocks turns prompts mapcrawl
+CXX_APPS = oracle clocks turns prompts mapcrawl tarot
 $(foreach a,$(CXX_APPS),$(eval $(call CXX_APP,$(a))))
 
 build/test_libc: tests/test_libc.cpp apps/libc/dsn_libc.c
@@ -89,30 +98,33 @@ art:
 	python3 tools/gen_art.py apps/cards_art.h $(ART_cards)
 	python3 tools/gen_art.py apps/hp_art.h $(ART_hp)
 	python3 tools/gen_art.py apps/dice_art.h $(ART_dice)
+	python3 tools/gen_art.py apps/tarot_art.h $(ART_tarot)
 
 runner:
 	$(MAKE) -C $(DESSEN) build/dessen FREEINK_SDK=$(abspath $(FREEINK_SDK)) RISCV=$(RISCV)
 
 # Unit tests for each app's logic, then each app driven through its screens
 # in the desktop runner, on a buttons board and a touch board.
-test: $(UNITS:%=build/test_%) $(APPS:%=build/%.bin) runner
+test: $(UNITS:%=build/test_%) $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat runner
 	python3 tools/gen_art.py --check apps/cards_art.h $(ART_cards)
 	python3 tools/gen_art.py --check apps/hp_art.h $(ART_hp)
 	python3 tools/gen_art.py --check apps/dice_art.h $(ART_dice)
+	python3 tools/gen_art.py --check apps/tarot_art.h $(ART_tarot)
 	@for a in $(UNITS); do build/test_$$a || exit 1; done
 	./tests/test_oracle_file.sh
 	@for a in $(APPS); do ./tests/drive.sh $(RUNNER) $$a || exit 1; done
 
 # Pictures of every screen, at the three sizes Dessen's screen tests use, in
 # build/shots/.
-shots: $(APPS:%=build/%.bin) runner
+shots: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat runner
 	@for a in $(APPS); do ./tests/shots.sh $(RUNNER) $$a || exit 1; done
 
 # One folder per app, ready for /plugins/ on the SD card.
-sd: $(APPS:%=build/%.bin) build/oracle.dat
+sd: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat
 	@for a in $(APPS); do mkdir -p build/sd/plugins/$$a && cp build/$$a.bin build/sd/plugins/$$a/app.bin && \
 	  cp apps/$$a.json build/sd/plugins/$$a/manifest.json; done
 	cp build/oracle.dat build/sd/plugins/oracle/oracle.dat
+	cp build/tarot.dat build/sd/plugins/tarot/tarot.dat
 	@echo "build/sd/plugins/: copy these folders to /plugins/ on the card"
 
 clean:

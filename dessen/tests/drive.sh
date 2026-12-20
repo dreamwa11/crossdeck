@@ -622,6 +622,62 @@ mapcrawl() {
   done
 }
 
+tarot() {
+  local out0
+  out0=$(printf 'cb' | DESSEN_FS_ROOT=$FS "$RUNNER" "$BIN" 2>&1)
+  check "without tarot.dat it says what is missing" has "$out0" "status \| missing tarot.dat"
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/tarot.dat" "$FS/app/"
+    local out f
+    out=$(run "$size" buttons "")
+    check "$size: a full deck" has "$out" "^text .* 78 left$"
+    check "$size: its back" has "$out" "tarot \| back$"
+    out=$(run "$size" buttons "c")
+    f=$(frame "$out")
+    check "$size: Confirm draws one (the focus starts on Draw)" has "$f" "^describe .* tarot .*\| .+"
+    check "$size: 77 left" has "$f" "^text .* 77 left$"
+    check "$size: named under it" bash -c "n=\$(grep -E '^describe .* tarot ' <<< \"\$1\" | tail -1 | sed 's/.*| //');
+      grep -qE \"^text .* \$n(, Reversed)?\$\" <<< \"\$1\"" _ "$f"
+    out=$(run "$size" buttons "")
+    check "$size: the deck is saved" has "$out" "^text .* 77 left$"
+
+    # Three, in touch: past, present, future, each named; the earlier strip.
+    out=$(run "$size" touch "")
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Three Cards');t$(centre "$out" 'button style=prominent \| Draw');")
+    f=$(frame "$out")
+    check "$size: Three draws three" test "$(grep -cE '^describe .* tarot ' <<< "$f")" -eq 3
+    check "$size: under Past, Present and Future" bash -c "grep -q '^text .* Past$' <<< \"\$1\" && grep -q '^text .* Future$' <<< \"\$1\"" _ "$f"
+    check "$size: 74 left" has "$f" "^text .* 74 left$"
+    check "$size: every card on the screen" bash -c "! grep -E '^describe [0-9]+,[0-9]+ [0-9]+x[0-9]+ (tarot|earlier)' <<< \"\$1\" |
+      sed -E 's/^describe ([0-9]+),([0-9]+) ([0-9]+)x([0-9]+).*/\1 \2 \3 \4/' |
+      awk -v W=${size%x*} -v H=${size#*x} '{ if (\$1 + \$3 > W || \$2 + \$4 > H) bad = 1 } END { exit !bad }'" _ "$f"
+    out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Draw');")
+    if [ "${size#*x}" -ge 800 ]; then
+      check "$size: the ones before go to the strip" has "$(frame "$out")" "^describe .* earlier "
+    fi
+
+    # Majors only: the deck is gathered and shuffled with 22.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Arcana: All 78');")
+    check "$size: Majors only is 22" has "$(frame "$out")" "^text .* 22 left$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Arcana: Majors');")
+    check "$size: Minors only is 56" has "$(frame "$out")" "^text .* 56 left$"
+    # Reversals off: nothing comes up reversed in a whole deck.
+    out=$(run "$size" touch "t$(centre "$out" 'button state=selected \| Reversals On');")
+    local draw keys="" i
+    draw=$(centre "$out" 'button style=prominent \| Draw')
+    for i in $(seq 1 19); do keys="${keys}t$draw;"; done
+    out=$(run "$size" touch "$keys")
+    check "$size: with reversals off none is reversed" bash -c "! grep -q 'reversed=yes' <<< \"\$1\"" _ "$out"
+    check "$size: and the deck runs out" has "$(frame "$out")" "button style=prominent state=disabled \| Draw"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Shuffle the Deck');")
+    check "$size: Shuffle gathers them" has "$(frame "$out")" "^text .* 56 left$"
+  done
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

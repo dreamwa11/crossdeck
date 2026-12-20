@@ -103,6 +103,16 @@ case $APP in
       "armed 5 ppc"
       "wilds 5 pcc"
     ) ;;
+  tarot)
+    # Focus starts on Draw; before it Shuffle and the four settings.
+    STATES=(
+      "fresh 5 "
+      "one 4 c"
+      "reversed 7 c"
+      "history 5 cccc"
+      "three 5 ppppcnnnnc"
+      "three-later 5 ppppcnnnncc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 
@@ -111,6 +121,7 @@ for size in 480x800 800x480 1448x1072; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
     [ "$APP" = oracle ] && cp "$HERE/build/oracle.dat" "$FS/app/"
+    [ "$APP" = tarot ] && cp "$HERE/build/tarot.dat" "$FS/app/"
     if [ -n "${PRELOAD:-}" ] && [ "$name" != fresh ]; then printf '%s' "$PRELOAD" > "$FS/app/$PRELOAD_NAME"; fi
     printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
       DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
