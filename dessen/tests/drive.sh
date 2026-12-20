@@ -481,6 +481,90 @@ turns() {
   done
 }
 
+prompts() {
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f open
+    # No /prompts on the card: the app's own folder, with the example deck.
+    out=$(run "$size" touch "")
+    check "$size: the example deck when there is none" has "$out" "button status=Not%20started \| Getting started$"
+    check "$size: written to the app's folder" test -f "$FS/app/Getting started.txt"
+    check "$size: the hint says where decks go" has "$out" "^text .*this app's folder"
+    open=$(centre "$out" 'button .*\| Getting started$')
+    out=$(run "$size" touch "t$open;")
+    f=$(frame "$out")
+    check "$size: a deck opens on its cover" has "$f" "card \| cover$"
+    check "$size: with a back arrow" has "$f" "button \| Back$"
+    local card nextk prevk shuf restart
+    card=$(centre "$f" 'card \| cover')
+    nextk=$(centre "$f" 'button style=prominent \| Next Prompt')
+    prevk=$(centre "$f" 'button .*\| Back One Prompt')
+    shuf=$(centre "$f" 'button \| Shuffle the Deck')
+    restart=$(centre "$f" 'button .*\| Start Over')
+    out=$(run "$size" touch "t$open;t$nextk;")
+    f=$(frame "$out")
+    check "$size: Next deals the first prompt" has "$f" "card text=.+ \| prompt$"
+    check "$size: and counts it" has "$f" "^text .* 1 / [0-9]+$"
+    # It reopens where it was left: on the first prompt.
+    out=$(run "$size" touch "t$open;t$card;t$card;t$prevk;")
+    check "$size: the card is Next too, and Back One goes back" has "$(frame "$out")" "^text .* 2 / [0-9]+$"
+    out=$(run "$size" touch "")
+    check "$size: the list says where you are" has "$out" "button status=Prompt%202 \| Getting started$"
+    local many="t$open;" i
+    for i in $(seq 1 60); do many="${many}t$nextk;"; done
+    out=$(run "$size" touch "$many")
+    f=$(frame "$out")
+    check "$size: past the last is the end" has "$f" "card \| end$"
+    check "$size: where Next can go no further" has "$f" "button style=prominent state=disabled \| Next Prompt$"
+    out=$(run "$size" touch "t$open;t$restart;")
+    check "$size: Start Over is the cover again" has "$(frame "$out")" "card \| cover$"
+    out=$(run "$size" touch "t$open;t$shuf;t$nextk;")
+    f=$(frame "$out")
+    check "$size: Shuffle deals from the start, shuffled" has "$f" "^text .* 1 / [0-9]+$"
+    check "$size: and says so in the list" has "$(run "$size" touch "")" "status=Prompt%201,%20shuffled"
+    out=$(run "$size" touch "t$open;t$shuf;")
+    check "$size: In Order puts it back" has "$(frame "$out")" "button \| Shuffle the Deck$"
+
+    # /prompts on the card: its decks, A to Z, and no example written there.
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" "$FS/prompts"
+    printf '## Places\nA ruined tower\nA flooded mine\n## People\nA tired guard\n' > "$FS/prompts/zebra.txt"
+    printf 'One\nTwo\n' > "$FS/prompts/Apple.txt"
+    printf 'not a deck' > "$FS/prompts/notes.md"
+    out=$(run "$size" touch "")
+    check "$size: decks from /prompts" test "$(grep -cE 'button status=' <<< "$out")" -eq 2
+    check "$size: A to Z, whatever the case" bash -c "grep -E 'button status=' <<< \"\$1\" | head -1 | grep -q '| Apple$'" _ "$out"
+    check "$size: no example written to /prompts" test ! -e "$FS/prompts/Getting started.txt"
+    open=$(centre "$out" 'button .*\| zebra$')
+    out=$(run "$size" touch "t$open;t$nextk;")
+    check "$size: a prompt shows its section" has "$(frame "$out")" "card text=A%20ruined%20tower section=Places \| prompt$"
+
+    # A long file is read up to what fits, at a whole line.
+    for i in $(seq 1 800); do echo "Prompt number $i, which is long enough to fill the file"; done > "$FS/prompts/long.txt"
+    out=$(run "$size" touch "t$(centre "$(run "$size" touch "")" 'button .*\| long$');")
+    check "$size: a long file says only its start is read" has "$(frame "$out")" "^text .*Only the start of a long file is read\.$"
+    check "$size: its count is what was read" has "$(frame "$out")" "^text .* [0-9]+ prompts$"
+
+    # Many decks page.
+    for i in $(seq 1 14); do printf 'x\n' > "$FS/prompts/deck $i.txt"; done
+    out=$(run "$size" touch "")
+    if [ "${size#*x}" -lt 900 ]; then
+      check "$size: many decks page" has "$out" "button \| Next Page \(1/[2-9]\)$"
+      out=$(run "$size" touch "t$(centre "$out" 'button \| Next Page');")
+      check "$size: Next Page turns it" has "$(frame "$out")" "button \| (Next|First) Page \(2/[2-9]\)$"
+    fi
+  done
+
+  # Back: from a deck to the list, from the list out.
+  rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+  local out
+  out=$(run 480x800 buttons "cb")
+  check "Back from a deck is the list" has "$(frame "$out")" "button status=.* \| Getting started$"
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

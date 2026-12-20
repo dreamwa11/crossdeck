@@ -1,5 +1,5 @@
 // Freestanding stand-in for the C++ header of this name: just what CrossDeck's
-// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+// code built into these apps uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
 #pragma once
 extern "C" {
 int toupper(int);

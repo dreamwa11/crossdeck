@@ -4,9 +4,9 @@
 //
 // snprintf here handles what that code writes and nothing more: %s (with a
 // precision, %.15s), %c, %d and %u (with a sign flag, zero padding and a
-// width), %x, and %%. Anything else is copied through as it stands, so a new
-// format shows up in the screen rather than reading past the arguments.
-// tests/test_libc.cpp holds it to the host's snprintf.
+// width, and an l, which changes nothing where a long is an int), %x, and %%. Anything else is copied through as it
+// stands, so a new format shows up in the screen rather than reading past the arguments. tests/test_libc.cpp holds it
+// to the host's snprintf.
 #include <stdarg.h>
 #include <stddef.h>
 
@@ -75,6 +75,30 @@ long DSN_LIBC_PREFIX(strtol)(const char* s, char** end, int base) {
   return v > max ? (long)max : (long)v;
 }
 
+// Base 10, as strtol; a leading minus wraps, as the C library's does.
+unsigned long DSN_LIBC_PREFIX(strtoul)(const char* s, char** end, int base) {
+  const char* p = s;
+  (void)base;
+  while (DSN_LIBC_PREFIX(isspace)((unsigned char)*p)) ++p;
+  int neg = 0;
+  if (*p == '+' || *p == '-') neg = *p++ == '-';
+  if (!DSN_LIBC_PREFIX(isdigit)((unsigned char)*p)) {
+    if (end) *end = (char*)s;
+    return 0;
+  }
+  unsigned long v = 0;
+  int over = 0;
+  while (DSN_LIBC_PREFIX(isdigit)((unsigned char)*p)) {
+    const unsigned long d = (unsigned long)(*p - '0');
+    if (v > ((unsigned long)-1 - d) / 10) over = 1;
+    v = v * 10 + d;
+    ++p;
+  }
+  if (end) *end = (char*)p;
+  if (over) return (unsigned long)-1;
+  return neg ? (unsigned long)0 - v : v;
+}
+
 // Puts one byte; counts it even past the end, as snprintf counts.
 typedef struct {
   char* out;
@@ -122,6 +146,10 @@ int DSN_LIBC_PREFIX(vsnprintf)(char* out, size_t size, const char* f, va_list ap
       }
       while (*f >= '0' && *f <= '9') prec = prec * 10 + (*f++ - '0');
     }
+    // `l`: a long. Read as what it is on this target, so the host test sees
+    // the same; a long long is not handled.
+    int is_long = 0;
+    if (*f == 'l' && f[1] != 'l') is_long = 1, ++f;
     char buf[24];
     const char* s = buf;
     int len = 0;
@@ -145,11 +173,11 @@ int DSN_LIBC_PREFIX(vsnprintf)(char* out, size_t size, const char* f, va_list ap
       case 'x': {
         unsigned long v;
         if (*f == 'd' || *f == 'i') {
-          const long sv = va_arg(ap, int);
+          const long sv = is_long ? va_arg(ap, long) : va_arg(ap, int);
           v = sv < 0 ? (unsigned long)(-(sv + 1)) + 1 : (unsigned long)sv;
           sign = sv < 0 ? '-' : plus ? '+' : space ? ' ' : 0;
         } else {
-          v = va_arg(ap, unsigned);
+          v = is_long ? va_arg(ap, unsigned long) : va_arg(ap, unsigned);
         }
         const unsigned base = *f == 'x' ? 16 : 10;
         char rev[24];

@@ -1,0 +1,8 @@
+// Freestanding stand-in for the C++ header of this name: just what CrossDeck's
+// code built into these apps uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+#pragma once
+#include <stddef.h>
+namespace std {
+using ::size_t;
+using ::ptrdiff_t;
+}  // namespace std

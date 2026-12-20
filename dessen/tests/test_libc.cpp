@@ -3,6 +3,7 @@
 #include <climits>
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -57,6 +58,8 @@ int main() {
   same("%%", "%d%%", 50);
   same("%10s / %-10s", "[%10s][%-10s]", "right", "left");
   same("empty", "");
+  same("%lu", "%lu %lu", 0ul, 4294967295ul);
+  same("%ld", "%ld %ld", -5l, 2147483647l);
 
   CHECK(dsn_strlen("Oracle") == 6 && dsn_strlen("") == 0, "strlen");
   const char* hay = "Yes, but";
@@ -76,6 +79,19 @@ int main() {
     if (w != h || we - s != he - s) {
       ++failed;
       std::printf("FAIL strtol(\"%s\"): %ld at %td, want %ld at %td\n", s, h, he - s, w, we - s);
+    }
+  }
+
+  for (const char* s : {"42", "  17 rest", "4294967295", "4294967296", "-1", "abc", "2916098932"}) {
+    char *we, *he;
+    // The host's unsigned long may be 64 bits: compare what fits in 32.
+    const unsigned long long w = std::strtoull(s, &we, 10);
+    const unsigned long h = dsn_strtoul(s, &he, 10);
+    const bool fits = w <= 0xFFFFFFFFull || s[0] == '-';
+    ++checks;
+    if ((fits && static_cast<uint32_t>(w) != static_cast<uint32_t>(h)) || we - s != he - s) {
+      ++failed;
+      std::printf("FAIL strtoul(\"%s\"): %lu at %td\n", s, h, he - s);
     }
   }
 

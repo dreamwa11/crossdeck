@@ -1,8 +1,12 @@
 // Freestanding stand-in for the C++ header of this name: just what CrossDeck's
-// oracle code uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
+// code built into these apps uses, backed by ../libc/dsn_libc.c and Dessen's sdk/rt.c.
 #pragma once
-extern "C" long strtol(const char*, char**, int);
+extern "C" {
+long strtol(const char*, char**, int);
+unsigned long strtoul(const char*, char**, int);
+}
 namespace std {
 using ::strtol;
+using ::strtoul;
 inline int abs(int v) { return v < 0 ? -v : v; }
 }  // namespace std

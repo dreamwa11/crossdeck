@@ -83,6 +83,17 @@ case $APP in
       "picked 5 pppppppc"
       "out 5 ppppppcnnnnnnnc"
     ) ;;
+  prompts)
+    # The example deck, written on first open. In a deck the focus starts on
+    # Next, with Shuffle after it.
+    STATES=(
+      "list 5 "
+      "cover 5 c"
+      "first 5 cc"
+      "later 5 cccccc"
+      "end 5 c$(printf 'c%.0s' $(seq 1 14))"
+      "shuffled 5 cncpc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 

@@ -1,0 +1,7 @@
+{
+  "title": "Prompts",
+  "description": "Decks of writing and play prompts from .txt files, dealt in order or shuffled",
+  "id": "io.github.dreamwa11.crossdeck.prompts",
+  "version": "1.0.0",
+  "website": "https://github.com/dreamwa11/crossdeck"
+}
