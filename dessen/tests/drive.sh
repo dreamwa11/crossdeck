@@ -565,6 +565,63 @@ prompts() {
   done
 }
 
+mapcrawl() {
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f
+    out=$(run "$size" buttons "")
+    check "$size: a dungeon, one square seen" has "$out" "map explored=1 at=3,7 \| Dungeon$"
+    check "$size: what is here" has "$out" "square detail=.+ \| Entrance$"
+    check "$size: the squares next to you to explore" test "$(grep -c 'button | Explore ' <<< "$out")" -ge 2
+    out=$(run "$size" buttons "c")
+    check "$size: Confirm explores one" has "$(frame "$out")" "map explored=2 "
+    out=$(run "$size" buttons "")
+    check "$size: and the map is saved" has "$out" "map explored=2 "
+
+    # Walk with taps until the map has a few squares, then go back to the start.
+    local i k
+    for i in 1 2 3 4 5 6; do
+      out=$(run "$size" touch "")
+      k=$(last 'button \| Explore ' <<< "$out")
+      [ -z "$k" ] && break
+      out=$(run "$size" touch "t$(centre "$out" 'button \| Explore ');")
+    done
+    f=$(frame "$out")
+    check "$size: exploring by tapping" has "$f" "map explored=([4-9]|[1-9][0-9]) "
+    check "$size: the map stays on the screen" bash -c "grep -E '^describe [0-9]+,[0-9]+ [0-9]+x[0-9]+ (map|square)' <<< \"\$1\" |
+      sed -E 's/^describe ([0-9]+),([0-9]+) ([0-9]+)x([0-9]+).*/\1 \2 \3 \4/' |
+      awk -v W=${size%x*} -v H=${size#*x} '{ if (\$1 + \$3 > W || \$2 + \$4 > H) bad = 1 } END { exit bad }'" _ "$f"
+    # The entrance is lit: a tap on it walks back there.
+    local g cell gx gy
+    g=$(grep -E '^describe [0-9]+,[0-9]+ [0-9]+x[0-9]+ map ' <<< "$f" | tail -1 | sed -E 's/^describe ([0-9]+),([0-9]+) ([0-9]+)x.*/\1 \2 \3/')
+    read -r gx gy cell <<< "$g"
+    cell=$((cell / 7))
+    out=$(run "$size" touch "t$((gx + 3 * cell + cell / 2)),$((gy + 7 * cell + cell / 2));")
+    check "$size: a tap on a seen square walks back to it" has "$(frame "$out")" "map explored=[0-9]+ at=3,7 "
+
+    # New Wilds takes two taps.
+    local nw
+    nw=$(centre "$out" 'button \| New Wilds')
+    out=$(run "$size" touch "t$nw;")
+    check "$size: New Wilds asks again" has "$(frame "$out")" "button style=prominent \| New Wilds: tap again$"
+    check "$size: and keeps the map till then" has "$(frame "$out")" "map explored=([4-9]|[1-9][0-9]) .*\| Dungeon$"
+    out=$(run "$size" touch "t$nw;t$nw;")
+    check "$size: then starts the wilds" has "$(frame "$out")" "map explored=1 at=3,7 \| Wilds$"
+    check "$size: at a camp" has "$(frame "$out")" "square detail=.+ \| Camp$"
+  done
+
+  # A blocked square: found but not entered. Seed 3's second step is one.
+  rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+  local out
+  out=$(printf 'cc' | DESSEN_SCREEN=480x800 DESSEN_SEED=3 DESSEN_FS_ROOT=$FS "$RUNNER" "$BIN" 2>&1)
+  check "a blocked square is seen, and you stay put" has "$(frame "$out")" "map explored=3 at=3,6 "
+  check "and named" has "$(frame "$out")" "square detail=.+ \| Collapsed$"
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

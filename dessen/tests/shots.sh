@@ -94,6 +94,15 @@ case $APP in
       "end 5 c$(printf 'c%.0s' $(seq 1 14))"
       "shuffled 5 cncpc"
     ) ;;
+  mapcrawl)
+    # The focus starts on a dark square next to you; Confirm explores it.
+    STATES=(
+      "fresh 5 "
+      "explored 5 cccccccc"
+      "far 5 $(printf 'c%.0s' $(seq 1 20))"
+      "armed 5 ppc"
+      "wilds 5 pcc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 
