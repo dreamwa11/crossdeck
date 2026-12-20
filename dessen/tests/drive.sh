@@ -222,7 +222,7 @@ oracle() {
   local out0
   out0=$(printf 'cb' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" 2>&1)
   check "without oracle.dat it says what is missing" has "$out0" "status \\| missing oracle.dat"
-  # 64 KB and no PSRAM: an X3 or an X4C runs it.
+  # 64 KB and no PSRAM: an X4 or an X3 (ESP32-C3) runs it.
   check "it needs no PSRAM" bash -c "! grep -q psram '$HERE/apps/$APP.json'"
   frame() {
     local n

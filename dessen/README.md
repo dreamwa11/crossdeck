@@ -17,8 +17,8 @@ firmware. One `app.bin` runs on every board.
 | Prompts | Decks of prompts from .txt files in `/prompts` on the card (the folder CrossDeck reads), or the app's own folder: dealt in order or shuffled, with sections; where you are in each deck is kept. |
 | Map Crawl | A dungeon or the wilds, drawn square by square as you explore, each square with its mark and a line. Saved. |
 
-Every app runs in Dessen's default 64 KB, so on boards without PSRAM (the X3
-and X4C) as well. On a board with buttons, Previous and Next move between the
+Every app runs in Dessen's default 64 KB, so on the boards without PSRAM (the
+original X4 and the X3, both ESP32-C3) as well. On a board with buttons, Previous and Next move between the
 controls, Confirm presses and Back leaves, as in Dice; from the Oracle's log
 and from an open Prompts deck, which are screens pushed on another, Back goes
 back to it first.
