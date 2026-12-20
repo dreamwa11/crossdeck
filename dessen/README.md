@@ -1,6 +1,6 @@
 # CrossDeck tools as Dessen apps
 
-CrossDeck's Tabletop tools, ported to [Dessen](https://github.com/Free-Ink/dessen):
+CrossDeck's Tabletop and storytelling tools, ported to [Dessen](https://github.com/Free-Ink/dessen):
 small sandboxed apps that run inside a CrossPoint firmware built with Dessen
 support, launched from its Plugins menu instead of being built into the
 firmware. One `app.bin` runs on every board.
@@ -10,7 +10,18 @@ firmware. One `app.bin` runs on every board.
 | Cards | A deck of playing cards: draw, the last five draws in a strip, shuffle, jokers in or out. Saved between launches. |
 | Hit Points | One counter, two or three (you and two foes): -1, -5, +1, +5, a name to rename, a start to cycle, its own Reset, the latest changes. In CrossDeck's number faces. Saved. |
 | Dice | A pool of up to twelve dice of seven kinds, rolled together: the total, the formula, each die's face, the six totals before. Saved. |
-| Oracle | Yes-or-no questions at five odds and nine random tables, in Fantasy, Sci-Fi and Mystery (Ironsworn's tables), plus the One Page Solo Engine and Recluse; Again, and a log of the last fifty. Saved. Runs without PSRAM: its tables' text is in `oracle.dat` beside it. |
+| Tarot | The Rider-Waite-Smith deck in Pamela Colman Smith's drawings, all 78: one card or three (past, present, future), all, majors or minors, reversals on or off, the earlier draws in a strip. Saved. The drawings are in `tarot.dat` beside it. |
+| Oracle | Yes-or-no questions at five odds and nine random tables, in Fantasy, Sci-Fi and Mystery (Ironsworn's tables), plus the One Page Solo Engine and Recluse; Again, and a log of the last fifty. Saved. Its tables' text is in `oracle.dat` beside it. |
+| Clocks | Up to four clocks (4, 6 or 8 slices) and progress tracks (ten boxes, marked by rank, settled with a progress roll), named from short lists. Saved. |
+| Turns | An initiative order of up to ten: names, initiatives (or a d20), out or in, Next Turn and the rounds, a new fight. Saved. |
+| Prompts | Decks of prompts from .txt files in `/prompts` on the card (the folder CrossDeck reads), or the app's own folder: dealt in order or shuffled, with sections; where you are in each deck is kept. |
+| Map Crawl | A dungeon or the wilds, drawn square by square as you explore, each square with its mark and a line. Saved. |
+
+Every app runs in Dessen's default 64 KB, so on boards without PSRAM (the X3
+and X4C) as well. On a board with buttons, Previous and Next move between the
+controls, Confirm presses and Back leaves, as in Dice; from the Oracle's log
+and from an open Prompts deck, which are screens pushed on another, Back goes
+back to it first.
 
 Each app keeps CrossDeck's behaviour and its artwork, and follows Dessen's
 screen standards (a bar, the content, one primary button). The art is
@@ -19,24 +30,30 @@ CrossDeck's own: `tools/gen_art.py` copies the bitmaps an app draws from
 from `src/apps_local/ui/fonts/`, into `apps/<app>_art.h` (`make art`), and
 `make test` fails if a copy falls behind.
 
-Each app's logic is checked against CrossDeck's own code: Cards deals what
-CrossDeck's Cards deals from the same seed, and Hit Points and Dice end 20,000
-random operations in the same state as CrossDeck's. The Oracle goes further:
-it is CrossDeck's own `TabletopOracle.cpp` and `TabletopEngines.cpp`, compiled
-into the app unchanged, so its tables cannot drift from CrossDeck's.
+Each app's logic is CrossDeck's own. Cards, Hit Points and Dice (in C) are
+checked against it: Cards deals what CrossDeck's Cards deals from the same
+seed, and Hit Points and Dice end 20,000 random operations in the same state.
+The rest are in C++ and compile CrossDeck's code itself, unchanged:
+`TabletopCore.cpp` (Tarot, Clocks), `TabletopOracle.cpp` and
+`TabletopEngines.cpp` (Oracle), and `TurnsCore.cpp`, `PromptsCore.cpp` and
+`MapCrawlCore.cpp` from `src/apps_local/story/`. They draw with one shared
+`apps/ui.h`, which keeps Dessen's screen standards in one place.
 
 The Oracle's tables hold about 53 KB of text, more than Dessen's 64 KB leaves
 room for beside the code, so the text goes in a file of its own,
 `oracle.dat`, beside the app on the card. `tools/gen_oracle_file.py` splits
 CrossDeck's `OracleTables.h`: the dice ranges stay in the program, the text
 goes to the file, and the app reads a row at a time. That brings the app to
-about 48 KB of its 64, so it runs on boards without PSRAM (the X3 and X4C) as
-well. `tests/test_oracle_file.sh` builds CrossDeck's oracle both ways and
+about 48 KB of its 64. `tests/test_oracle_file.sh` builds CrossDeck's oracle both ways and
 checks that 18,800 readings in every genre come out the same.
+
+Tarot's 78 drawings are a megabyte, so they go the same way:
+`tools/gen_tarot_file.py` unpacks CrossDeck's `TabletopRws.h` into
+`tarot.dat`, and the app reads the one card it draws.
 
 Dessen apps link no C or C++ library; `apps/include/` stands in for the few
 headers CrossDeck's code includes, and `apps/libc/dsn_libc.c` for the handful
-of functions behind them (`snprintf` for the formats it uses, `strtol`,
+of functions behind them (`snprintf` for the formats it uses, `strtol`, `strtoul`,
 `strchr` and a few more), held to the host's C library by
 `tests/test_libc.cpp`.
 
@@ -47,7 +64,8 @@ Download `dessen-plugins` from the latest run of the **Dessen apps** workflow
 firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
 `feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint's
 maintainers plan to merge Dessen once 2.1 is released; until then it takes a
-build of that branch. Keep `oracle.dat` in the Oracle's folder. Then
+build of that branch. Keep `oracle.dat` in the Oracle's folder and `tarot.dat`
+in Tarot's. Then
 **Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
 
 ## Building and testing
@@ -71,6 +89,10 @@ Nothing here has run on a device yet.
 
 - `apps/<app>.c` the app; `apps/<app>_core.h` its logic, plain C with no Dessen
   calls; `apps/<app>_art.h` its art, generated; `apps/<app>.json` its manifest.
-- `apps/oracle.cpp` the Oracle, with `apps/include/` and `apps/libc/` (above).
+- `apps/<app>.cpp` the C++ apps (Tarot, Oracle, Clocks, Turns, Prompts, Map
+  Crawl), drawing with `apps/ui.h`, with `apps/include/` and `apps/libc/`
+  (above); `apps/oracle_text.h` reads the Oracle's tables from `oracle.dat`.
+- `tools/gen_oracle_file.py` and `tools/gen_tarot_file.py` make the two data
+  files from CrossDeck's headers, at build time.
 - `tests/test_<app>.cpp` unit tests for the logic, `tests/drive.sh` the runner
   drive, `tests/shots.sh` the pictures.
