@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "dessen.h"
+#include "ui.h"
 // clang-format off
 #include "../../src/apps_local/tabletop/TabletopCore.h"
 #include "../../src/apps_local/tabletop/TabletopEngines.h"
@@ -239,14 +240,13 @@ bool load() {
   save_buf[got] = 0;
   const int m = static_cast<int>(sizeof kMagic) - 1;
   if (std::strncmp(save_buf, kMagic, m) != 0) return false;
-  char* end = nullptr;
-  const long s = std::strtol(save_buf + m, &end, 10);
-  if (end == save_buf + m) return false;
-  const char* p = end;
+  const char* p = save_buf + m;
+  uint32_t s;
+  if (!ui::read_u32(p, s)) return false;
   tt::Oracle o;
   if (!tt::parseOracle(p, o)) return false;
   oracle = o;
-  rng.seed(static_cast<uint32_t>(s));
+  rng.seed(s);
   return true;
 }
 

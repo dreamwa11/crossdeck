@@ -7,7 +7,7 @@ FREEINK_SDK ?= $(DESSEN)/../freeink-sdk
 RISCV ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf- || \
                  echo $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-)
 
-APPS = cards hp dice oracle
+APPS = cards hp dice oracle clocks turns
 # The apps with logic of their own to unit-test, and the oracle's C library.
 UNITS = cards hp dice libc
 SDK = $(DESSEN)/sdk
@@ -40,22 +40,34 @@ build/%.bin: apps/%.c apps/%_core.h $(wildcard apps/*_art.h) $(SDK)/crt0.S $(SDK
 	$(RISCV)objcopy -O binary build/$*.elf $@
 	@echo "$@: $$(wc -c < $@) bytes"
 
-# The oracle is C++: CrossDeck's own oracle and engine sources, built without a
-# C++ library against ./apps/include and ./apps/libc, in 128 KB rather than 64.
-ORACLE_SRC = $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
-build/oracle.bin: apps/oracle.cpp $(ORACLE_SRC) $(wildcard $(TABLETOP)/*.h) $(wildcard apps/include/*) apps/libc/dsn_libc.c \
-                  $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
-	@mkdir -p build
-	$(RISCV)gcc $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
-	  -fno-use-cxa-atexit -c apps/oracle.cpp -o build/oracle-app.o
-	$(RISCV)gcc $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
-	  -fno-use-cxa-atexit -c $(TABLETOP)/TabletopOracle.cpp -o build/oracle-tables.o
-	$(RISCV)gcc $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
-	  -fno-use-cxa-atexit -c $(TABLETOP)/TabletopEngines.cpp -o build/oracle-engines.o
-	$(RISCV)gcc $(APPFLAGS) -Wl,--defsym=APP_MEM=131072 $(SDK)/crt0.S $(SDK)/rt.c apps/libc/dsn_libc.c \
-	  build/oracle-app.o build/oracle-tables.o build/oracle-engines.o -o build/oracle.elf
-	$(RISCV)objcopy -O binary build/oracle.elf $@
-	@echo "$@: $$(wc -c < $@) bytes"
+# The C++ apps: each compiles CrossDeck's own sources for its tool, unchanged,
+# without a C or C++ library (./apps/include and ./apps/libc stand in for the
+# little they use). Unused code is dropped at the link, so an app that only
+# needs the trackers does not carry the oracle's tables.
+STORY = ../src/apps_local/story
+CXX_SRC_oracle = $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
+MEM_oracle = 131072
+CXX_SRC_clocks = $(TABLETOP)/TabletopCore.cpp $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
+CXX_SRC_turns = $(STORY)/TurnsCore.cpp
+CXXFLAGS_APP = $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
+               -fno-use-cxa-atexit -ffunction-sections -fdata-sections
+
+define CXX_APP
+build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(wildcard $(TABLETOP)/*.h) $(wildcard $(STORY)/*.h) \
+                $(wildcard apps/include/*) apps/libc/dsn_libc.c $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
+	@mkdir -p build/obj/$(1)
+	$(RISCV)gcc $(CXXFLAGS_APP) -c apps/$(1).cpp -o build/obj/$(1)/app.o
+	@for s in $(CXX_SRC_$(1)); do echo "  $$$$s"; \
+	  $(RISCV)gcc $(CXXFLAGS_APP) -c $$$$s -o build/obj/$(1)/$$$$(basename $$$$s .cpp).o || exit 1; done
+	$(RISCV)gcc $(APPFLAGS) -ffunction-sections -fdata-sections -Wl,--gc-sections \
+	  $(if $(MEM_$(1)),-Wl$(comma)--defsym=APP_MEM=$(MEM_$(1))) $(SDK)/crt0.S $(SDK)/rt.c apps/libc/dsn_libc.c \
+	  build/obj/$(1)/*.o -o build/$(1).elf
+	$(RISCV)objcopy -O binary build/$(1).elf $$@
+	@echo "$$@: $$$$(wc -c < $$@) bytes"
+endef
+comma = ,
+CXX_APPS = oracle clocks turns
+$(foreach a,$(CXX_APPS),$(eval $(call CXX_APP,$(a))))
 
 build/test_libc: tests/test_libc.cpp apps/libc/dsn_libc.c
 	@mkdir -p build

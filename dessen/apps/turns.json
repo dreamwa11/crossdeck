@@ -1,0 +1,7 @@
+{
+  "title": "Turns",
+  "description": "An initiative order: who acts next in a fight or a scene, and the rounds",
+  "id": "io.github.dreamwa11.crossdeck.turns",
+  "version": "1.0.0",
+  "website": "https://github.com/dreamwa11/crossdeck"
+}

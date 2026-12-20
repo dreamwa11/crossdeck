@@ -32,6 +32,13 @@ run() {
 }
 last() { grep -E "$1" | tail -1; }  # the last line matching, in the final frame
 has() { grep -qE "$2" <<< "$1"; }
+# The last frame drawn: from the refresh before the last one to the end (or
+# all of it, when there was only one).
+frame() {
+  local n
+  n=$(grep -n '^refresh' <<< "$1" | tail -2 | cut -d: -f1)
+  if [ "$(wc -l <<< "$n")" -lt 2 ]; then printf '%s\n' "$1"; else sed -n "$(head -1 <<< "$n"),\$p" <<< "$1"; fi
+}
 # The centre of the last described rectangle matching, as "x,y".
 centre() {
   last "$2" <<< "$1" | sed -E 's/^describe ([0-9]+),([0-9]+) ([0-9]+)x([0-9]+).*/\1 \2 \3 \4/' |
@@ -310,6 +317,160 @@ oracle() {
   check "Next Page turns it" has "$(frame "$out")" "^text .* 2/[2-9]$"
   out=$(run 480x800 buttons "ppppcb")
   check "Back from the log returns to the oracle" has "$(frame "$out")" "button \| Open the Log"
+
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
+clocks() {
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f
+    out=$(run "$size" buttons "")
+    check "$size: it starts with a clock" has "$out" "clock status=0%20of%204 slices=0 \| Danger$"
+    check "$size: and a track" has "$out" "track status=0%20boxes,%200%20ticks ticks=0 \| Vow$"
+    check "$size: two of four" has "$out" "^text .* 2 of 4$"
+
+    out=$(run "$size" buttons "c")
+    check "$size: Confirm fills a slice (the focus starts there)" has "$(frame "$out")" "clock .*slices=1 \| Danger$"
+    out=$(run "$size" buttons "")
+    check "$size: and it is saved" has "$out" "clock .*slices=1 \| Danger$"
+
+    # Touch: the picture fills too, up to full, and Take a Slice takes one back.
+    out=$(run "$size" touch "")
+    local face
+    face=$(centre "$out" "button \| Fill a slice of Danger")
+    out=$(run "$size" touch "t$face;t$face;t$face;")
+    f=$(frame "$out")
+    check "$size: four of four is full" has "$f" "clock status=Full:%20it%20happens slices=4 \| Danger$"
+    check "$size: and the fill key goes" test "$(grep -c 'Fill a slice of Danger' <<< "$f")" -eq 0
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Take a slice from Danger');")
+    check "$size: a slice back" has "$(frame "$out")" "clock .*slices=3 \| Danger$"
+
+    # The track: Mark adds its rank's ticks; Roll settles it.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Mark progress on Vow');")
+    check "$size: Mark adds ticks" has "$(frame "$out")" "track .*ticks=[1-9][0-9]* \| Vow$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Progress roll for Vow');")
+    check "$size: Roll gives a result" has "$(frame "$out")" "track status=(Strong%20hit|Weak%20hit|Miss):%20[0-9]+%20vs%20[0-9]+,%20[0-9]+"
+
+    # Edit: rename, resize and remove. Editing is not kept between runs, so
+    # each run starts it again.
+    local edit
+    edit=$(centre "$out" 'button \| Edit$')
+    f=$(frame "$(run "$size" touch "t$edit;")")
+    check "$size: editing shows Done" has "$f" "button \| Done Editing$"
+    out=$(run "$size" touch "t$edit;t$(centre "$f" 'button \| Rename Danger');")
+    check "$size: a clock's name cycles" has "$(frame "$out")" "clock .*\| Alarm$"
+    f=$(frame "$(run "$size" touch "t$edit;")")
+    out=$(run "$size" touch "t$edit;t$(centre "$f" 'button \| Size of Alarm');")
+    check "$size: a clock keeps its slices as it grows" has "$(frame "$out")" "clock status=3%20of%206 slices=3 \| Alarm$"
+    f=$(frame "$(run "$size" touch "t$edit;")")
+    out=$(run "$size" touch "t$edit;t$(centre "$f" 'button \| Remove Alarm');")
+    check "$size: Remove takes it away" test "$(grep -c 'clock ' <<< "$(frame "$out")")" -eq 0
+    check "$size: one of four" has "$(frame "$out")" "^text .* 1 of 4$"
+
+    # Up to four, then the add keys go.
+    out=$(run "$size" touch "")
+    local addc
+    addc=$(centre "$out" 'button \| Add a Clock')
+    out=$(run "$size" touch "t$addc;t$addc;t$addc;t$addc;")
+    f=$(frame "$out")
+    check "$size: four at most" test "$(grep -cE '^describe .* (clock|track) ' <<< "$f")" -eq 4
+    check "$size: and no add keys then" test "$(grep -c 'Add a Clock' <<< "$f")" -eq 0
+    check "$size: no band runs past the screen" bash -c "! grep -E '^describe [0-9]+,[0-9]+ [0-9]+x[0-9]+ (clock|track)' <<< \"\$1\" |
+      awk -v H=${size#*x} '{ split(\$2, p, \",\"); split(\$3, d, \"x\"); if (p[2] + d[2] > H) bad = 1 } END { exit !bad }'" _ "$f"
+  done
+
+  # Back leaves, from editing too, as in Dice.
+  rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+  local out
+  out=$(run 480x800 touch "")
+  printf 't%s;b' "$(centre "$out" 'button \| Edit')" | DESSEN_BOARD=both DESSEN_FS_ROOT=$FS "$RUNNER" "$BIN" > /dev/null 2>&1
+  check "Back from editing leaves" test $? -eq 0
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
+turns() {
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f add
+    out=$(run "$size" touch "")
+    check "$size: an empty list says how" has "$out" "^text .*Add everyone in the fight"
+    check "$size: Next Turn waits for someone" has "$out" "button style=prominent state=disabled \| Next Turn$"
+    add=$(centre "$out" 'button \| Add Someone')
+
+    out=$(run "$size" touch "t$add;"$'Kael\n')
+    f=$(frame "$out")
+    check "$size: Add asks a name and starts at 10" has "$f" "button initiative=10 state=selected \| Kael$"
+    out=$(run "$size" touch "")
+    check "$size: it is saved, nobody picked" has "$out" "button initiative=10 \| Kael$"
+    add=$(centre "$(run "$size" touch "")" 'button \| Add Someone')
+    out=$(run "$size" touch "t$add;"$'\n')
+    check "$size: no name makes one up" has "$(frame "$out")" "button initiative=10 state=selected \| Person 2$"
+    # Picking is not kept between runs, so each run picks again first. The
+    # keys for the one picked sit in the same place for anyone.
+    local raise roll name outk p2
+    f=$(frame "$out")
+    raise=$(centre "$f" 'button \| Raise Person 2.s initiative')
+    roll=$(centre "$f" 'button \| Roll a d20 for Person 2')
+    name=$(centre "$f" 'button \| Rename Person 2')
+    outk=$(centre "$f" 'button \| Put Person 2 out')
+    p2=$(centre "$f" 'button .*\| Person 2$')
+    out=$(run "$size" touch "t$p2;t$raise;t$raise;")
+    f=$(frame "$out")
+    check "$size: + raises it" has "$f" "button initiative=12 state=selected \| Person 2$"
+    check "$size: and the list stays highest first" bash -c "grep -E 'initiative=' <<< \"\$1\" | head -1 | grep -q 'Person 2'" _ "$f"
+    p2=$(centre "$f" 'button .*\| Person 2$')
+    out=$(run "$size" touch "t$p2;t$roll;")
+    check "$size: d20 rolls 1 to 20" has "$(frame "$out")" "button initiative=([1-9]|1[0-9]|20) state=selected \| Person 2$"
+    p2=$(centre "$(frame "$out")" 'button .*\| Person 2$')
+    out=$(run "$size" touch "t$p2;t$name;"$'Brand\n')
+    check "$size: Name renames" has "$(frame "$out")" "state=selected \| Brand$"
+    out=$(run "$size" touch "t$(centre "$(frame "$out")" 'button .*\| Brand$');t$outk;")
+    check "$size: Out marks them out" has "$(frame "$out")" "out=yes state=selected \| Brand$"
+
+    # Turns pass over whoever is out; the round goes up past the last.
+    out=$(run "$size" touch "")
+    local nextk
+    nextk=$(centre "$out" 'button style=prominent \| Next Turn')
+    out=$(run "$size" touch "t$nextk;")
+    check "$size: Next Turn gives Kael the turn" has "$(frame "$out")" "turn=yes \| Kael$"
+    out=$(run "$size" touch "t$nextk;")
+    check "$size: Brand is out, so round 2" has "$(frame "$out")" "^text .*Round 2$"
+    check "$size: and Kael again" has "$(frame "$out")" "turn=yes \| Kael$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Back a Turn');")
+    check "$size: Back a Turn goes back a round" has "$(frame "$out")" "^text .*Round 1$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| New Fight');")
+    f=$(frame "$out")
+    check "$size: New Fight is round 1, nobody's turn" bash -c "! grep -q 'turn=yes' <<< \"\$1\"" _ "$f"
+    check "$size: and everyone in" bash -c "! grep -q 'out=yes' <<< \"\$1\"" _ "$f"
+
+    # Clear asks once more.
+    local clear
+    clear=$(centre "$out" 'button \| Clear the List')
+    out=$(run "$size" touch "t$clear;")
+    check "$size: Clear asks" has "$(frame "$out")" "button \| Clear: sure\?$"
+    out=$(run "$size" touch "t$clear;t$clear;")
+    check "$size: and then clears" has "$(frame "$out")" "^text .*Add everyone in the fight"
+
+    # Ten at most; Add goes then, and every row is on the screen. Adding
+    # picks the one added, which a new run puts down again.
+    local keys="" i
+    out=$(run "$size" touch "t$add;"$'A\n')
+    add=$(centre "$(run "$size" touch "")" 'button \| Add Someone')
+    for i in 2 3 4 5 6 7 8 9 10; do out=$(run "$size" touch "t$add;"$'\n'); done
+    out=$(run "$size" touch "")
+    f=$(frame "$out")
+    check "$size: ten at most" test "$(grep -c 'initiative=' <<< "$f")" -eq 10
+    check "$size: and no Add then" bash -c "! grep -q 'Add Someone' <<< \"\$1\"" _ "$f"
+    check "$size: every row on the screen" bash -c "! grep -E 'initiative=' <<< \"\$1\" | sed -E 's/^describe [0-9]+,([0-9]+) [0-9]+x([0-9]+).*/\1 \2/' |
+      awk -v H=${size#*x} '{ if (\$1 + \$2 > H) bad = 1 } END { exit !bad }'" _ "$f"
+  done
 
   for board in buttons touch both; do
     printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1

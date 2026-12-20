@@ -1,0 +1,7 @@
+{
+  "title": "Clocks",
+  "description": "Clocks that fill towards an event, and progress tracks with their rolls",
+  "id": "io.github.dreamwa11.crossdeck.clocks",
+  "version": "1.0.0",
+  "website": "https://github.com/dreamwa11/crossdeck"
+}

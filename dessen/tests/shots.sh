@@ -58,6 +58,31 @@ case $APP in
       "log 5 cnnnnnnccppppppppppc"
       "pages 5 $(printf 'c%.0s' $(seq 1 30))ppppcc"
     ) ;;
+  clocks)
+    # Focus starts on the first clock's + Slice; before it come Edit and its
+    # - key, after it the track's -, Mark and Roll, then the add keys.
+    STATES=(
+      "fresh 5 "
+      "filling 5 cc"
+      "full 5 cccc"
+      "marked 5 cnncc"
+      "rolled 5 cnnccnc"
+      "four 5 ccnnnncc"
+      "editing 5 ccppc"
+    ) ;;
+  turns)
+    # Every state but the first starts from a fight already set up (PRELOAD).
+    # Focus starts on Next Turn; Previous from there reaches the rows.
+    PRELOAD_NAME=turns.txt
+    PRELOAD=$'T 1 -1 5 5\n17 0 0 Kael\n14 0 1 Bandit\n12 1 2 Wolf\n10 0 3 Brand\n7 0 4 Bandit 2\n'
+    STATES=(
+      "fresh 5 "
+      "list 5 "
+      "turn 5 c"
+      "round2 5 cccccc"
+      "picked 5 pppppppc"
+      "out 5 ppppppcnnnnnnnc"
+    ) ;;
   *) echo "shots.sh: no states for $APP"; exit 1 ;;
 esac
 
@@ -65,6 +90,7 @@ for size in 480x800 800x480 1448x1072; do
   for state in "${STATES[@]}"; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    if [ -n "${PRELOAD:-}" ] && [ "$name" != fresh ]; then printf '%s' "$PRELOAD" > "$FS/app/$PRELOAD_NAME"; fi
     printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS DESSEN_PSRAM=1 \
       DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
   done
