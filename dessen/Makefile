@@ -46,19 +46,25 @@ build/%.bin: apps/%.c apps/%_core.h $(wildcard apps/*_art.h) $(SDK)/crt0.S $(SDK
 # needs the trackers does not carry the oracle's tables.
 STORY = ../src/apps_local/story
 CXX_SRC_oracle = $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
-MEM_oracle = 131072
+# The oracle's tables keep their text in build/oracle.dat, beside the app on
+# the card, so it fits in 64 KB (see tools/gen_oracle_file.py).
+DEFS_oracle = -Ibuild -DTABLETOP_ORACLE_TABLES='"oracle_text.h"'
+EXTRA_oracle = build/oracle_tables_file.h
+build/oracle_tables_file.h build/oracle.dat &: $(TABLETOP)/OracleTables.h tools/gen_oracle_file.py
+	@mkdir -p build
+	python3 tools/gen_oracle_file.py $< build/oracle_tables_file.h build/oracle.dat
 CXX_SRC_clocks = $(TABLETOP)/TabletopCore.cpp $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
 CXX_SRC_turns = $(STORY)/TurnsCore.cpp
 CXXFLAGS_APP = $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
                -fno-use-cxa-atexit -ffunction-sections -fdata-sections
 
 define CXX_APP
-build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(wildcard $(TABLETOP)/*.h) $(wildcard $(STORY)/*.h) \
+build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(EXTRA_$(1)) $(wildcard apps/oracle_text.h) $(wildcard $(TABLETOP)/*.h) $(wildcard $(STORY)/*.h) \
                 $(wildcard apps/include/*) apps/libc/dsn_libc.c $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
 	@mkdir -p build/obj/$(1)
-	$(RISCV)gcc $(CXXFLAGS_APP) -c apps/$(1).cpp -o build/obj/$(1)/app.o
+	$(RISCV)gcc $(CXXFLAGS_APP) $(DEFS_$(1)) -c apps/$(1).cpp -o build/obj/$(1)/app.o
 	@for s in $(CXX_SRC_$(1)); do echo "  $$$$s"; \
-	  $(RISCV)gcc $(CXXFLAGS_APP) -c $$$$s -o build/obj/$(1)/$$$$(basename $$$$s .cpp).o || exit 1; done
+	  $(RISCV)gcc $(CXXFLAGS_APP) $(DEFS_$(1)) -c $$$$s -o build/obj/$(1)/$$$$(basename $$$$s .cpp).o || exit 1; done
 	$(RISCV)gcc $(APPFLAGS) -ffunction-sections -fdata-sections -Wl,--gc-sections \
 	  $(if $(MEM_$(1)),-Wl$(comma)--defsym=APP_MEM=$(MEM_$(1))) $(SDK)/crt0.S $(SDK)/rt.c apps/libc/dsn_libc.c \
 	  build/obj/$(1)/*.o -o build/$(1).elf
@@ -92,6 +98,7 @@ test: $(UNITS:%=build/test_%) $(APPS:%=build/%.bin) runner
 	python3 tools/gen_art.py --check apps/hp_art.h $(ART_hp)
 	python3 tools/gen_art.py --check apps/dice_art.h $(ART_dice)
 	@for a in $(UNITS); do build/test_$$a || exit 1; done
+	./tests/test_oracle_file.sh
 	@for a in $(APPS); do ./tests/drive.sh $(RUNNER) $$a || exit 1; done
 
 # Pictures of every screen, at the three sizes Dessen's screen tests use, in
@@ -100,9 +107,10 @@ shots: $(APPS:%=build/%.bin) runner
 	@for a in $(APPS); do ./tests/shots.sh $(RUNNER) $$a || exit 1; done
 
 # One folder per app, ready for /plugins/ on the SD card.
-sd: $(APPS:%=build/%.bin)
+sd: $(APPS:%=build/%.bin) build/oracle.dat
 	@for a in $(APPS); do mkdir -p build/sd/plugins/$$a && cp build/$$a.bin build/sd/plugins/$$a/app.bin && \
 	  cp apps/$$a.json build/sd/plugins/$$a/manifest.json; done
+	cp build/oracle.dat build/sd/plugins/oracle/oracle.dat
 	@echo "build/sd/plugins/: copy these folders to /plugins/ on the card"
 
 clean:

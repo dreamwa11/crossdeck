@@ -217,17 +217,20 @@ dice() {
 }
 
 oracle() {
-  # The oracle needs PSRAM (it asks for 128 KB): without it the runner refuses.
-  printf 'b' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
-  check "a board without PSRAM does not start it" test $? -eq 103
-  export DESSEN_PSRAM=1
+  # Its tables' text lives in oracle.dat beside it, which every card here
+  # gets; without it the app says so rather than answering in blanks.
+  local out0
+  out0=$(printf 'cb' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" 2>&1)
+  check "without oracle.dat it says what is missing" has "$out0" "status \\| missing oracle.dat"
+  # 64 KB and no PSRAM: an X3 or an X4C runs it.
+  check "it needs no PSRAM" bash -c "! grep -q psram '$HERE/apps/$APP.json'"
   frame() {
     local n
     n=$(grep -n '^refresh' <<< "$1" | tail -2 | cut -d: -f1)
     if [ "$(wc -l <<< "$n")" -lt 2 ]; then printf '%s\n' "$1"; else sed -n "$(head -1 <<< "$n"),\$p" <<< "$1"; fi
   }
   for size in 480x800 800x480 1448x1072; do
-    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/oracle.dat" "$FS/app/"
     local out f
     out=$(run "$size" buttons "")
     check "$size: nothing asked yet" has "$out" "reading \| none"
@@ -288,7 +291,7 @@ oracle() {
     done
 
     # Again repeats the last question in its own genre, whatever the genre now.
-    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/oracle.dat" "$FS/app/"
     out=$(run "$size" touch "")
     out=$(run "$size" touch "t$(centre "$out" 'button \| Ask Almost certain');t$(centre "$out" 'button \| Genre ')")
     out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Ask Again');")
@@ -308,7 +311,7 @@ oracle() {
   done
 
   # Many readings: the log pages, and Back from it returns to the oracle.
-  rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+  rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/oracle.dat" "$FS/app/"
   out=$(run 480x800 buttons "$(printf 'c%.0s' $(seq 1 60))")
   out=$(run 480x800 buttons "ppppc")
   check "the log keeps fifty" has "$(frame "$out")" "^text .* 1/[2-9]$"

@@ -90,8 +90,9 @@ for size in 480x800 800x480 1448x1072; do
   for state in "${STATES[@]}"; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    [ "$APP" = oracle ] && cp "$HERE/build/oracle.dat" "$FS/app/"
     if [ -n "${PRELOAD:-}" ] && [ "$name" != fresh ]; then printf '%s' "$PRELOAD" > "$FS/app/$PRELOAD_NAME"; fi
-    printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS DESSEN_PSRAM=1 \
+    printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \
       DESSEN_SNAPSHOT="$OUT/$APP-$name-$size.png" "$RUNNER" "$HERE/build/$APP.bin" > /dev/null
   done
 done

@@ -10,6 +10,8 @@
 //
 // C++ without a C++ library: ./include stands in for the few headers the
 // oracle code includes, and ./libc/dsn_libc.c for the functions behind them.
+// The tables' text (53 KB) is read from oracle.dat in the app's folder, a row
+// at a time, so the app fits in 64 KB and runs on boards without PSRAM.
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -250,9 +252,15 @@ bool load() {
   return true;
 }
 
+char dat_path[160];
+int dat_len;
+
 void load_or_start() {
   const int n = dsn_fs_app_dir(save_path, sizeof save_path - 12);
   if (n > 0 && n < static_cast<int>(sizeof save_path) - 12) {
+    std::memcpy(dat_path, save_path, n);
+    std::memcpy(dat_path + n, "/oracle.dat", 12);
+    dat_len = n + 11;
     std::memcpy(save_path + n, "/oracle.txt", 12);
     save_len = n + 11;
     if (load()) return;
@@ -680,6 +688,34 @@ bool press(const Target& t) {
 
 }  // namespace
 
+int oracle_text_read(uint32_t offset, void* out, int n) {
+  return dat_len ? dsn_fs_read_at(dat_path, dat_len, offset, out, n) : -1;
+}
+
+namespace {
+// Whether oracle.dat is there and is the one this app was built with.
+bool tables_ok() {
+  char magic[8];
+  return oracle_text_read(0, magic, 8) == 8 && std::memcmp(magic, "DSNORT1", 8) == 0;
+}
+
+// Without its tables the oracle has nothing to say: it says so and waits for
+// Back.
+int missing_tables() {
+  dsn_clear();
+  ui::init();
+  ui::bar("Oracle");
+  ui::paragraph(ui::GUTTER, ui::content_top() + ui::lh_body, ui::w - 2 * ui::GUTTER,
+                "The oracle's tables are missing. Copy oracle.dat into this app's folder on the card, beside app.bin.",
+                DSN_FONT_BODY, 0, 6, DSN_ALIGN_CENTER);
+  ui::describe(0, 0, ui::w, ui::h, "status\nmissing oracle.dat");
+  dsn_button_hints("Exit\n\n\n", 4);
+  dsn_refresh();
+  for (;;)
+    if (DSN_EV_TYPE(dsn_wait_event()) == DSN_EV_BACK) return 0;
+}
+}  // namespace
+
 int main() {
   dsn_device_info info;
   std::memset(&info, 0, sizeof info);
@@ -694,6 +730,7 @@ int main() {
   bar_h = lh_body + 16;
 
   load_or_start();
+  if (!tables_ok()) return missing_tables();
   draw();
   for (;;) {
     const int e = dsn_wait_event(), type = DSN_EV_TYPE(e);

@@ -5,7 +5,15 @@
 #include <cstdlib>
 #include <cstring>
 
+// FORK CHANGE (CrossDeck): a build can keep the tables' text out of the
+// program and name its own tables header, which declares the same lists and
+// an oracle_tables::rowText(). The Dessen Oracle reads the text from a file,
+// to fit in 64 KB.
+#ifdef TABLETOP_ORACLE_TABLES
+#include TABLETOP_ORACLE_TABLES
+#else
 #include "OracleTables.h"
+#endif
 #include "TabletopCore.h"
 #include "TabletopEngines.h"
 
@@ -77,16 +85,22 @@ SfPlace sfPlace(const uint8_t which) {
 // event's action and theme, then the two sentence shapes.
 enum : uint8_t { AskVerb = 0, AskTheme, AskDanger, AskChance, EventVerb, EventTheme, AskShape, EventShape };
 
-const char* at(const ot::List& list, const uint8_t i) { return list.text[i < list.size ? i : 0]; }
+#ifdef TABLETOP_ORACLE_TABLES
+using ot::rowText;
+#else
+const char* rowText(const ot::List& list, const int row) { return list.text[row]; }
+#endif
+
+const char* at(const ot::List& list, const uint8_t i) { return rowText(list, i < list.size ? i : 0); }
 
 // Row `i` among the rows of `group` (for the per-planet tables).
 const char* inGroup(const ot::List& list, const uint8_t group, const uint8_t i) {
   int seen = 0;
   for (int r = 0; r < list.size; ++r) {
     if (list.group[r] != group) continue;
-    if (seen++ == i) return list.text[r];
+    if (seen++ == i) return rowText(list, r);
   }
-  return list.text[0];
+  return rowText(list, 0);
 }
 
 uint8_t pickInGroup(Rng& rng, const ot::List& list, const uint8_t group) {
