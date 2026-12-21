@@ -72,16 +72,17 @@ case $APP in
     ) ;;
   turns)
     # Every state but the first starts from a fight already set up (PRELOAD).
-    # Focus starts on Next Turn; Previous from there reaches the rows.
+    # Focus starts on Start; Previous from there reaches Remove All, Add and
+    # then the rows from the last one up.
     PRELOAD_NAME=turns.txt
     PRELOAD=$'T 1 -1 5 5\n17 0 0 Kael\n14 0 1 Bandit\n12 1 2 Wolf\n10 0 3 Brand\n7 0 4 Bandit 2\n'
     STATES=(
       "fresh 5 "
-      "list 5 "
+      "ready 5 "
       "turn 5 c"
-      "round2 5 cccccc"
-      "picked 5 pppppppc"
-      "out 5 ppppppcnnnnnnnc"
+      "last 5 cccc"
+      "sure 5 ccccccpp|c"
+      "person 5 ppppppc"
     ) ;;
   prompts)
     # The example deck, written on first open. In a deck the focus starts on

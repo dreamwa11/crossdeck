@@ -229,13 +229,16 @@ function pill(x, y, w, h, label, solid, fn) {
   fill(x, y, w, h, solid ? '#000' : '#fff', 10); if (!solid) stroke(x, y, w, h, '#000', 2, 10);
   say(x, y, w, h, label, 'ui', 'center', solid); hit(x, y, w, h, fn);
 }
-function bottomBar(middle, middleFn, last, lastFn, enabled) {
+function backKey(fn) {
   const bx = M, bw = 64;
   fill(bx, BUTTONS_Y, bw, PILL_H, '#fff', 10); stroke(bx, BUTTONS_Y, bw, PILL_H, '#000', 2, 10);
   const cx = bx + bw / 2, cy = BUTTONS_Y + PILL_H / 2;
   for (let i = 0; i < 12; ++i) { fill(cx - 6 + i, cy - i - 1, 4, 3, '#000'); fill(cx - 6 + i, cy + i - 1, 4, 3, '#000'); }
-  hit(bx, BUTTONS_Y, bw, PILL_H, () => go('menu'));
-  const x = bx + bw + 12, room = W - M - x, half = Math.floor((room - 12) / 2);
+  hit(bx, BUTTONS_Y, bw, PILL_H, fn);
+}
+function bottomBar(middle, middleFn, last, lastFn, enabled) {
+  backKey(() => go('menu'));
+  const x = M + 64 + 12, room = W - M - x, half = Math.floor((room - 12) / 2);
   pill(x, BUTTONS_Y, half, PILL_H, middle, false, middleFn);
   const lx = x + half + 12, lw = room - half - 12;
   if (enabled) pill(lx, BUTTONS_Y, lw, PILL_H, last, true, lastFn);
@@ -362,7 +365,7 @@ function drawMenu() {
   const lastPlace = P.last && P.places[P.last];
   const lines = [
     ['PROMPTS', P.last ? (lastPlace && lastPlace.pos >= 0 ? `Prompt ${lastPlace.pos + 1}` : 'Not started') : 'No deck yet', () => go('prompts')],
-    ['TURNS', T.e.length ? `Round ${T.round}` : 'No one yet', () => { turnSel = -1; go('turns'); }],
+    ['TURNS', T.e.length ? `Round ${T.round}` : 'No one yet', () => { turnSel = -1; turnArmed = ''; go('turns'); }],
     ['MAP CRAWL', `${t.map.mode ? 'Wilds' : 'Dungeon'} · ${t.map.cell.flat().filter(Boolean).length}`, () => go('map')],
   ];
   lines.forEach(([name, line, fn], i) => {
@@ -1151,7 +1154,7 @@ function drawDeck() {
 
 // Turns: highest initiative first, ties in the order added; the turn passes to
 // the next one in, and past the last the round goes up.
-let turnSel = -1, clearArmed = false;
+let turnSel = -1, turnArmed = '';  // whose screen is open; which key was tapped once
 function sortTurns(trackSeq) {
   const T = t.turns, cur = T.current >= 0 ? T.e[T.current].seq : -1;
   T.e.sort((a, b) => a.init !== b.init ? b.init - a.init : a.seq - b.seq);
@@ -1164,6 +1167,27 @@ function turnNext() {
   if (T.current < 0) { T.current = T.e.findIndex(e => !e.out); return; }
   do { if (++T.current >= T.e.length) { T.current = 0; T.round++; } } while (T.e[T.current].out);
 }
+// Who turnNext would give the turn to, and whether that starts a new round.
+function turnUpNext() {
+  const T = t.turns, n = T.e.length;
+  for (let k = 1; k <= n; ++k) { const i = T.current + k; if (!T.e[i % n].out) return [i % n, i >= n]; }
+  return [-1, false];
+}
+function turnRemove(s) {
+  const T = t.turns, cur = T.current;
+  T.e.splice(s, 1);
+  if (!T.e.length) T.current = -1;
+  else if (cur > s) T.current--;
+  else if (cur === s) {
+    if (T.current >= T.e.length) { T.current = 0; T.round++; }
+    if (T.e[T.current].out && anyIn()) { T.current--; if (T.current < 0) T.current = T.e.length - 1; turnNext(); }
+  }
+}
+function turnAdd() {
+  const T = t.turns, v = askName(''); if (v == null) return;
+  const e = { name: v || `Person ${T.e.length + 1}`, init: 10, out: false, seq: T.nextSeq++ };
+  T.e.push(e); turnSel = sortTurns(e.seq);
+}
 function turnPrev() {
   const T = t.turns; if (!anyIn() || T.current < 0) return;
   do {
@@ -1174,53 +1198,91 @@ function askName(current) {
   const s = prompt('Who is it?', current || '');
   return s == null ? null : s.replace(/[\x00-\x1f]/g, '').trim().slice(0, 16);
 }
+// The bottom row: the way back, an outlined key when there is one, a solid one.
+function turnBar(back, left, leftFn, right, rightFn) {
+  backKey(back);
+  const x = M + 76, room = W - M - x, lw = left ? 148 : 0, rx = x + (left ? lw + 12 : 0);
+  if (left) chip(x, BUTTONS_Y, lw, PILL_H, left, false, leftFn);
+  pill(rx, BUTTONS_Y, room - (rx - x), PILL_H, right, true, rightFn);
+}
 function drawTurns() {
   const T = t.turns, n = T.e.length;
-  header('TURNS', `ROUND ${T.round}`);
   if (turnSel >= n) turnSel = -1;
-  const who = T.current >= 0 ? T.e[T.current].name : n ? 'NEXT TURN TO START' : '';
-  say(M, 90, W - 2 * M, 32, who, fitFace(who, W - 2 * M, ['ui', 'button']), 'left');
-  if (!n) paragraph(M + 20, 180, W - 2 * M - 40, 240, 'Add everyone in the fight or the scene. The highest initiative goes first.', ['ui']);
-  const rowH = n ? Math.min(58, Math.floor((650 - 130) / n)) : 58;
+  if (turnSel >= 0) return drawTurnPerson();
+  if (!n) return drawTurnsEmpty();
+  const started = T.current >= 0, x = M, w = W - 2 * M, [up, newRound] = turnUpNext();
+  header('TURNS', started ? `ROUND ${T.round}` : '');
+  // Whose turn it is and who comes after, or who will start.
+  const big = started ? T.e[T.current].name : n === 1 ? '1 person' : `${n} people`;
+  const then = up < 0 ? 'Everyone is out' : !started ? `${T.e[up].name} goes first`
+    : `Then ${T.e[up].name}${newRound ? `, round ${T.round + 1}` : ''}`;
+  stroke(x, 94, w, 128, '#000', 2, 14);
+  say(x + 16, 104, w - 32, 22, started ? 'NOW' : 'READY', 'tile', 'left');
+  say(x + 16, 130, w - 32, 46, big, fitFace(big, w - 32, ['display', 'ui']), 'left');
+  say(x + 16, 186, w - 32, 26, then, 'button', 'left');
+  say(x, 234, 120, 22, 'INITIATIVE', 'tile', 'left');
+  say(x + 120, 234, w - 120, 22, 'TAP A NAME TO CHANGE IT', 'tile', 'right');
+  const rowH = Math.min(60, Math.floor((658 - 262) / n)), gap = rowH >= 50 ? 8 : 4;
   T.e.forEach((e, i) => {
-    const y = 130 + i * rowH, h = rowH - 6, x = M, w = W - 2 * M, now = i === T.current;
+    const y = 262 + i * rowH, h = rowH - gap, now = i === T.current, room = w - 80 - (now || e.out ? 76 : 12);
     fill(x, y, w, h, now ? '#000' : '#fff', 10); stroke(x, y, w, h, '#000', 2, 10);
-    if (i === turnSel) { stroke(x - 5, y - 5, w + 10, h + 10, '#000', 3, 14); }
-    fill(x + 64, y + 8, 2, h - 16, now ? '#fff' : '#000');
-    say(x, y, 64, h, String(e.init), 'ui', 'center', now);
-    const room = w - 90 - (e.out ? 60 : 0), f = fitFace(e.name, room, ['ui', 'button']);
+    fill(x + 64, y + 6, 2, h - 12, now ? '#fff' : '#000');
+    const f = fitFace(e.name, room, rowH >= 50 ? ['ui', 'button'] : ['button']);
+    say(x, y, 64, h, String(e.init), rowH >= 50 ? 'ui' : 'button', 'center', now);
     say(x + 80, y, room, h, e.name, f, 'left', now);
-    if (e.out) {
-      fill(x + 80, y + h / 2, Math.min(room, widthOf(e.name, f)), 2, now ? '#fff' : '#000');
-      say(x + w - 60, y, 50, h, 'OUT', 'tile', 'center', now);
-    }
-    hit(x, y, w, h, () => { turnSel = turnSel === i ? -1 : i; clearArmed = false; render(); });
+    if (e.out && !now) fill(x + 80, y + h / 2, Math.min(room, widthOf(e.name, f)), 2, '#000');
+    if (now) fill(x + w - 68, y + (h - 24) / 2, 58, 24, '#fff', 6);
+    if (now || e.out) say(x + w - 68, y, 58, h, e.out ? 'OUT' : 'NOW', 'tile');
+    hit(x, y, w, h, () => { turnSel = i; turnArmed = ''; render(); });
   });
-  const y = 664, s = turnSel;
-  if (s >= 0) {
-    const e = T.e[s], set = v => { turnSel = (e.init = Math.max(-9, Math.min(99, v)), sortTurns(e.seq)); };
-    const keys = [['-', () => set(e.init - 1)], ['+', () => set(e.init + 1)], ['D20', () => set(1 + rnd(20))],
-      ['NAME', () => { const v = askName(e.name); if (v != null && v) e.name = v; }], [e.out ? 'IN' : 'OUT', () => { e.out = !e.out; }],
-      ['DEL', () => { const cur = T.current; T.e.splice(s, 1); turnSel = -1;
-        if (!T.e.length) T.current = -1; else if (cur > s) T.current--; else if (cur === s) { if (T.current >= T.e.length) { T.current = 0; T.round++; } if (T.e[T.current].out && anyIn()) { T.current--; if (T.current < 0) T.current = T.e.length - 1; turnNext(); } } }]];
-    const kw = Math.floor((W - 2 * M - 5 * 6) / 6);
-    keys.forEach(([label, fn], i) => chip(M + i * (kw + 6), y, kw, 56, label, false, act(fn)));
-  } else {
-    const kw = Math.floor((W - 2 * M - 12) / 3);
-    if (n < 10) chip(M, y, kw, 56, 'ADD', false, act(() => {
-      const v = askName(''); if (v == null) return;
-      const e = { name: v || `Person ${n + 1}`, init: 10, out: false, seq: T.nextSeq++ };
-      T.e.push(e); turnSel = sortTurns(e.seq);
-    }));
-    if (n) {
-      chip(M + kw + 6, y, kw, 56, 'NEW FIGHT', false, act(() => { T.round = 1; T.current = -1; T.e.forEach(e => { e.out = false; }); }));
-      chip(M + 2 * (kw + 6), y, kw, 56, clearArmed ? 'SURE?' : 'CLEAR', clearArmed, act(() => {
-        if (!clearArmed) { clearArmed = true; return; }
-        clearArmed = false; t.turns = { e: [], round: 1, current: -1, nextSeq: 0 }; turnSel = -1;
-      }));
-    }
-  }
-  bottomBar('BACK', act(turnPrev), 'NEXT TURN', act(turnNext), n > 0);
+  // The list's own keys. Two of them ask twice.
+  const twice = (id, fn) => act(() => { if (turnArmed !== id) { turnArmed = id; return; } turnArmed = ''; fn(); });
+  const once = fn => act(() => { turnArmed = ''; fn(); });
+  const keys = [];
+  if (n < 10) keys.push(['+ ADD', '', once(turnAdd)]);
+  if (started) keys.push(['RESTART', 'restart',
+    twice('restart', () => { T.round = 1; T.current = -1; T.e.forEach(e => { e.out = false; }); })]);
+  keys.push(['REMOVE ALL', 'clear', twice('clear', () => { t.turns = { e: [], round: 1, current: -1, nextSeq: 0 }; })]);
+  // Each as wide as its words ask, with the same room around them.
+  const pad = (w - 8 * (keys.length - 1) - keys.reduce((sum, k) => sum + widthOf(k[0], 'button'), 0)) / keys.length;
+  let kx = x;
+  keys.forEach(([label, id, fn], i) => {
+    const kw = i === keys.length - 1 ? x + w - kx : Math.floor(widthOf(label, 'button') + pad), on = id && turnArmed === id;
+    chip(kx, 666, kw, 50, on ? 'SURE?' : label, on, fn);
+    kx += kw + 8;
+  });
+  turnBar(() => go('menu'), started ? 'PREVIOUS' : '', once(turnPrev), started ? 'NEXT TURN' : 'START', once(turnNext));
+}
+// Nobody yet: what to do, in three steps.
+function drawTurnsEmpty() {
+  header('TURNS');
+  ['Add everyone in the fight.', 'Give each an initiative, or roll a d20. The highest goes first.',
+    'Press START. NEXT TURN moves to the next one.'].forEach((text, i) => {
+    const x = M + 10, y = 150 + i * 120, l = wrap(text, W - 2 * M - 90, 'button'), top = y + 24 - l.length * 14;
+    fill(x, y, 48, 48, '#000', 24); say(x, y, 48, 48, String(i + 1), 'ui', 'center', true);
+    l.forEach((line, j) => say(x + 66, top + j * 28, W - 2 * M - 86, 28, line, 'button', 'left'));
+  });
+  turnBar(() => go('menu'), '', null, '+ ADD SOMEONE', act(turnAdd));
+}
+// One person: their initiative, large, and everything that can change.
+function drawTurnPerson() {
+  const T = t.turns, e = T.e[turnSel], x = M, w = W - 2 * M;
+  const set = v => act(() => { e.init = Math.max(-9, Math.min(99, v())); turnSel = sortTurns(e.seq); });
+  header(e.name.toUpperCase());
+  sectionLabel(100, 'INITIATIVE');
+  const step = (kx, sign, d) => {
+    fill(kx, 128, 100, 100, '#fff', 10); stroke(kx, 128, 100, 100, '#000', 2, 10);
+    say(kx, 128, 100, 96, sign, 'large'); hit(kx, 128, 100, 100, set(() => e.init + d));
+  };
+  step(x, '-', -1); step(x + w - 100, '+', 1);
+  say(x + 100, 128, w - 200, 100, String(e.init), 'huge');
+  chip(x, 240, w, 56, 'ROLL A D20', false, set(() => 1 + rnd(20)));
+  chip(x, 350, w, 56, 'RENAME', false, act(() => { const v = askName(e.name); if (v) e.name = v; }));
+  chip(x, 416, w, 56, e.out ? 'BACK IN THE FIGHT' : 'OUT OF THE FIGHT', false, act(() => { e.out = !e.out; }));
+  if (!e.out) say(x, 474, w, 24, 'Skipped until you bring them back in.', 'tile');
+  chip(x, 512, w, 56, 'REMOVE FROM THE LIST', false, act(() => { turnRemove(turnSel); turnSel = -1; }));
+  const done = () => { turnSel = -1; render(); };
+  turnBar(done, '', null, 'DONE', done);
 }
 
 // Map Crawl: a 7 by 8 grid lit one square at a time, as on the device.

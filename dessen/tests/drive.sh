@@ -399,70 +399,82 @@ clocks() {
 }
 
 turns() {
-  for size in 480x800 800x480 1448x1072; do
+  for size in 480x800 528x792 800x480 1448x1072; do
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
-    local out f add
+    local out f add key
     out=$(run "$size" touch "")
     check "$size: an empty list says how" has "$out" "^text .*Add everyone in the fight"
-    check "$size: Next Turn waits for someone" has "$out" "button style=prominent state=disabled \| Next Turn$"
-    add=$(centre "$out" 'button \| Add Someone')
+    check "$size: Add is the one thing to do" has "$out" "button style=prominent \| \+ Add Someone$"
+    add=$(centre "$out" 'button .*\| \+ Add Someone')
 
     out=$(run "$size" touch "t$add;"$'Kael\n')
     f=$(frame "$out")
-    check "$size: Add asks a name and starts at 10" has "$f" "button initiative=10 state=selected \| Kael$"
+    check "$size: Add asks a name and opens their screen" has "$f" "^text .* Kael$"
+    check "$size: they start at 10" has "$f" "status value=10 \| initiative$"
     out=$(run "$size" touch "")
-    check "$size: it is saved, nobody picked" has "$out" "button initiative=10 \| Kael$"
-    add=$(centre "$(run "$size" touch "")" 'button \| Add Someone')
+    check "$size: it is saved, the list on the screen" has "$out" "button initiative=10 \| Kael$"
+    check "$size: ready to start" has "$out" "status ready=1%20person next=Kael \| turn$"
+    add=$(centre "$out" 'button \| Add Someone')
     out=$(run "$size" touch "t$add;"$'\n')
-    check "$size: no name makes one up" has "$(frame "$out")" "button initiative=10 state=selected \| Person 2$"
-    # Picking is not kept between runs, so each run picks again first. The
-    # keys for the one picked sit in the same place for anyone.
-    local raise roll name outk p2
+    check "$size: no name makes one up" has "$(frame "$out")" "^text .* Person 2$"
+    # A person's keys sit in the same place for anyone.
+    local raise roll name outk done p2
     f=$(frame "$out")
-    raise=$(centre "$f" 'button \| Raise Person 2.s initiative')
-    roll=$(centre "$f" 'button \| Roll a d20 for Person 2')
-    name=$(centre "$f" 'button \| Rename Person 2')
-    outk=$(centre "$f" 'button \| Put Person 2 out')
-    p2=$(centre "$f" 'button .*\| Person 2$')
+    raise=$(centre "$f" 'button \| Raise Initiative')
+    roll=$(centre "$f" 'button \| Roll a d20')
+    name=$(centre "$f" 'button \| Rename')
+    outk=$(centre "$f" 'button \| Out of the Fight')
+    done=$(centre "$f" 'button .*\| Done')
+    p2=$(centre "$(run "$size" touch "")" 'button .*\| Person 2$')
     out=$(run "$size" touch "t$p2;t$raise;t$raise;")
+    check "$size: + raises it" has "$(frame "$out")" "status value=12 \| initiative$"
+    out=$(run "$size" touch "t$(centre "$(run "$size" touch "")" 'button .*\| Kael$');t$done;")
     f=$(frame "$out")
-    check "$size: + raises it" has "$f" "button initiative=12 state=selected \| Person 2$"
-    check "$size: and the list stays highest first" bash -c "grep -E 'initiative=' <<< \"\$1\" | head -1 | grep -q 'Person 2'" _ "$f"
+    check "$size: Done goes back to the list" has "$f" "button initiative=12 \| Person 2$"
+    check "$size: and it stays highest first" bash -c "grep -E 'initiative=' <<< \"\$1\" | head -1 | grep -q 'Person 2'" _ "$f"
     p2=$(centre "$f" 'button .*\| Person 2$')
     out=$(run "$size" touch "t$p2;t$roll;")
-    check "$size: d20 rolls 1 to 20" has "$(frame "$out")" "button initiative=([1-9]|1[0-9]|20) state=selected \| Person 2$"
-    p2=$(centre "$(frame "$out")" 'button .*\| Person 2$')
+    check "$size: d20 rolls 1 to 20" has "$(frame "$out")" "status value=([1-9]|1[0-9]|20) \| initiative$"
+    p2=$(centre "$(run "$size" touch "")" 'button .*\| Person 2$')
     out=$(run "$size" touch "t$p2;t$name;"$'Brand\n')
-    check "$size: Name renames" has "$(frame "$out")" "state=selected \| Brand$"
-    out=$(run "$size" touch "t$(centre "$(frame "$out")" 'button .*\| Brand$');t$outk;")
-    check "$size: Out marks them out" has "$(frame "$out")" "out=yes state=selected \| Brand$"
+    check "$size: Rename renames" has "$(frame "$out")" "^text .* Brand$"
+    out=$(run "$size" touch "t$(centre "$(run "$size" touch "")" 'button .*\| Brand$');t$outk;")
+    check "$size: Out turns into the way back in" has "$(frame "$out")" "button \| Back in the Fight$"
+    check "$size: and marks them out" has "$(run "$size" touch "")" "button initiative=[0-9]+ out=yes \| Brand$"
 
     # Turns pass over whoever is out; the round goes up past the last.
     out=$(run "$size" touch "")
+    out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Start');")
+    f=$(frame "$out")
+    check "$size: Start gives Kael the turn" has "$f" "turn=yes \| Kael$"
+    check "$size: the card says who is now and next" has "$f" "status now=Kael next=Kael \| turn$"
+    check "$size: and that it will be round 2" has "$f" "^text .*Then Kael, round 2$"
     local nextk
-    nextk=$(centre "$out" 'button style=prominent \| Next Turn')
-    out=$(run "$size" touch "t$nextk;")
-    check "$size: Next Turn gives Kael the turn" has "$(frame "$out")" "turn=yes \| Kael$"
+    nextk=$(centre "$f" 'button style=prominent \| Next Turn')
     out=$(run "$size" touch "t$nextk;")
     check "$size: Brand is out, so round 2" has "$(frame "$out")" "^text .*Round 2$"
     check "$size: and Kael again" has "$(frame "$out")" "turn=yes \| Kael$"
     out=$(run "$size" touch "t$(centre "$out" 'button \| Back a Turn');")
-    check "$size: Back a Turn goes back a round" has "$(frame "$out")" "^text .*Round 1$"
-    out=$(run "$size" touch "t$(centre "$out" 'button \| New Fight');")
-    f=$(frame "$out")
-    check "$size: New Fight is round 1, nobody's turn" bash -c "! grep -q 'turn=yes' <<< \"\$1\"" _ "$f"
-    check "$size: and everyone in" bash -c "! grep -q 'out=yes' <<< \"\$1\"" _ "$f"
+    check "$size: Previous goes back a round" has "$(frame "$out")" "^text .*Round 1$"
 
-    # Clear asks once more.
-    local clear
-    clear=$(centre "$out" 'button \| Clear the List')
-    out=$(run "$size" touch "t$clear;")
-    check "$size: Clear asks" has "$(frame "$out")" "button \| Clear: sure\?$"
-    out=$(run "$size" touch "t$clear;t$clear;")
+    # Restart and Remove All ask once more.
+    key=$(centre "$out" 'button \| Restart: round 1, everyone in')
+    out=$(run "$size" touch "t$key;")
+    check "$size: Restart asks" has "$(frame "$out")" "\| Restart: sure\?$"
+    check "$size: and does nothing yet" has "$(frame "$out")" "turn=yes \| Kael$"
+    out=$(run "$size" touch "t$key;t$key;")
+    f=$(frame "$out")
+    check "$size: then it is before the fight" has "$f" "button style=prominent \| Start$"
+    check "$size: and everyone in" bash -c "! grep -q 'out=yes' <<< \"\$1\"" _ "$f"
+    key=$(centre "$f" 'button \| Remove All')
+    out=$(run "$size" touch "t$key;")
+    check "$size: Remove All asks" has "$(frame "$out")" "\| Remove All: sure\?$"
+    out=$(run "$size" touch "t$key;t$key;")
     check "$size: and then clears" has "$(frame "$out")" "^text .*Add everyone in the fight"
+    add=$(centre "$out" 'button .*\| \+ Add Someone')
 
     # Ten at most; Add goes then, and every row is on the screen. Adding
-    # picks the one added, which a new run puts down again.
+    # opens the one added, which a new run closes again.
     local keys="" i
     out=$(run "$size" touch "t$add;"$'A\n')
     add=$(centre "$(run "$size" touch "")" 'button \| Add Someone')

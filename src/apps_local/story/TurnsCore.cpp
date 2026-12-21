@@ -129,6 +129,17 @@ void next(Turns& t) {
   } while (t.e[t.current].out);
 }
 
+int upNext(const Turns& t, bool* newRound) {
+  if (newRound) *newRound = false;
+  for (int k = 1; k <= t.n; ++k) {
+    const int i = t.current + k;
+    if (t.e[i % t.n].out) continue;
+    if (newRound) *newRound = i >= t.n;
+    return i % t.n;
+  }
+  return -1;
+}
+
 void previous(Turns& t) {
   if (!anyIn(t) || t.current < 0) return;
   do {

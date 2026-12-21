@@ -174,11 +174,38 @@ static void testMap() {
   CHECK(std::strcmp(mapcrawl::kindOf(m.mode, m.cell[m.y][m.x] - 1).name, "Camp") == 0);
 }
 
+// The card's "Then ...": always who next() would give, asked first.
+static void testTurnsUpNext() {
+  turns::Turns t;
+  bool up = true;
+  CHECK(turns::upNext(t, &up) == -1);
+  CHECK(!up);
+  for (int i = 0; i < 5; ++i) CHECK(turns::add(t, "P", 20 - i));
+  turns::toggleOut(t, 0);
+  turns::toggleOut(t, 3);
+  for (int step = 0; step < 40; ++step) {
+    if (step == 17) turns::toggleOut(t, 3);
+    const int round = t.round;
+    const int want = turns::upNext(t, &up);
+    turns::next(t);
+    CHECK(t.current == want);
+    CHECK(up == (t.round > round));
+  }
+  // The only one left follows themself, a round later.
+  for (int i = 0; i < t.n; ++i)
+    if (!t.e[i].out && i != t.current) turns::toggleOut(t, i);
+  CHECK(turns::upNext(t, &up) == t.current);
+  CHECK(up);
+  turns::toggleOut(t, t.current);
+  CHECK(turns::upNext(t) == -1);
+}
+
 int main() {
   testPromptsParse();
   testPromptsOrder();
   testPromptsPlaces();
   testTurns();
+  testTurnsUpNext();
   testMap();
   if (failures) {
     std::printf("%d failure(s)\n", failures);

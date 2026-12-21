@@ -41,6 +41,10 @@ void toggleOut(Turns& t, int i);
 void next(Turns& t);
 // The turn goes back one; before the first, to the end of the last round.
 void previous(Turns& t);
+// Who has the turn after this one (the first, before anyone has): what next()
+// would give, without giving it. -1 when everyone is out. `newRound` says
+// whether the round goes up on the way.
+int upNext(const Turns& t, bool* newRound = nullptr);
 // A new fight with the same people: round 1, nobody's turn, everyone in.
 void restart(Turns& t);
 void clear(Turns& t);

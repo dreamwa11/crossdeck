@@ -93,7 +93,7 @@ void TurnsActivity::askName(const int index) {
 
 void TurnsActivity::act(const Act a) {
   const bool has = selected >= 0 && selected < t.n;
-  if (a != Clear) clearArmed = false;
+  if (a != armed) armed = ActCount;
   switch (a) {
     case Minus:
     case Plus:
@@ -115,19 +115,22 @@ void TurnsActivity::act(const Act a) {
     case Add:
       if (t.n < turns::kMaxEntries) askName(-1);
       return;
-    case NewFight:
-      turns::restart(t);
+    case Done:
       selected = -1;
       break;
+    case Restart:
     case Clear:
-      if (!clearArmed) {
-        clearArmed = true;
+      if (armed != a) {
+        armed = a;
         requestUpdate();
         return;
       }
-      clearArmed = false;
-      turns::clear(t);
-      selected = -1;
+      armed = ActCount;
+      if (a == Restart) {
+        turns::restart(t);
+      } else {
+        turns::clear(t);
+      }
       break;
     case Prev:
       turns::previous(t);
@@ -144,20 +147,22 @@ void TurnsActivity::act(const Act a) {
 
 void TurnsActivity::loop() {
   using Button = MappedInputManager::Button;
-  if (mappedInput.wasReleased(Button::Back)) {
+  const auto leave = [this] {
     if (selected >= 0) {
-      selected = -1;
-      requestUpdate();
+      act(Done);
     } else {
       shelf::leave(renderer, mappedInput);
     }
+  };
+  if (mappedInput.wasReleased(Button::Back)) {
+    leave();
     return;
   }
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     if (back.has(x, y)) {
-      shelf::leave(renderer, mappedInput);
+      leave();
       return;
     }
     for (int i = 0; i < ActCount; ++i) {
@@ -168,126 +173,236 @@ void TurnsActivity::loop() {
     }
     for (int i = 0; i < t.n; ++i) {
       if (rows[i].has(x, y)) {
-        selected = selected == i ? -1 : i;
-        clearArmed = false;
+        selected = i;
+        armed = ActCount;
         requestUpdate();
         return;
       }
     }
-    if (selected >= 0 || clearArmed) {
-      selected = -1;
-      clearArmed = false;
+    if (armed != ActCount) {
+      armed = ActCount;
       requestUpdate();
     }
     return;
   }
-  if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right) ||
-      mappedInput.wasReleased(Button::Confirm)) {
-    act(Next);
+  // The keys pass the turn on the list, and set the number on a person.
+  const bool person = selected >= 0;
+  if (mappedInput.wasReleased(Button::Confirm)) {
+    act(person ? Done : Next);
+  } else if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right)) {
+    act(person ? (mappedInput.wasReleased(Button::Down) ? Minus : Plus) : Next);
   } else if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Left)) {
-    act(Prev);
+    act(person ? (mappedInput.wasReleased(Button::Up) ? Plus : Minus) : Prev);
   }
 }
 
 void TurnsActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+  for (auto& r : rows) r = {};
+  for (auto& b : buttons) b = {};
+  if (selected >= t.n) selected = -1;
+  const int y = story::drawTitle(renderer, selected >= 0 ? t.e[selected].name : tr(STR_STORY_TURNS), back);
+  if (selected >= 0) {
+    renderPerson(y);
+  } else if (t.n == 0) {
+    renderEmpty(y);
+  } else {
+    renderList(y);
+  }
+  renderer.displayBuffer();
+}
+
+// Nobody yet: what to do, in three steps.
+void TurnsActivity::renderEmpty(int y) {
+  const int width = renderer.getScreenWidth();
+  const int s = story::side();
+  constexpr int kDisc = 48;
+  constexpr int kStep = 108;
+  const char* const steps[] = {tr(STR_STORY_TURNS_STEP_1), tr(STR_STORY_TURNS_STEP_2), tr(STR_STORY_TURNS_STEP_3)};
+  const int tx = s + kDisc + 18;
+  const int lh = renderer.getLineHeight(UI_12_FONT_ID);
+  y += 36;
+  for (int i = 0; i < 3; ++i) {
+    renderer.fillRoundedRect(s, y, kDisc, kDisc, kDisc / 2, Color::Black);
+    char n[4];
+    std::snprintf(n, sizeof(n), "%d", i + 1);
+    const int nw = renderer.getTextWidth(UI_12_FONT_ID, n, EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, s + (kDisc - nw) / 2, y + (kDisc - lh) / 2, n, false, EpdFontFamily::BOLD);
+    const auto lines = renderer.wrappedText(UI_12_FONT_ID, steps[i], width - s - tx, 3);
+    int ly = y + (kDisc - static_cast<int>(lines.size()) * lh) / 2;
+    for (const auto& line : lines) {
+      renderer.drawText(UI_12_FONT_ID, tx, ly, line.c_str());
+      ly += lh;
+    }
+    y += kStep;
+  }
+  buttons[Add] = story::drawButton(renderer, s, renderer.getScreenHeight() - 24 - 60, width - 2 * s, 60,
+                                   tr(STR_STORY_ADD_SOMEONE), true);
+}
+
+void TurnsActivity::renderList(int y) {
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight();
   const int s = story::side();
-  renderer.clearScreen();
-  int y = story::drawTitle(renderer, tr(STR_STORY_TURNS), back);
-  for (auto& r : rows) r = {};
-  for (auto& b : buttons) b = {};
+  const int inner = width - 2 * s;
+  const bool started = t.current >= 0;
+  const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
 
-  // The round, and whose turn it is.
-  char round[32];
-  std::snprintf(round, sizeof(round), tr(STR_STORY_ROUND_N), t.round);
-  renderer.drawText(UI_12_FONT_ID, s, y, round, true, EpdFontFamily::BOLD);
-  const char* who = t.current >= 0 ? t.e[t.current].name : (t.n ? tr(STR_STORY_TAP_NEXT) : "");
-  const int roundW = renderer.getTextWidth(UI_12_FONT_ID, round, EpdFontFamily::BOLD);
-  const std::string cut = renderer.truncatedText(UI_12_FONT_ID, who, width - 2 * s - roundW - 24);
-  renderer.drawText(UI_12_FONT_ID, width - s - renderer.getTextWidth(UI_12_FONT_ID, cut.c_str()), y, cut.c_str());
-  y += renderer.getLineHeight(UI_12_FONT_ID) + 12;
-
-  // The bottom: the selected one's controls, or the list's; then the turn keys.
-  const int turnTop = height - 24 - 60;
-  const int actTop = turnTop - 12 - 52;
-  const int listBottom = actTop - 14;
-
-  if (t.n == 0) {
-    story::drawWrapped(renderer, UI_12_FONT_ID, s + 10, y + 40, width - 2 * s - 20, 160, tr(STR_STORY_TURNS_EMPTY), 5);
+  // The round, level with the title.
+  if (started) {
+    char round[24];
+    std::snprintf(round, sizeof(round), tr(STR_STORY_ROUND_N), t.round);
+    const int titleH = renderer.getLineHeight(toybox::kDisplayFontId);
+    renderer.drawText(UI_12_FONT_ID, width - s - renderer.getTextWidth(UI_12_FONT_ID, round, EpdFontFamily::BOLD),
+                      y - 12 - titleH + (titleH - renderer.getLineHeight(UI_12_FONT_ID)) / 2, round, true,
+                      EpdFontFamily::BOLD);
   }
-  const int rowH = t.n ? std::min(56, (listBottom - y) / t.n) : 56;
+
+  // The card: whose turn it is and who comes after, or who will start.
+  constexpr int kCardH = 124;
+  char big[32];
+  char then[56];
+  bool newRound = false;
+  const int after = turns::upNext(t, &newRound);
+  if (started) {
+    std::snprintf(big, sizeof(big), "%s", t.e[t.current].name);
+  } else if (t.n == 1) {
+    std::snprintf(big, sizeof(big), "%s", tr(STR_STORY_ONE_PERSON));
+  } else {
+    std::snprintf(big, sizeof(big), tr(STR_STORY_N_PEOPLE), t.n);
+  }
+  if (after < 0) {
+    std::snprintf(then, sizeof(then), "%s", tr(STR_STORY_ALL_OUT));
+  } else if (!started) {
+    std::snprintf(then, sizeof(then), tr(STR_STORY_GOES_FIRST), t.e[after].name);
+  } else if (newRound) {
+    std::snprintf(then, sizeof(then), tr(STR_STORY_THEN_ROUND), t.e[after].name, t.round + 1);
+  } else {
+    std::snprintf(then, sizeof(then), tr(STR_STORY_THEN), t.e[after].name);
+  }
+  renderer.drawRoundedRect(s, y, inner, kCardH, 2, 12, true);
+  const int cx = s + 16;
+  const int cw = inner - 32;
+  renderer.drawText(SMALL_FONT_ID, cx, y + 10, started ? tr(STR_STORY_TURNS_NOW) : tr(STR_STORY_TURNS_READY));
+  const int bigFont =
+      renderer.getTextWidth(toybox::kDisplayFontId, big) <= cw ? toybox::kDisplayFontId : toybox::kUiFontId;
+  const int bigTop = y + 14 + smallH;
+  const int thenTop = y + kCardH - 10 - renderer.getLineHeight(UI_12_FONT_ID);
+  story::drawFitted(renderer, bigFont, cx, bigTop + (thenTop - bigTop - renderer.getLineHeight(bigFont)) / 2, cw, big);
+  story::drawFitted(renderer, UI_12_FONT_ID, cx, thenTop, cw, then);
+  y += kCardH + 12;
+
+  // What the numbers are, and that a name is a button.
+  renderer.drawText(SMALL_FONT_ID, s, y, tr(STR_STORY_INITIATIVE));
+  const char* hint = tr(STR_STORY_TAP_NAME);
+  renderer.drawText(SMALL_FONT_ID, width - s - renderer.getTextWidth(SMALL_FONT_ID, hint), y, hint);
+  y += smallH + 6;
+
+  const int turnTop = height - 24 - 60;
+  const int actTop = turnTop - 12 - 48;
+  const int rowH = std::min(56, (actTop - 10 - y) / t.n);
+  const int gap = rowH >= 48 ? 6 : 4;
   const int boxW = 64;
   const int nameFont = rowH >= 48 ? UI_12_FONT_ID : UI_10_FONT_ID;
   for (int i = 0; i < t.n; ++i) {
     const turns::Entry& e = t.e[i];
     const int ry = y + i * rowH;
-    const int h = rowH - 6;
+    const int h = rowH - gap;
     const bool now = i == t.current;
-    // Whose turn it is: the row in black.
+    // Whose turn it is: the row in black, and tagged.
     if (now) {
-      renderer.fillRoundedRect(s, ry, width - 2 * s, h, 8, Color::Black);
+      renderer.fillRoundedRect(s, ry, inner, h, 8, Color::Black);
     } else {
-      renderer.drawRoundedRect(s, ry, width - 2 * s, h, 2, 8, true);
+      renderer.drawRoundedRect(s, ry, inner, h, 2, 8, true);
     }
-    // The initiative, in a box of its own.
     char init[12];
     std::snprintf(init, sizeof(init), "%d", e.init);
     renderer.drawLine(s + boxW, ry + 6, s + boxW, ry + h - 6, 2, !now);
-    const int iw = renderer.getTextWidth(UI_12_FONT_ID, init, EpdFontFamily::BOLD);
+    const int iw = renderer.getTextWidth(nameFont, init, EpdFontFamily::BOLD);
     const int lh = renderer.getLineHeight(nameFont);
-    renderer.drawText(UI_12_FONT_ID, s + (boxW - iw) / 2, ry + (h - renderer.getLineHeight(UI_12_FONT_ID)) / 2, init,
-                      !now, EpdFontFamily::BOLD);
+    renderer.drawText(nameFont, s + (boxW - iw) / 2, ry + (h - lh) / 2, init, !now, EpdFontFamily::BOLD);
+    const char* tag = e.out ? tr(STR_STORY_OUT_TAG) : now ? tr(STR_STORY_TURNS_NOW) : "";
+    const int tagW = tag[0] ? renderer.getTextWidth(SMALL_FONT_ID, tag) : 0;
     const int nx = s + boxW + 14;
-    const int outW = e.out ? renderer.getTextWidth(SMALL_FONT_ID, tr(STR_STORY_OUT_TAG)) + 16 : 0;
-    const std::string name = renderer.truncatedText(nameFont, e.name, width - s - nx - 16 - outW);
+    const std::string name = renderer.truncatedText(nameFont, e.name, width - s - nx - 14 - (tagW ? tagW + 26 : 0));
     renderer.drawText(nameFont, nx, ry + (h - lh) / 2, name.c_str(), !now);
-    if (e.out) {
-      // Down: struck through, and said.
-      const int nw = renderer.getTextWidth(nameFont, name.c_str());
-      renderer.fillRect(nx, ry + h / 2, nw, 2, !now);
-      renderer.drawText(SMALL_FONT_ID, width - s - outW, ry + (h - renderer.getLineHeight(SMALL_FONT_ID)) / 2,
-                        tr(STR_STORY_OUT_TAG), !now);
+    if (now) {
+      const int th = smallH + 4;
+      renderer.fillRoundedRect(width - s - tagW - 26, ry + (h - th) / 2, tagW + 16, th, 5, Color::White);
+      renderer.drawText(SMALL_FONT_ID, width - s - tagW - 18, ry + (h - smallH) / 2, tag);
+    } else if (e.out) {
+      // Out: struck through, and said.
+      renderer.fillRect(nx, ry + h / 2, renderer.getTextWidth(nameFont, name.c_str()), 2, true);
+      renderer.drawText(SMALL_FONT_ID, width - s - tagW - 18, ry + (h - smallH) / 2, tag);
     }
-    if (i == selected) deck::drawSelection(renderer, Rect{s, ry, width - 2 * s, h}, 8);
-    rows[i] = {s, ry, width - 2 * s, h};
+    rows[i] = {s, ry, inner, h};
   }
 
-  // Controls for the one selected, or for the list.
-  const bool has = selected >= 0 && selected < t.n;
-  if (has) {
-    const Act acts[] = {Minus, Plus, Roll, Rename, Out, Remove};
-    const char* labels[] = {"-",
-                            "+",
-                            "d20",
-                            tr(STR_STORY_NAME),
-                            t.e[selected].out ? tr(STR_STORY_IN) : tr(STR_STORY_OUT),
-                            tr(STR_STORY_REMOVE)};
-    const int widths[] = {50, 50, 60, 0, 0, 0};
-    const int fixed = 50 + 50 + 60 + 5 * 6;
-    const int flex = (width - 2 * s - fixed) / 3;
-    int bx = s;
-    for (int i = 0; i < 6; ++i) {
-      const int w = widths[i] ? widths[i] : flex;
-      buttons[acts[i]] = story::drawButton(renderer, bx, actTop, w, 52, labels[i], false,
-                                           i < 2 ? toybox::kDisplayFontId : UI_10_FONT_ID);
-      bx += w + 6;
-    }
+  // The list's own keys; Restart only once there is a fight to restart. Each is
+  // as wide as its words ask, with the same room around them.
+  Act acts[3];
+  const char* labels[3];
+  int n = 0;
+  if (t.n < turns::kMaxEntries) acts[n] = Add, labels[n++] = tr(STR_STORY_ADD);
+  if (started) acts[n] = Restart, labels[n++] = tr(STR_STORY_RESTART);
+  acts[n] = Clear, labels[n++] = tr(STR_STORY_REMOVE_ALL);
+  int widths[3];
+  int pad = inner - (n - 1) * 8;
+  for (int i = 0; i < n; ++i) pad -= widths[i] = renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD);
+  int kx = s;
+  for (int i = 0; i < n; ++i) {
+    const int kw = i == n - 1 ? s + inner - kx : widths[i] + pad / n;
+    const bool sure = armed == acts[i];
+    buttons[acts[i]] =
+        story::drawButton(renderer, kx, actTop, kw, 48, sure ? tr(STR_STORY_SURE) : labels[i], sure, UI_10_FONT_ID);
+    kx += kw + 8;
+  }
+
+  // The turn: one big key to start, then the turn before and the next.
+  if (!started) {
+    buttons[Next] = story::drawButton(renderer, s, turnTop, inner, 60, tr(STR_STORY_START_FIGHT), true);
   } else {
-    const int bw = (width - 2 * s - 16) / 3;
-    if (t.n < turns::kMaxEntries) buttons[Add] = story::drawButton(renderer, s, actTop, bw, 52, tr(STR_STORY_ADD));
-    if (t.n > 0) {
-      buttons[NewFight] = story::drawButton(renderer, s + bw + 8, actTop, bw, 52, tr(STR_STORY_NEW_FIGHT));
-      buttons[Clear] = story::drawButton(renderer, s + 2 * (bw + 8), actTop, bw, 52,
-                                         clearArmed ? tr(STR_STORY_CLEAR_SURE) : tr(STR_STORY_CLEAR), clearArmed);
-    }
+    const int pw = 128;
+    buttons[Prev] = story::drawButton(renderer, s, turnTop, pw, 60, tr(STR_STORY_PREVIOUS_TURN), false, UI_10_FONT_ID);
+    buttons[Next] =
+        story::drawButton(renderer, s + pw + 12, turnTop, inner - pw - 12, 60, tr(STR_STORY_NEXT_TURN), true);
   }
+}
 
-  // Back a turn, and the next turn.
-  if (t.n > 0) {
-    buttons[Prev] = story::drawButton(renderer, s, turnTop, 110, 60, tr(STR_STORY_BACK_TURN));
-    buttons[Next] = story::drawButton(renderer, s + 122, turnTop, width - 2 * s - 122, 60, tr(STR_STORY_NEXT_TURN),
-                                      true, UI_12_FONT_ID);
+// One person: their initiative, large, and everything that can change.
+void TurnsActivity::renderPerson(int y) {
+  const int width = renderer.getScreenWidth();
+  const int s = story::side();
+  const int inner = width - 2 * s;
+  const turns::Entry& e = t.e[selected];
+  const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
+  y += 8;
+  renderer.drawText(SMALL_FONT_ID, s, y, tr(STR_STORY_INITIATIVE));
+  y += smallH + 8;
+  constexpr int kStepper = 100;
+  buttons[Minus] = story::drawButton(renderer, s, y, kStepper, kStepper, "-", false, toybox::kDisplayFontId);
+  buttons[Plus] =
+      story::drawButton(renderer, width - s - kStepper, y, kStepper, kStepper, "+", false, toybox::kDisplayFontId);
+  char init[12];
+  std::snprintf(init, sizeof(init), "%d", e.init);
+  const int iw = renderer.getTextWidth(toybox::kHugeFontId, init);
+  renderer.drawText(toybox::kHugeFontId, (width - iw) / 2,
+                    y + (kStepper - renderer.getLineHeight(toybox::kHugeFontId)) / 2, init);
+  y += kStepper + 12;
+  constexpr int kKeyH = 56;
+  buttons[Roll] = story::drawButton(renderer, s, y, inner, kKeyH, tr(STR_STORY_ROLL_D20));
+  y += kKeyH + 34;
+  buttons[Rename] = story::drawButton(renderer, s, y, inner, kKeyH, tr(STR_STORY_RENAME));
+  y += kKeyH + 10;
+  buttons[Out] =
+      story::drawButton(renderer, s, y, inner, kKeyH, e.out ? tr(STR_STORY_BRING_IN) : tr(STR_STORY_PUT_OUT));
+  y += kKeyH + 4;
+  if (!e.out) {
+    const char* hint = tr(STR_STORY_OUT_HINT);
+    renderer.drawText(SMALL_FONT_ID, (width - renderer.getTextWidth(SMALL_FONT_ID, hint)) / 2, y, hint);
   }
-  renderer.displayBuffer();
+  y += smallH + 10;
+  buttons[Remove] = story::drawButton(renderer, s, y, inner, kKeyH, tr(STR_STORY_REMOVE_ONE));
+  buttons[Done] =
+      story::drawButton(renderer, s, renderer.getScreenHeight() - 24 - 60, inner, 60, tr(STR_STORY_PERSON_DONE), true);
 }
