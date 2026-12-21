@@ -406,7 +406,7 @@ function trackBoxes(x, y, w, h, ticks) {
 function trackerStatus(k) {
   if (k.kind === 0) return isFull(k) ? 'FULL: IT HAPPENS' : `${k.filled} OF ${k.size}`;
   if (k.result) return `${['', 'MISS', 'WEAK HIT', 'STRONG HIT'][k.result]}: ${Math.floor(k.filled / 4)} vs ${k.dice[0]}, ${k.dice[1]}`;
-  return `${Math.floor(k.filled / 4)} BOXES, ${k.filled % 4} TICK${k.filled % 4 === 1 ? '' : 'S'}`;
+  return `${Math.floor(k.filled / 4)} BOX${Math.floor(k.filled / 4) === 1 ? '' : 'ES'}, ${k.filled % 4} TICK${k.filled % 4 === 1 ? '' : 'S'}`;
 }
 // Up to four, a band each: the picture, the name and state, then the moves
 // (or, editing, the name, size and remove).
@@ -421,7 +421,7 @@ function drawClocks() {
     const name = (clock ? CLOCK_NAMES : TRACK_NAMES)[c.name] || '?', status = trackerStatus(c);
     say(left, by + 8, rw, 34, name, 'ui', 'left');
     if (clock) { clockFace(bx + 14 + 62, by + BAND / 2, 62, c.size, c.filled); say(left, by + 42, rw, 28, status, 'button', 'left'); }
-    else { trackBoxes(bx + 14, by + 46, bw - 28, 34, c.filled); const lw = widthOf(status, 'button'); say(bx + bw - 14 - lw, by + 8, lw, 34, status, 'button', 'right'); }
+    else { trackBoxes(bx + 14, by + 44, bw - 28, 32, c.filled); const lw = widthOf(status, 'button'); say(bx + bw - 14 - lw, by + 8, lw, 34, status, 'button', 'right'); }
     const ry = by + BAND - 58, rx = clock ? left : bx + 14, rwid = clock ? rw : bw - 28;
     if (trackEditing) {
       const nw = Math.floor((rwid - 52 - 16) / 2);

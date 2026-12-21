@@ -1242,7 +1242,8 @@ void statusLine(const tt::Tracker& k, char* out, const int size) {
     std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
     return;
   }
-  std::snprintf(out, size, "%d BOXES, %d TICK%s", k.filled / 4, k.filled % 4, k.filled % 4 == 1 ? "" : "S");
+  std::snprintf(out, size, "%d BOX%s, %d TICK%s", k.filled / 4, k.filled / 4 == 1 ? "" : "ES", k.filled % 4,
+                k.filled % 4 == 1 ? "" : "S");
 }
 
 // Name, size and remove: what editing shows in place of the moves.
@@ -1307,7 +1308,7 @@ void buildClocks(toybox::Screen& screen, const tt::Table& table, const bool edit
     if (clock) {
       clockFace(screen, b.x + 14 + 62, b.y + b.height / 2, 62, k.size, k.filled);
     } else {
-      trackBoxes(screen, rect(b.x + 14, b.y + 46, b.width - 28, 34), k.filled);
+      trackBoxes(screen, rect(b.x + 14, b.y + 44, b.width - 28, 32), k.filled);
     }
     statusLine(k, line, sizeof(line));
     if (clock) say(screen, rect(left, b.y + 42, b.right() - 14 - left, 28), line, Face::Button, fui::TextAlign::Left);

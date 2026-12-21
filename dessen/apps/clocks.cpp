@@ -130,7 +130,8 @@ void status_of(const tt::Tracker& k, char* out, int size) {
     std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
     return;
   }
-  std::snprintf(out, size, "%d boxes, %d tick%s", k.filled / 4, k.filled % 4, k.filled % 4 == 1 ? "" : "s");
+  std::snprintf(out, size, "%d box%s, %d tick%s", k.filled / 4, k.filled / 4 == 1 ? "" : "es", k.filled % 4,
+                k.filled % 4 == 1 ? "" : "s");
 }
 
 // ---- pictures ---------------------------------------------------------------------
@@ -203,7 +204,12 @@ void band(int i, int x, int y, int bw, int bh) {
   }
   const int cw = x + bw - in - left;
   ui::text(left, y + in, cw, ui::lh_body, name, DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
-  ui::text(left, y + in + ui::lh_body, cw, ui::lh_small, status, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+  // A track's state goes on the name's line, which leaves its boxes room.
+  if (clock)
+    ui::text(left, y + in + ui::lh_body, cw, ui::lh_small, status, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+  else
+    ui::text(left, y + in + (ui::lh_body - ui::lh_small) / 2, cw, ui::lh_small, status, DSN_FONT_SMALL,
+             DSN_ALIGN_RIGHT, 0);
   char report[160];
   int n = std::snprintf(report, sizeof report, "%s\n%s", clock ? "clock" : "track", name);
   n = ui::add_prop(report, n, sizeof report, "status", status);
@@ -212,8 +218,8 @@ void band(int i, int x, int y, int bw, int bh) {
   ui::add_prop(report, n, sizeof report, clock ? "slices" : "ticks", filled);
   ui::describe(x, y, bw, bh, report);
   if (!clock) {
-    const int top = y + in + ui::lh_body + ui::lh_small + 6;
-    int boxes_h = keys_y - 8 - top;
+    const int top = y + in + ui::lh_body + 6;
+    int boxes_h = keys_y - 16 - top;
     if (boxes_h > 40) boxes_h = 40;
     if (boxes_h >= 12) track_boxes(left, top, cw, boxes_h, k.filled);
   }
