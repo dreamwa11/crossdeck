@@ -703,11 +703,13 @@ void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
   char names[tt::kDieKinds][12];
   int wide[tt::kDieKinds];
   Face f = Face::Tile;
+  Face nameFace = Face::Tile;
   int gap = 0;
   int total = 0;
   for (const Face want : kFaces) {
     f = want;
-    gap = want == Face::Large || want == Face::Display ? 40 : 24;
+    gap = want == Face::Large || want == Face::Display ? 40 : want == Face::Tile ? 14 : 24;
+    nameFace = want == Face::Tile ? Face::Tile : Face::Button;
     total = 0;
     for (int k = 0; k < tt::kDieKinds; ++k) {
       int used = 0;
@@ -721,7 +723,7 @@ void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
       wide[k] = 0;
       if (!n) continue;
       std::snprintf(names[k], sizeof(names[k]), n > 1 ? "%d%s" : "%.0d%s", n > 1 ? n : 0, kDieNames[k]);
-      const int nameW = widthOf(screen, names[k], Face::Button);
+      const int nameW = widthOf(screen, names[k], nameFace);
       wide[k] = widthOf(screen, values[k], want);
       if (nameW > wide[k]) wide[k] = nameW;
       total += (total ? gap : 0) + wide[k];
@@ -737,7 +739,7 @@ void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
       x += gap;
     }
     say(screen, rect(x, 196, wide[k], 70), values[k], f);
-    say(screen, rect(x, 266, wide[k], 26), names[k], Face::Button);
+    say(screen, rect(x, 266, wide[k], 26), names[k], nameFace);
     x += wide[k];
     first = false;
   }
@@ -1171,7 +1173,7 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const Mine& mine
   }
   starts[pages] = static_cast<uint8_t>(count);
   const int shown = pages ? page % pages : 0;
-  char right[16];
+  char right[24];
   std::snprintf(right, sizeof(right), "%d/%d", shown + 1, pages);
   header(screen, "ORACLE LOG", pages > 1 ? right : nullptr);
   if (count == 0) {
@@ -1231,12 +1233,13 @@ void rollCard(toybox::Screen& screen, const fui::Rect& r, const Mine& mine) {
   mt::meta(last, m, sizeof(m));
   sayGrey(screen, rect(in.x, r.y + 12, widthOf(screen, last.table, Face::Tile) + 2, 22), last.table, Face::Tile);
   const int top = r.y + 38;
-  const int room = r.bottom() - 36 - top;
+  const int room = r.bottom() - 34 - top;
   const auto height = [&](const char* text, const Face f) {
     fui::TextStyle st = face(faceFor(text, f), fui::TextAlign::Left);
     st.maxLines = 16;
     return text[0] ? fui::measureWrappedText(tg, text, st, in.width).height : 0;
   };
+  const char* whole = b[0] && last.text[0] ? last.text : t;
   // The first pair of faces that shows it all; the smallest, cut, if none do.
   constexpr Face kTry[][2] = {{Face::Display, Face::Button}, {Face::Display, Face::Tile},  {Face::Ui, Face::Button},
                               {Face::Ui, Face::Tile},        {Face::Button, Face::Button}, {Face::Button, Face::Tile},
@@ -1246,7 +1249,9 @@ void rollCard(toybox::Screen& screen, const fui::Rect& r, const Mine& mine) {
   for (const auto& pair : kTry) {
     // Display is for a line, not for a paragraph.
     if (pair[0] == Face::Display && widthOf(screen, t, Face::Display) > in.width) continue;
-    if (height(t, pair[0]) + height(b, pair[1]) > room) continue;
+    // In one size there is no first sentence to set apart: all of it runs on.
+    const int need = pair[0] == pair[1] ? height(whole, pair[0]) : height(t, pair[0]) + height(b, pair[1]);
+    if (need > room) continue;
     tf = pair[0];
     bf = pair[1];
     break;
@@ -1255,11 +1260,18 @@ void rollCard(toybox::Screen& screen, const fui::Rect& r, const Mine& mine) {
     fui::TextStyle st = face(faceFor(text, f), fui::TextAlign::Left);
     const int lineH = tg.lineHeight(st.font);
     st.maxLines = static_cast<uint8_t>(lineH > 0 && space >= lineH ? space / lineH : 1);
-    tg.text(rect(in.x, y, in.width, st.maxLines * lineH), text, st);
+    // From the top: a box taller than the words would centre them in it.
+    const int tall = height(text, f);
+    const int most = st.maxLines * lineH;
+    tg.text(rect(in.x, y, in.width, tall < most ? tall : most), text, st);
   };
-  const int th = height(t, tf);
-  draw(t, tf, top, room);
-  if (b[0] && th < room) draw(b, bf, top + th, room - th);
+  if (tf == bf) {
+    draw(whole, tf, top, room);
+  } else {
+    const int th = height(t, tf);
+    draw(t, tf, top, room);
+    if (b[0]) draw(b, bf, top + th, room - th);
+  }
   sayGrey(screen, rect(in.x, r.bottom() - 34, widthOf(screen, m, Face::Tile) + 2, 22), m, Face::Tile);
 }
 
@@ -1335,7 +1347,7 @@ int buildMyTables(toybox::Screen& screen, const Mine& mine, const int page) {
         shown = pages - 1;
         layTables(lib, kPagerY - 6, shown, last, items, n, lastPage);
       }
-      char label[24];
+      char label[36];
       std::snprintf(label, sizeof(label), "PAGE %d OF %d", shown + 1, pages);
       key(screen, rect(x, kPagerY, 52, 46), "<", false, ActionTablePage, (shown + pages - 1) % pages);
       say(screen, rect(x + 60, kPagerY, cw - 120, 46), label, Face::Button);
@@ -1443,7 +1455,7 @@ void buildCheckFiles(toybox::Screen& screen, const Mine& mine, const int page) {
   }
   starts[pages] = static_cast<uint8_t>(kept);
   const int shown = pages ? page % pages : 0;
-  char right[16];
+  char right[24];
   std::snprintf(right, sizeof(right), pages > 1 ? "%d/%d" : "%d", pages > 1 ? shown + 1 : count, pages);
   header(screen, "CHECK FILES", count ? right : nullptr);
   int y = kLogTop;

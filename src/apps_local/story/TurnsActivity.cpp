@@ -224,7 +224,7 @@ void TurnsActivity::renderEmpty(int y) {
   y += 36;
   for (int i = 0; i < 3; ++i) {
     renderer.fillRoundedRect(s, y, kDisc, kDisc, kDisc / 2, Color::Black);
-    char n[4];
+    char n[12];
     std::snprintf(n, sizeof(n), "%d", i + 1);
     const int nw = renderer.getTextWidth(UI_12_FONT_ID, n, EpdFontFamily::BOLD);
     renderer.drawText(UI_12_FONT_ID, s + (kDisc - nw) / 2, y + (kDisc - lh) / 2, n, false, EpdFontFamily::BOLD);

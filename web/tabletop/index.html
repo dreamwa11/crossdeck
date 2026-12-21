@@ -44,7 +44,7 @@ ctx.imageSmoothingEnabled = false;
 const img = {};
 // The firmware's Rubik cuts; fontconvert sizes are points at 150 dpi.
 const FACES = { tile: 8, button: 12, ui: 17, display: 25, large: 37, huge: 53 };
-const fontOf = (f, k = 1) => `${(FACES[f] * 150 / 72 * k).toFixed(2)}px Rubik`;
+const fontOf = (f, k = 1) => `${(FACES[f] * 150 / 72 * k).toFixed(2)}px Rubik, "Helvetica Neue", Arial, sans-serif`;
 const capCache = {};
 function capH(f) {
   if (capCache[f] == null) { ctx.font = fontOf(f); capCache[f] = ctx.measureText('H').actualBoundingBoxAscent; }
@@ -335,12 +335,12 @@ function drawMenu() {
       die(cx - 74, y + 30, 5, '20');
       icon('d6_48', cx + 22, y + 112); say(cx + 22, y + 112, 48, 48, '6', 'ui');
       const d = t.dice;
-      a = d.rolled ? `Last roll: ${total(d)}` : d.pick.length ? 'Ready to roll' : 'No dice picked'; b = formula(d);
+      a = d.rolled ? (t.opts.total ? `Last roll: ${total(d)}` : grouped(d)) : d.pick.length ? 'Ready to roll' : 'No dice picked'; b = formula(d);
     } else {
       iconAt('crystal_ball_120', cx, y + 38);
       const o = t.oracle;
-      a = o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question';
-      b = ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse'][o.genre || 0] || 'Fantasy';
+      a = t.opts.mine ? t.tables.table || 'Pick a table' : o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question';
+      b = ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse', 'My tables'][oracleNow()] || 'Fantasy';
     }
     ctx.restore();
     say(x + 8, y + th - 104, tw - 16, 44, ['CARDS', 'TAROT', 'DICE', 'ORACLE'][i], 'display');
@@ -546,9 +546,36 @@ function drawTarot() {
   bottomBar('SHUFFLE', act(() => shuffle('tarot')), left >= want ? (t.spread ? 'DRAW 3' : 'DRAW') : left ? 'DRAW' : 'EMPTY',
     act(() => draw('tarot', want)), left > 0);
 }
+// The values by kind, smallest die first: "4 | 3 8" for a d6 and two d10s.
+const diceKinds = d => DICE.map((_, k) => d.value.filter((_, i) => d.pick[i] === k));
+const grouped = d => diceKinds(d).filter(v => v.length).map(v => v.join(' ')).join(' | ');
+// Paper on the black band, so it reads as a switch.
+function headerChip(label, fn) {
+  const w = widthOf(label, 'button') + 36;
+  fill(W - M - w, 16, w, 44, '#fff', 10); say(W - M - w, 16, w, 44, label, 'button'); hit(W - M - w, 16, w, 44, fn);
+}
+// The dice by kind, not added up: each kind's values over its name, a rule
+// between kinds, as large as the row lets them be.
+function drawDiceGroups(d) {
+  const kinds = diceKinds(d).map((v, k) => [v.join('  '), v.length > 1 ? v.length + DICE[k] : DICE[k], v.length]).filter(g => g[2]);
+  let f, nf, gap, wide, sum;
+  for (f of ['large', 'display', 'ui', 'button', 'tile']) {
+    gap = f === 'large' || f === 'display' ? 40 : f === 'tile' ? 14 : 24; nf = f === 'tile' ? 'tile' : 'button';
+    wide = kinds.map(([v, name]) => Math.max(widthOf(v, f), widthOf(name, nf)));
+    sum = wide.reduce((a, b) => a + b, 0) + gap * (kinds.length - 1);
+    if (sum <= W - 2 * M) break;
+  }
+  let x = (W - sum) / 2;
+  kinds.forEach(([v, name], i) => {
+    if (i) { fill(Math.round(x + gap / 2 - 1), 206, 2, 82, grey()); x += gap; }
+    say(x, 196, wide[i], 70, v, f); say(x, 266, wide[i], 26, name, nf);
+    x += wide[i];
+  });
+}
 function drawDice() {
   const d = t.dice;
-  header('DICE', d.pick.length ? `${d.pick.length} DICE` : null);
+  header('DICE');
+  headerChip(t.opts.total ? 'TOTAL ON' : 'TOTAL OFF', act(() => { t.opts.total = !t.opts.total; }));
   const counts = Array(7).fill(0); d.pick.forEach(k => counts[k]++);
   const cw = 58, gap = (W - 2 * M - 7 * cw) / 6;
   for (let k = 0; k < 7; ++k) {
@@ -561,6 +588,7 @@ function drawDice() {
   }
   const f = formula(d);
   if (!d.pick.length) { say(0, 204, W, 60, 'Pick some dice', 'display'); say(0, 266, W, 26, 'Tap a die above to add it', 'button'); }
+  else if (d.rolled && !t.opts.total) drawDiceGroups(d);
   else if (d.rolled) { say(0, 196, W, 70, String(total(d)), 'large'); say(0, 266, W, 26, f, 'button'); }
   else { say(0, 204, W, 60, f, 'display'); say(0, 266, W, 26, 'Tap ROLL', 'button'); }
   d.pick.forEach((k, i) => {
@@ -569,8 +597,18 @@ function drawDice() {
     die(x, y, k, d.rolled ? String(d.value[i]) : '?');
     hit(x, y, 96, 96, act(() => { d.pick.splice(i, 1); d.value.splice(i, 1); if (!d.pick.length) d.rolled = false; }));
   });
-  if (d.totals.length) say(M, 650, W - 2 * M, 30, 'EARLIER  ' + d.totals.slice().reverse().join('  '), 'button');
-  bottomBar('CLEAR', act(() => { d.pick = []; d.value = []; d.rolled = false; }), 'ROLL', act(roll), d.pick.length > 0);
+  if (!t.opts.total) {
+    // As many of the earlier rolls as fit on a line, the newest first.
+    let line = '';
+    for (const r of t.opts.rolls.slice().reverse()) {
+      const next = line ? `${line}    ${r}` : `EARLIER  ${r}`;
+      if (line && widthOf(next, 'button') > W - 2 * M) break;
+      line = next;
+    }
+    if (line) say(M, 650, W - 2 * M, 30, line, fitFace(line, W - 2 * M, ['button', 'tile']));
+  } else if (d.totals.length) say(M, 650, W - 2 * M, 30, 'EARLIER  ' + d.totals.slice().reverse().join('  '), 'button');
+  bottomBar('CLEAR', act(() => { d.pick = []; d.value = []; d.rolled = false; t.opts.rolls = []; }), 'ROLL',
+    act(() => { if (d.rolled) { t.opts.rolls.push(grouped(d)); if (t.opts.rolls.length > 6) t.opts.rolls.shift(); } roll(); }), d.pick.length > 0);
 }
 
 /* ---------------- oracle ----------------
@@ -604,6 +642,12 @@ const row = (name, i) => OT[name].text[i] || OT[name].text[0];
 const low1 = s => s ? s[0].toLowerCase() + s.slice(1) : s;
 const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const nameTable = w => w < 45 ? 'name_a' : w < 90 ? 'name_b' : 'name_elf';
+// My tables' rolls know how many readings came after them (t.tables below).
+function logReading(r) {
+  const o = t.oracle;
+  o.log.push(r); if (o.log.length > 50) o.log.shift();
+  t.tables.log.forEach(e => { e.newer++; });
+}
 function consult(kind) {
   const o = t.oracle, p = [], g = o.genre || 0, S = SETS[g];
   const r = { genre: g, kind, odds: o.odds, roll: 1 + rnd(100), p };
@@ -622,7 +666,7 @@ function consult(kind) {
   }
   else if (kind === 4) p.push(pickFrom('place_desc'), pickFrom('location'), pickFrom('aspect'), pickFrom('feature'));
   else p.push(pickFrom(kindTable(S, kind)));
-  o.log.push(r); if (o.log.length > 50) o.log.shift();
+  logReading(r);
 }
 /* Two more solo engines, as genres 3 and 4 of the oracle. Same rules as the
    firmware's TabletopEngines.
@@ -702,7 +746,7 @@ function consultEngine(genre, kind, odds) {
     }
     r.roll = joker ? 2 : 1;
   }
-  o.log.push(r); if (o.log.length > 50) o.log.shift();
+  logReading(r);
 }
 const rcDuel = p => ({ white: Math.max(p[0], p[1]), black: Math.max(p[2], p[3]) });
 const engineKind = r => r.genre === RECLUSE ? 'RECLUSE' : OP_KINDS[r.kind];
@@ -873,13 +917,11 @@ function sectionLabel(y, text) {
   fill(M + tw + 12, y + 10, W - 2 * M - tw - 12, 2, '#000');
 }
 function drawOracle() {
+  if (t.opts.mine) return drawMyTables();
   const o = t.oracle;
   header('ORACLE');
   const x = M, cw = W - 2 * M;
-  // The genre: paper on the black band, so it reads as a switch.
-  const gname = GENRES[o.genre || 0], genW = widthOf(gname, 'button') + 36;
-  fill(W - M - genW, 16, genW, 44, '#fff', 10); say(W - M - genW, 16, genW, 44, gname, 'button');
-  hit(W - M - genW, 16, genW, 44, act(() => { o.genre = ((o.genre || 0) + 1) % GENRES.length; }));
+  headerChip(GENRES[o.genre || 0], () => go('oracles'));
   // The newest reading.
   const cy = 96, ch = 244;
   fill(x, cy, cw, ch, '#fff', 14); stroke(x, cy, cw, ch, '#000', 2, 14);
@@ -963,33 +1005,365 @@ function entryLines(r) {
   const b = oBody(r), m = oMeta(r);
   return [...(b ? wrap(b, W - 2 * M, 'tile') : []), ...(m ? [m] : [])];
 }
-const entryH = r => HEAD_H + entryLines(r).length * BODY_LINE + ENTRY_GAP;
 let logPage = 0;  // the log's page, not saved
-function drawOracleLog() {
-  const o = t.oracle, list = o.log.slice().reverse(), room = CREDIT_Y - 8 - LOG_TOP;
-  // Newest first, as many whole entries as fit a page.
+// Every oracle's readings and My tables' rolls, newest first: a roll comes up
+// once the readings logged after it have.
+function wholeLog() {
+  const readings = t.oracle.log.slice().reverse(), rolls = t.tables.log.slice().reverse(), out = [];
+  let r = 0, m = 0;
+  while (r < readings.length || m < rolls.length) {
+    if (m < rolls.length && (rolls[m].newer <= r || r === readings.length)) out.push({ roll: rolls[m++] });
+    else out.push({ reading: readings[r++] });
+  }
+  return out;
+}
+// What an entry says: its head line and the lines under it.
+function logWords({ roll, reading: r }) {
+  if (!roll) {
+    const head = isEngine(r.genre) ? `${engineKind(r)}  ${oTitle(r)}` : named(r) || r.kind === 0 ? `${KINDS[r.kind]}  ${oTitle(r)}` : oTitle(r);
+    return [head, entryLines(r)];
+  }
+  const w = W - 2 * M, [ti, b] = mtWords(roll), one = `${roll.table}: ${ti}`, fits = widthOf(one, 'tile') <= w;
+  return [fits ? one : roll.table, [...(fits ? [] : wrap(ti, w, 'tile')), ...(b ? wrap(b, w, 'tile') : []), mtMeta(roll)]];
+}
+// Entries over pages, whole ones only. Returns where each page starts.
+function pageStarts(heights, room) {
   const starts = [];
   let used = room;
-  list.forEach((r, i) => { const h = entryH(r); if (used + h > room && (used > 0 || !starts.length)) { starts.push(i); used = 0; } used += h; });
-  const pages = starts.length, shown = pages ? logPage % pages : 0;
-  header('ORACLE LOG', pages > 1 ? `${shown + 1}/${pages}` : String(o.log.length));
-  if (!o.log.length) prose(M, 300, W - 2 * M, 80, 'Nothing asked yet.', 'ui');
+  heights.forEach((h, i) => { if (used + h > room && (used > 0 || !starts.length)) { starts.push(i); used = 0; } used += h; });
+  return starts;
+}
+function drawEntries(list, starts, shown) {
   let y = LOG_TOP;
-  list.slice(pages ? starts[shown] : 0, pages ? (starts[shown + 1] ?? list.length) : 0).forEach(r => {
-    const head = isEngine(r.genre) ? `${engineKind(r)}  ${oTitle(r)}` : named(r) || r.kind === 0 ? `${KINDS[r.kind]}  ${oTitle(r)}` : oTitle(r);
+  list.slice(starts.length ? starts[shown] : 0, starts.length ? (starts[shown + 1] ?? list.length) : 0).forEach(([head, under]) => {
     say(M, y, W - 2 * M, HEAD_H, head, fitFace(head, W - 2 * M, ['button', 'tile']), 'left');
-    entryLines(r).forEach((l, i) => say(M, y + HEAD_H + i * BODY_LINE, W - 2 * M, BODY_LINE, l, 'tile', 'left'));
-    const h = entryH(r);
+    under.forEach((l, i) => say(M, y + HEAD_H + i * BODY_LINE, W - 2 * M, BODY_LINE, l, 'tile', 'left'));
+    const h = HEAD_H + under.length * BODY_LINE + ENTRY_GAP;
     fill(M, y + h - ENTRY_GAP / 2, W - 2 * M, 1, grey());
     y += h;
   });
+}
+const wordsH = ([, under]) => HEAD_H + under.length * BODY_LINE + ENTRY_GAP;
+function drawOracleLog() {
+  const o = t.oracle, list = wholeLog().map(logWords);
+  // Newest first, as many whole entries as fit a page.
+  const starts = pageStarts(list.map(wordsH), CREDIT_Y - 8 - LOG_TOP);
+  const pages = starts.length, shown = pages ? logPage % pages : 0;
+  header('ORACLE LOG', pages > 1 ? `${shown + 1}/${pages}` : String(list.length));
+  if (!list.length) prose(M, 300, W - 2 * M, 80, 'Nothing asked yet.', 'ui');
+  drawEntries(list, starts, shown);
   // CC BY asks for the credit where the tables are used.
-  say(M, CREDIT_Y, W - 2 * M, 22, oracleCredit(o.genre || 0), 'tile');
-  if (pages > 1) bottomBar('CLEAR', act(() => { o.log = []; logPage = 0; }), shown + 1 < pages ? 'NEXT' : 'FIRST', () => { logPage++; render(); }, true);
-  else bottomBar('CLEAR', act(() => { o.log = []; logPage = 0; }), 'DONE', () => go('oracle'), true);
+  say(M, CREDIT_Y, W - 2 * M, 22, t.opts.mine ? 'Your own tables, from the files you imported' : oracleCredit(o.genre || 0), 'tile');
+  const clear = act(() => { o.log = []; t.tables.log = []; logPage = 0; });
+  if (pages > 1) bottomBar('CLEAR', clear, shown + 1 < pages ? 'NEXT' : 'FIRST', () => { logPage++; render(); }, true);
+  else bottomBar('CLEAR', clear, 'DONE', () => go('oracle'), true);
   // Back from the log is back to the oracle.
   hits[0].fn = () => go('oracle');
 }
+
+/* ---------------- which oracle, and My tables ----------------
+   Roll tables from the reader's own .txt files, imported here and kept in this
+   browser. The same format, odds and words as the device's
+   (src/apps_local/tabletop/MyTables.cpp); examples/tables explains it. */
+const MINE = 5, ORACLE_IDS = ['fantasy', 'scifi', 'mystery', 'onepage', 'recluse', 'mytables'];
+const ORACLE_ABOUT = [['Fantasy', 'Ironsworn and Delve'], ['Sci-Fi', 'Starforged'], ['Mystery', 'Small-town mystery'],
+  ['One Page Solo Engine', 'A whole GM on one page'], ['Recluse', 'White die against black die'], ['My tables', '']];
+const oracleNow = () => t.opts.mine ? MINE : t.oracle.genre || 0;
+const oracleShows = i => !t.opts.hidden.includes(ORACLE_IDS[i]);
+function useOracle(i) { t.opts.mine = i === MINE; if (t.opts.mine) tablePage = -1; else t.oracle.genre = i; }
+function toggleOracle(i) {
+  const id = ORACLE_IDS[i], h = t.opts.hidden;
+  if (h.includes(id)) t.opts.hidden = h.filter(x => x !== id);
+  else if (ORACLE_IDS.filter((_, k) => oracleShows(k)).length > 1) h.push(id);
+  // Hiding the one in use moves to the next that shows.
+  let now = oracleNow();
+  while (!oracleShows(now)) now = (now + 1) % ORACLE_IDS.length;
+  if (now !== oracleNow()) useOracle(now);
+}
+function drawOracles() {
+  header('ORACLES');
+  const lib = library(), keyW = 80, h = 80;
+  ORACLE_ABOUT.forEach(([name, about], i) => {
+    const y = 94 + i * (h + 10), w = W - 2 * M - keyW - 8, on = oracleShows(i);
+    if (i === MINE) about = `${lib.tables.length} table${lib.tables.length === 1 ? '' : 's'} in ${t.tables.files.length} file${t.tables.files.length === 1 ? '' : 's'}`;
+    fill(M, y, w, h, '#fff', 10); stroke(M, y, w, h, '#000', i === oracleNow() ? 4 : 2, 10);
+    say(M + 16, y + 8, w - 32, 40, name, fitFace(name, w - 32, ['ui', 'button']), 'left');
+    say(M + 16, y + 48, w - 32, 22, about, 'tile', 'left');
+    hit(M, y, w, h, () => { if (!oracleShows(i)) toggleOracle(i); useOracle(i); persist(); go('oracle'); });
+    key(M + w + 8, y, keyW, h, on ? 'ON' : 'OFF', on, act(() => toggleOracle(i)));
+  });
+  prose(M, 642, W - 2 * M, 60, 'Tap a name to use it. OFF takes it out of the oracle; its log stays. One stays on.', 'tile');
+  bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'DONE', () => go('oracle'), true);
+  hits[0].fn = () => go('oracle');
+}
+
+const EXAMPLE_TABLES_NAME = 'Example tables.txt';
+const EXAMPLE_TABLES = `# Tables of your own, for the Oracle's My tables.
+# Copy .txt files like this one into /tables on the card.
+# A line starting with one # is a note and never shows.
+# Two of them, ##, start a table and give it its name.
+
+## Weather on the road
+# Numbers in front make the odds. The highest is the die: this is a d100.
+01-30 Clear and still
+31-50 Low cloud. The hills come and go.
+51-65 A thin, steady rain. Everything you own is damp by noon.
+66-78 Wind. It is in your face, whichever way you turn.
+79-88 Fog. You hear the river before you see it.
+89-95 A storm on the horizon, coming this way
+96-00 Roll twice, and both are true
+
+## Who is on the road?
+# No numbers: every line is as likely as the next.
+A tinker with a cart that squeaks in three keys
+Two sisters who are not speaking to each other
+A soldier walking home without boots
+A child who says her goose knows the way
+A tax collector, lost, and trying to hide it
+Someone wearing your coat. You are also wearing your coat.
+- 7 monks, one of them arguing with the other six
+
+## Tavern names
+# Numbered 11 to 66 in sixes: a d66, two dice read one after the other.
+11-13 The Patient Eel
+14-16 The Second Bell
+21-23 The Borrowed Ladle
+24-26 The Lantern and Louse
+31-33 The Quiet Anvil
+34-36 The Last Dry Step
+41-43 The Honest Badger
+44-46 The Upside-Down Boat
+51-53 The Widow's Kettle
+54-56 The Sleeping Magistrate
+61-63 The Half Moon and a Bit
+64-66 No name, only a painted fish
+
+## How does it go wrong?
+1 The door was never locked
+2 Someone else got here first
+3 It works, but it is loud
+4 You are recognised
+5 The price just went up
+6 Nothing goes wrong. That is worse.
+`;
+const MT_MAX = 1000, MT_TABLES = 120, MT_FILES = 32, MT_BYTES = 64 * 1024;
+const on66 = v => v >= 11 && v <= 66 && v % 10 >= 1 && v % 10 <= 6;
+const cutTo = (s, n) => s.length < n ? s : s.slice(0, n - 4).trimEnd() + '...';
+// Digits: all zeros are the top of the die, so 0 is 10, 00 is 100, 000 is 1000.
+const mtNumber = d => /^0+$/.test(d) ? 10 ** d.length : parseInt(d, 10);
+// One line: null for a blank or a note, else a heading or a result.
+function mtLine(raw) {
+  let s = raw.replace(/[\x00-\x1f\x7f\u00a0\u2009\u202f]/g, ' ').replace(/\u200b/g, '').trim();
+  if (!s) return null;
+  if (s[0] === '#') return s[1] === '#' ? { heading: true, whole: s.replace(/^#+/, '').trim() } : null;
+  if (/^[-*\u2010-\u2015\u2022]\s/.test(s)) { s = s.slice(1).trim(); return s ? { whole: s, rest: s } : null; }
+  const m = /^(\d{1,6})(?!\d)(?:\s*[-\u2010-\u2015]\s*(\d{1,6})(?=[.:)]?(?:\s|$)))?[.:)]?(?=\s|$)\s*/.exec(s);
+  if (!m) return { whole: s, rest: s };
+  let rest = s.slice(m[0].length);
+  if (/^[-|=\u2010-\u2015](\s|$)/.test(rest)) rest = rest.slice(1).trim();
+  const lo = mtNumber(m[1]), hi = m[2] == null ? lo : mtNumber(m[2]);
+  return { whole: s, rest, number: true, range: m[2] != null, lo, hi, zeroFirst: m[2] != null && /^0+$/.test(m[1]) && hi < lo };
+}
+// A file's tables, and what in it does not work the way it was probably meant.
+// None of it stops the rest of the file.
+function readTables(file, text, tables, troubles) {
+  const shown = file.replace(/\.txt$/i, ''), at = line => `${file}, line ${line}`;
+  const say2 = (where, what) => troubles.push([where, what]);
+  if (/^\ufeff?\ufffd\ufffd/.test(text) || text.slice(0, 2).includes('\0')) return say2(file, 'This is not a plain text file. Save it as UTF-8 text.');
+  const all = text.replace(/^\ufeff/, '').slice(0, MT_BYTES).split(/\r\n|\r|\n/);
+  let cur = { name: shown, lines: [] }, found = false, named = false;
+  const finish = () => {
+    const c = cur, res = c.lines, where = `${file}, ${c.name}`, none = () => say2(where, 'This table has no results to roll, so it is not listed.');
+    if (!named && !res.length) return;
+    if (!res.length) return none();
+    const nums = res.filter(l => l.number), table = { file, name: c.name, style: 0, sides: Math.min(MT_MAX, res.length), rows: res };
+    if (nums.some(l => l.range) || nums.length === res.length) {
+      const low = Math.min(...nums.map(l => l.lo)), high = Math.max(...nums.map(l => l.hi));
+      const d66 = nums.every(l => on66(l.lo) && on66(l.hi)) && (low === 11 || high === 66);
+      const seen = new Map(), good = [];
+      let top = 0;
+      for (const l of res) {
+        const q = `"${cutTo(l.whole, 32)}"`;
+        if (!l.number) say2(at(l.line), `${q} has no number, but the rest of the table does. Skipped.`);
+        else if (l.zeroFirst) say2(at(l.line), `${q} starts at zero, but zero is the top of the die. Put it last. Skipped.`);
+        else if (l.hi > MT_MAX || l.lo > MT_MAX) say2(at(l.line), `${q} goes past ${MT_MAX}, the biggest die. Skipped.`);
+        else if (l.hi < l.lo) say2(at(l.line), `${q} runs backwards. Put the low number first. Skipped.`);
+        else if (!l.rest) say2(at(l.line), `${q} has nothing after its number. Skipped.`);
+        else {
+          let clash = 0;
+          for (let v = l.lo; v <= l.hi; ++v) {
+            if (d66 && !on66(v)) continue;
+            if (seen.has(v)) clash = clash || seen.get(v); else seen.set(v, l.line);
+          }
+          top = Math.max(top, l.hi); good.push(l);
+          if (clash) say2(at(l.line), `${q} overlaps line ${clash}. The first line wins.`);
+        }
+      }
+      if (!top) return none();
+      table.style = d66 ? 2 : 1; table.sides = d66 ? 66 : top; table.rows = good;
+      // The numbers no line has: the first run of them, and how many more.
+      let from = 0, to = 0, more = 0, running = false;
+      for (let v = d66 ? 11 : 1; v <= table.sides; v += d66 && v % 10 === 6 ? 5 : 1) {
+        if (seen.has(v)) running = false; else if (!from) { from = to = v; running = true; } else if (running) to = v; else ++more;
+      }
+      const run = from === to ? from : `${from} to ${to}`;
+      if (from) say2(where, more ? `Nothing for ${run}, and ${more} more. Rolling one of those says so.` : `Nothing for ${run}. Rolling ${from === to ? 'it' : 'one of those'} says so.`);
+    }
+    if (tables.length === MT_TABLES) return say2(file, `There is room for ${MT_TABLES} tables in ${MT_FILES} files. The rest are not listed.`);
+    tables.push(table);
+  };
+  all.forEach((raw, i) => {
+    const l = mtLine(raw);
+    if (!l) return;
+    found = true;
+    if (!l.heading) { l.line = i + 1; cur.lines.push(l); return; }
+    const name = cutTo(l.whole, 48) || `Line ${i + 1}`;
+    if (!l.whole) say2(at(i + 1), `A table with no name after its ##. It is listed as "${name}".`);
+    finish(); cur = { name, lines: [] }; named = true;
+  });
+  finish();
+  if (!found) say2(file, 'There is no table in this file.');
+  if (text.includes('\ufffd')) say2(file, 'Some letters cannot be read and show as "?". Save it as UTF-8 text.');
+  if (text.length > MT_BYTES) say2(file, `Only the first ${MT_BYTES / 1024} KB is read. Split it into smaller files.`);
+}
+let libCache = null;  // read again whenever the files change
+function library() {
+  if (!libCache) {
+    libCache = { tables: [], troubles: [] };
+    t.tables.files.slice().sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1).forEach(f => readTables(f.name, f.text, libCache.tables, libCache.troubles));
+  }
+  return libCache;
+}
+function mtRoll(table) {
+  const number = table.style === 2 ? (1 + rnd(6)) * 10 + 1 + rnd(6) : 1 + rnd(table.sides);
+  const l = table.style ? table.rows.find(r => number >= r.lo && number <= r.hi) : table.rows[number - 1];
+  const log = t.tables.log;
+  log.push({ table: table.name, text: !l ? '' : table.style ? l.rest : l.whole, number, sides: table.sides,
+    lo: l && table.style ? l.lo : 0, hi: l && table.style ? l.hi : 0, style: table.style, newer: 0 });
+  if (log.length > 30) log.shift();
+  t.tables.file = table.file; t.tables.table = table.name;
+}
+// The words of a roll: the first sentence, then the rest. Not after "Mr.".
+function mtWords(r) {
+  if (!r.text) return [`Nothing for ${r.number}`, 'No line in the table has this number.'];
+  const re = /[.!?] /g;
+  let m, end = -1;
+  while ((m = re.exec(r.text))) {
+    const word = r.text.slice(r.text.lastIndexOf(' ', m.index) + 1, m.index);
+    if (m[0] === '. ' && word.length <= 3 && /^[A-Z]/.test(word)) continue;
+    end = m.index; break;
+  }
+  const first = end < 0 ? r.text : r.text.slice(0, end + 1);
+  return [first.length > 1 && /[^.]\.$/.test(first) ? first.slice(0, -1) : first, end < 0 ? '' : r.text.slice(end + 2)];
+}
+const mtMeta = r => r.style === 0 ? `Rolled ${r.number} of ${r.sides}` : `Rolled ${r.number} on d${r.sides}${r.lo < r.hi ? ` (${r.lo}-${r.hi})` : ''}`;
+
+let tablePage = -1, fileArmed = '';  // the page, -1 for the last table's; the file whose REMOVE was tapped
+// The last roll: its table, the first sentence as large as leaves room for the
+// rest, the rest, and the dice.
+function rollCard(x, y, w, h) {
+  fill(x, y, w, h, '#fff', 14); stroke(x, y, w, h, '#000', 2, 14);
+  const ix = x + 16, iw = w - 32, last = t.tables.log[t.tables.log.length - 1];
+  if (!last) return prose(ix, y + h / 2 - 40, iw, 80, library().tables.length ? 'Tap a table to roll on it.' : 'Tap IMPORT to add your own .txt files.', 'ui');
+  const [ti, b] = mtWords(last), LH = { display: 58, ui: 40, button: 27, tile: 20 }, room = h - 34 - 38;
+  // In one size there is no first sentence to set apart: all of it runs on.
+  const height = (s, f) => s ? wrap(s, iw, f).length * LH[f] : 0;
+  const tries = [['display', 'button'], ['display', 'tile'], ['ui', 'button'], ['ui', 'tile'], ['button', 'button'], ['button', 'tile'], ['tile', 'tile']];
+  const [tf, bf] = tries.find(([a, c]) => !(a === 'display' && widthOf(ti, a) > iw) && (a === c ? height(last.text || ti, a) : height(ti, a) + height(b, c)) <= room) || ['tile', 'tile'];
+  say(ix, y + 12, iw, 22, last.table, 'tile', 'left', false, true);
+  if (tf === bf) lines(ix, y + 38, iw, LH[tf], b && last.text ? last.text : ti, tf, Math.floor(room / LH[tf]));
+  else {
+    lines(ix, y + 38, iw, LH[tf], ti, tf, 9);
+    if (b) lines(ix, y + 38 + height(ti, tf), iw, LH[bf], b, bf, 9);
+  }
+  say(ix, y + h - 34, iw, 22, mtMeta(last), 'tile', 'left', false, true);
+}
+function drawMyTables() {
+  const lib = library(), T = t.tables, PAGER = 676, TOP = 280;
+  const last = lib.tables.findIndex(x => x.file === T.file && x.name === T.table);
+  header('ORACLE');
+  headerChip('MY TABLES', () => go('oracles'));
+  rollCard(M, 96, W - 2 * M, 172);
+  // The tables by file, a heading over each file's and again at the top of a page.
+  const items = [];
+  let page = 0, y = TOP, file = null, lastPage = 0;
+  if (lib.troubles.length) { items.push({ page, y, look: true }); y += 56; }
+  const listed = [...lib.tables];
+  // A file with no table in it still needs its REMOVE.
+  T.files.forEach(f => { if (!lib.tables.some(x => x.file === f.name)) listed.push({ file: f.name, none: true }); });
+  listed.forEach((x, i) => {
+    if (y + (x.file !== file ? 26 : 0) + (x.none ? 0 : 48) > PAGER - 6) { page++; y = TOP; file = null; }
+    if (x.file !== file) { file = x.file; items.push({ page, y, file }); y += 26; }
+    if (x.none) return;
+    if (i === last) lastPage = page;
+    items.push({ page, y, table: x, on: i === last }); y += 56;
+  });
+  const pages = page + 1;
+  if (tablePage < 0) tablePage = lastPage;
+  tablePage = Math.min(tablePage, pages - 1);
+  const w = W - 2 * M;
+  for (const it of items.filter(i => i.page === tablePage)) {
+    if (it.file) {
+      const armed = fileArmed === it.file, label = armed ? 'SURE?' : 'REMOVE', lw = widthOf(label, 'tile') + 8;
+      sectionLabel(it.y, it.file.replace(/\.txt$/i, ''));
+      fill(W - M - lw, it.y, lw, 22, armed ? '#000' : '#fff', armed ? 4 : 0);
+      say(W - M - lw, it.y, lw, 22, label, 'tile', armed ? 'center' : 'right', armed);
+      hit(W - M - 90, it.y - 4, 90, 28, act(() => {
+        if (!armed) { fileArmed = it.file; return; }
+        fileArmed = ''; T.files = T.files.filter(f => f.name !== it.file); libCache = null;
+      }));
+      continue;
+    }
+    const n = lib.troubles.length, right = it.look ? '>' : `d${it.table.sides}`, rw = widthOf(right, 'button');
+    const left = !it.look ? it.table.name : n === 1 ? '1 thing to check in your files' : `${n} things to check in your files`;
+    fill(M, it.y, w, 48, it.on ? '#000' : '#fff', 10); stroke(M, it.y, w, 48, '#000', 2, 10);
+    say(M + 14, it.y, w - 28, 48, right, 'button', 'right', it.on);
+    say(M + 14, it.y, w - 40 - rw, 48, left, fitFace(left, w - 40 - rw, ['button', 'tile']), 'left', it.on);
+    hit(M, it.y, w, 48, it.look ? () => { logPage = 0; go('checkFiles'); } : act(() => { fileArmed = ''; mtRoll(it.table); }));
+  }
+  const turn = d => () => { tablePage = (tablePage + d + pages) % pages; fileArmed = ''; render(); };
+  if (pages > 1) {
+    key(M, PAGER, 52, 46, '<', false, turn(-1));
+    say(M + 60, PAGER, w - 256, 46, `PAGE ${tablePage + 1} OF ${pages}`, 'button');
+    key(W - M - 180, PAGER, 52, 46, '>', false, turn(1));
+  }
+  key(W - M - 120, PAGER, 120, 46, 'IMPORT', false, () => tablePicker.click());
+  bottomBar('LOG', () => { logPage = 0; go('oracleLog'); }, 'AGAIN', act(() => { tablePage = -1; mtRoll(lib.tables[last]); }), last >= 0);
+}
+// What needs a look in the table files.
+function drawCheckFiles() {
+  const list = library().troubles.map(([where, what]) => [where, wrap(what, W - 2 * M, 'tile')]);
+  const starts = pageStarts(list.map(wordsH), CREDIT_Y - 8 - LOG_TOP), pages = starts.length, shown = pages ? logPage % pages : 0;
+  header('CHECK FILES', pages > 1 ? `${shown + 1}/${pages}` : String(list.length));
+  drawEntries(list, starts, shown);
+  say(M, CREDIT_Y, W - 2 * M, 22, 'Everything else in these files still rolls.', 'tile');
+  const back = () => go('oracle');
+  if (pages > 1) bottomBar('LIST', back, shown + 1 < pages ? 'NEXT' : 'FIRST', () => { logPage++; render(); }, true);
+  else bottomBar('LIST', back, 'DONE', back, true);
+  hits[0].fn = back;
+}
+function tablesFix() {
+  if (!t.opts) t.opts = { hidden: [], mine: false, total: true, rolls: [] };
+  if (!t.tables) t.tables = { files: [{ name: EXAMPLE_TABLES_NAME, text: EXAMPLE_TABLES }], file: '', table: '', log: [] };
+}
+const tablePicker = document.createElement('input');
+tablePicker.type = 'file'; tablePicker.accept = '.txt,text/plain'; tablePicker.multiple = true; tablePicker.style.display = 'none';
+document.body.appendChild(tablePicker);
+function addTables(name, text) {
+  const files = t.tables.files, at = files.findIndex(f => f.name === name);
+  if (at >= 0) files[at].text = text; else if (files.length < MT_FILES) files.push({ name, text }); else return;
+  libCache = null;
+  // Show the first of its tables.
+  tablePage = -1;
+  const first = library().tables.find(x => x.file === name);
+  if (first) { t.tables.file = name; t.tables.table = first.name; }
+}
+tablePicker.addEventListener('change', async () => {
+  for (const f of tablePicker.files) addTables(f.name.slice(0, 60), (await f.text()).slice(0, MT_BYTES + 1));
+  tablePicker.value = '';
+  try { localStorage.setItem(SAVE, JSON.stringify(t)); } catch (e) { alert('This browser has no room left to keep these files. They work until you close the page.'); }
+  render();
+});
 
 const MAP_ICONS = {"mc_entrance": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAgUlEQVR4Xu2WUQ6AIAxD0Xj/K2swmVn4oBWBaez7hraUjJCS+DsLWcBOriuB+ish3GqegXtRAChAUNXYCAED1llAhUcNtJpnqMBsgGEogBoIb+DOO2D4+aZGrcYnG3h8ak94AwqgBtSAn2nqB9OR09uuYLb59WG1AF1fN5IIT/FCDqjVCjQaR5ZuAAAAAElFTkSuQmCC", "mc_corridor": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA5klEQVR4XsWVwQ6EMAhEdbP//8tuemhCWGAGBH0nE2sZpwM9jpc5ifqXWMOsTxFtKAtr2oR8HLlR8QV6T/M1VurN5d+2Fd54Dmy01e1itIDRwFlYR3AH74jc0KIjyOAVD0PbKQC1qinQE+BZxmRkfbu/l8+mE10ORPaHVAdRFrd9Mw4w9qfJCBihSwAzIc1g60G0Fm2r00OlQpcDDKk5UMG0GIEc0IOExTu+P5CAcbpvQwkVYuTA2oS2U9wBNJaAKEyloEVkbsNKcRjiKAOVgmlQBsZ5XcBkGy5gB0048GgXIbJz5Hl+S/4dSrmuAEAAAAAASUVORK5CYII=", "mc_chamber": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoUlEQVR4Xu2W4QqAIAyEM3r/Vy4MBFlutxuGUPugf3Z3Hirbtr9TJhRwCg1Kk1oskMYapoc3gNeMDuEJgMylhrZ+6IUCIPOKpQHPx66W9qQatc8L2qA7ABSKwjTwChkgG1jewDHpaPcPDnVlP9MAteue5Q1kgGwgG+jvr2f8GoHeAHNGbD9HzUczIaNVZjQQ5fZG9WlQu7QSRgNUqPk/0bgAvFsPOevuGqgAAAAASUVORK5CYII=", "mc_monster": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6klEQVR4Xu2WwQ6DMAxDYdr//zJT0CpFnRM7bdk47B1pk7jGRWzbnx+zF+cf4n6570NsaKjDS3sVpdngVq/sgTABqPHSmqxZP5wN7pHq1QxUhxtSTSTAq5caBfhamBPVgctAAladvpG6cEsHMswd+C7fsPUPKg74wUgEW4eoAkYGopopBy5BdQB9C/wzth6CBETXpjJQ6XHyLPqKTuph60MZmLl2NIhRBvqTrLgF0J0shGU7E8JemYCvUA3hVOAQFQdooBzyXiZACWOP9CvWYAKMmTDS2pEMyPYqKA6MukBPb6gCqiKk4bfgBbokKDkAaBODAAAAAElFTkSuQmCC", "mc_treasure": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABEElEQVR4Xu2XwQ7DIAxD6f7/nzdRDZSmTmworXbYk3YYtHFwEqaV8meOdyn7p+G/y2zkSStyhVDnlURdJV4JY0WZ+Rfsc3avraM1JHzSQw6MildYgrZXDmQl8IFnOZ3a4hOIrLxK5NAhAdZ0LLlQBNBjRSXwtrHkUpEvsBSoi59kixx4jNnxgXaCCycr5b4XOZDdBSqZeMcmEJ3qDrqWdyAqSXbboVuOWt9gTTgzfp40BkrgzlJIP0aZ3Upy6mTtsBKg+qI1ZDO7umkCWSMx5N5hDiiWM9IYqoC3MzphjSdZr44hIhKvZHsQVoKG6pRFekdNwI8mQxIfGcMRJ2TxmQSWM1ICxYWh069g+j/hz/ABKEIzMrWydAQAAAAASUVORK5CYII=", "mc_trap": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA0UlEQVR4Xu2Uyw7DMAgE0/7/P7dylVSU8tglJr5kjpECw9p4224W8yj2fxn/lWo9iwIWllRKRSBqREuwArrBiF1HT0mwAhLZuHT+A0ZATmY1lN/gFBiBFlCBbPoDOgVUwGOIwXFbIALo9KUUMoFT0+2ENTIBb+0y4LWMBNjoNdCFZBJowRM4Oz18IZcnYF2WWdNL3Jo6gRlrl/HTIzoCKx0N+hK6taRAR/TeO/LtFSVwCUc03dO7F3J5ApZA5yb81Ybe6yY+vWUCyNrN4speNzFveTYhLJv9hL8AAAAASUVORK5CYII=", "mc_stairs": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAoklEQVR4Xu2USw6FQAgE1fvfWcPCFzLBoZqncSG1HYZuPmFZmqZ5mRXo7y6GxBv4zwYMeHziK0jMD2JgrHomML6lHSMGDGJCFjeogcxESTxKSshmnLbdo3TgZCYgiasj8ERCsvgd2DiykfxNVQT9U3ZAqRTHEgN+tiQxPsPKElITkrhiYLwZUSdkcdXAzERJvHoJjagDpXxkCSO+dYiapnmUAy+6HhZLDr6zAAAAAElFTkSuQmCC", "mc_shrine": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA10lEQVR4Xu2V0QrDMAhF27L//+UWoQEXEnPvVcgedt4GjZ6occfxZzNnIv/tzspxLlHAJzf63zCqQBmKgHzbEYqAx/deEmMFSgbPwwqMSFWhQsCQJVgBNBE8D6xARL+MIAlFIKoCLaEIrKAkVgJWRqiUHbBEJOATV0iUbUJFZsrsbxRNMjvvCbfnagaYZyfxAU61W7abILeGQQQapYkbsxZEy4Yh7L+RmYESflog24Zl+ZEWqBJQcoN5BUYUGF1eXzBPi00AxWaGEAr4An8Lfzigr0gm1j4e4YwhNy8I4WYAAAAASUVORK5CYII=", "mc_locked": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAqUlEQVR4Xu2VSw6AIAxE0Xj/K2skLKD2D5VN39LQznTkU8pmjgn9G9S6enmKoDDE1NOyWBJ2GbkmfgE0bzVY0SbQN5dqLGvLqUjANVlDrNUY6JGmt6RasRpYThrIBKhdLR4fB6gW9jFCnDzKcA9Ei78MGtxboLl0LKDDUadgtTh5Q1IGfiMNZAKZQCZAJYBem5OgPbm3IMLEB5hAxBsAGTQ4wdUJcFr7eADtMhE7Dq2oDgAAAABJRU5ErkJggg==", "mc_water": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA8klEQVR4Xu2WwQ7DIAxD2bT//+VNrcSEImzHbWCXvWMbEsekhdb+/JhHUf33kMfK+SwScJkVAkY3JC8Z0aS9VsHICgcslADVHXqv1n1RAiIx8TjxcfpTItgnwxI461gsdIB1euCIY7FTAai4Y3E6Ns4AKt6hdgZSItgQomLjc2pva1oEE1AFauQECaCLLgBdQwKUtWXs2AIKE5D5zTpbNY2Np+ERNBZevhUzB7JdZeM602bQfaAnny1yC1PUhaS02IxdXwG8tLoCjkTuYNqnYYasCHW42XucHcpsnC1AXUYQcJjvTHl2G2iNOwLYD6Yi7x4+w40oNprP74kAAAAASUVORK5CYII=", "mc_lair": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA00lEQVR4Xu2V2w4CMQhEV+P//7JmTTDIMsOl2r70PG4KQ6fAHsdmMbcB/aeJbeW6DxTwE7oF2NufeN9CHuqETtCyM8FFQxyw1bPb2CS62GzcxzH2BCxZFZhLCkCWM2d0DHMBib9jdA8gJAEqMoqjoCfwxKImjXrBvQBzQAKQhVlcYUE7gG5gE7CE7KzrYKYHTpiopXIW9sA0bBOWqm/ypYGmoL3bAeEiWgZzYApeAWgcu7jjJ2TGcHQRtVbxNCr/glFmjPimDnqXf3X+RW/5Itos5wWz6x44xYthGwAAAABJRU5ErkJggg==", "mc_secret": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA10lEQVR4Xu2WwQ7DIAxDWbX//+VVVKJK05jYMG098I6VE5tQaEtZLP7Ma9D/A+rkfkoBMkVQvRmRauzpemQB1FGrehggapSF9VA9oqa+UDXOglz6vZNTgMyVUdceSF82F8AKVfMKE+yisQFGzGtIH1QK4SegYI3RtFJaAGb1lsiQCWE1h+fMBL5CC3BLlhDtc/SsdyQPz5kJWEPV/KT3Bo8cwwpTd2r8BJitQAayOSr46VXMjKvRW3nE8MfIwtxqM3pqVSgEy9QPCbM6BLVllChA3ZrF4rnsyjwqIkmgGY4AAAAASUVORK5CYII=", "mc_camp": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAw0lEQVR4Xu2W0Q6EMAgE1f//Z00fTAjCwlKtaXQetT2XgZBblp+XWQvf38Wd8771LMWWOvUgFQMNWbGE/r3XDVQDWJXS1TeqAW5j2gDWEHqDCZnSgF46cvhoC9MZ8FZu2QJjgNGbPssEiFbuo4vIU6+hW1E1cBuZAKj69k73m7IQBUDDJN9lz12IAkSD55EeSBQgUq8ptYIxcFLWbeEFQNXrtiDd4UCyBoasYu8jSD2aB2jB+l8/kpVtwRB6p7z3/sc4AHD9KCaC6sX9AAAAAElFTkSuQmCC", "mc_plains": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABGUlEQVR4XtWWUQ6DIBBEsen9r9xGI43gDPsAbdOX+KFBZnYZ0JR+zPIl/ZfQ2bTvNqCEjyzPCzpwFDkWFIlvPCYN1CL5vn6+GstXwYyBWiSjxC2jBqhImLFRA0WQ9ptQLKVzXnpDSCtXyCXrMYBSXeHe+XSLLgENHKFYKmKAVk7GnXJyeiBQBw0RcxSaLQNR4Fom6nntXG4JWpNHqKJsocrAjLjDzhm1qiaPJybdWLsL7DrBva3GhXO6z6d7rqBjZQ7IOSBfNOe/C2BXCCktYxjSgdYx7H5IXIdsqldUYJw4AXXorm2IxFfUwPATuqPGYeEMyYAz2i2moAZUteEhQ+jNgGO4G1efhN3kJVA/HWQvD1eumNnz/8sbOJE2NbyObWsAAAAASUVORK5CYII=", "mc_forest": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6UlEQVR4Xu2VwRKCQAxD0fH/fxlnDzCltE1iwfXguznLpiFtcVn+TOZxQf3VaMh6z6YBW3zgf0M6BrJikomOAYuPnjYh9wwgzwMyEL2Jcgc9W7YgKs4Mmi2aaexkM4AuonOaV/CkF5feSF1FtAW+h6oZiDegRssMaalpDVTRq9DfhawF1fqMM6YVlcZpC+QPCAk0miVwFWX/B5sBKq47iBKArtVdr4A9IkDpldtlE0BCEcyd8pnsELWBKewJN40RCi9+yEkr+jNSQElBoi34BnvyMwwc2t5twRBrzciMBA5MN8CCph2d/y5vvEQnMI/PR/EAAAAASUVORK5CYII=", "mc_hills": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAuElEQVR4Xu2USw6AIBBDwXj/K2s0wYxkPmXk42Je4gYwLS2QUrCYDOofZB36D8QGrRqIxwBN4zOIga6CNYgBDsvUNV8+Fa8BDcvcC8tAffrpDeCE0LEHy0ALTTsveAxwKdTi8FuhGUAfH0ncquvGk8CFtENpXMRrgKNZXEsAiZ8KIomwh3SXw4GQhGF6VuCCM4DE34J6G36ZwFTqBHrHXxBriApoAqPiV2uICsrpZN/pCeTlFQTLOQE0cRsxYsYitAAAAABJRU5ErkJggg==", "mc_peaks": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA2UlEQVR4Xu2UwQ7DMAhD22n//8ubOomIMRwMZMqlT+qlaWtjKMdxs5mT1H+p59h3KB7UU3+kYkCn0YYxsFTQwhjwiExd53JNqRqYEZn7IjJgp1//AZ4Qe28QGciQqlyoGPBSsOL0rpgZYJcPEo/a9aGSwAWqEN2HVA14pMVnCTDxa0EmEXdInzgcCiRMwxhAQ7YErwI3KgCbAGxpdwipfT+DaQGTklTIJjKwL8CoAJl2aYZutwXpii1dA7IVIyPwHO3r6INVflq8IoEW2w1I1NVp7nJuT+BmO28iKSA0BZVgowAAAABJRU5ErkJggg==", "mc_river": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAnElEQVR4Xu2W4QqAMAiEXfT+r1wUbNhwciqxFn7Qz9NLnUiUJItxEN2fBVWzgZE8iS+4WdE4YkAUAvS6Iml2IBBHDCLAk6sapAKvMt2AtQXeeRiyXAU8Q6gyvQLTDeQQLteC/70C5I9G20/TahvzoYvMQORGaAargRrMs+sjRlo50MS8fB5NfyUVS8BRz+F+S0hBoVMqcgUlyac4Ae9oIh27iS0UAAAAAElFTkSuQmCC", "mc_marsh": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAzUlEQVR4Xu2VSw6EMAxDAXH/K4OKKColifNDXcDbDZrEjlPKNP0MZn5JfxP63jTXZAOSMMmSaIASL9OKKWcnUBFFWzITcJFloI1fPX1BswJ38xOxnjPAneb6XDMl1+MG1UhVeFLrNTWkabSCvqgXKr/Jxh3sf1ACXCGaWGPqwPsWcALw4umhDLTN0aQt6qmtF5HFhBnJtVU4PQFXQyvoEJoPlZXolNFrGibwOmgFCO8rexE1EOY3EE3Aelk98H7tvDz0ogkMp6wgvIZvswMc+xg85mpQTQAAAABJRU5ErkJggg==", "mc_ruins": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAkUlEQVR4Xu2W4QqAMAiELXr/Vy6IFjGc3YklhR/0Z+h5kysS+TiryP64mZydo6G0HtvA3BbSRoqsoa0fqVGxDHhE6R7NAC2iAGv0BsLCdXCrt4BvARM+ipmqfoDegBXKKN6Y8SNG33otlKMzM8CeEDbBq7B2BuExEEoZqA3UBmoD6Rso0kF/SqM556aHMN1AOhstYBgfbqhaOwAAAABJRU5ErkJggg==", "mc_village": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAw0lEQVR4Xu2XbQuAIAyELfr/f7lIKsz2crcsEHygTzZ3u+aqlDpnTSlfYaZgpJaU3m8OCLAqpt1gBdQJ9orrqikRjAAp+UlYBPLMpIq0OObejCeA3vDAcuuGJQDeRAGK13oACnaA+kIS0CI53Jy1gJbJIRHWMfQalEHdSxPQMrnmRMZy4BcWMgs6ZmEHu3OgBDrnHlEHJIth20uiApoxBAwHhgPoB8lOOYalkcysY+/qD7mGVu1AaJqRvMrh/Qt664MHG1n1IjCllA82AAAAAElFTkSuQmCC", "mc_cave": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA6klEQVR4Xs2XSw6EMAxDmbn/nUFdFEUhP7sR9K2b2OMUyBzHx/wW9E9VS/VCirRgRql35RAqrAk1MgOeuFeHng8NrM64VP93BlkqTtApmelYBjrEJ6kJbaBTvGTCG8Egu6AIbi9pQP76TnEriVsrSuAVtjSAxD+iRN6Uj94zAaTJRNbQ9ewILEHGBG2gDTYB654gd+dmGmCKZQ1dX/kWRAxhRPxxTywDr7KVARkl9UglmN+aKIFOE24vbSBdIAjCHcNKoNNEKD7wRtBhIhWvbD3omo2eL71EvKZVlv6YSFAjobC1p6GUZrw9FzeBKDTYmx+RAAAAAElFTkSuQmCC", "mc_tower": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAy0lEQVR4Xu2WUQ+DIAyEddn//8suGJsUbGl7zt0e/B5BueMoDcvyQGYN9LdjXn8nYw0Zt8Ya1v8dL3IA6QSu4iY9S0DHehV3rZmBqD4quGu9k6ugZsIU6UVINyBH4N3jO+i06AlYneyX8BOgH4HVB9A7n6XrDfQE6AayrXjEa7Hl40MS8MT1AyRN1cAo3nY87npm8ETVgEYLl6MXUAOWIGQCNfA1/saA9+zW6OKyCi2aH2/JrpkRvotdWx8BVEQgsFaL2YpfiOYfTnwApn4cNdnLgBQAAAAASUVORK5CYII=", "mc_road": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAmElEQVR4Xu2W4QqAMAiErfd/56KBYU5xM7cx8IP+Oe+6XRBAsjkXQHncnO6TQWxtgEbvvoZDSdK90KDSk65glPhDtZs74gNaQgjOt84h7zw92Cvei7hf+wqsN/Ig7kQD1N0I8Sp67MPyEqIBq4wRmB0YaUItuHTffDiaj6bUgVklLFhiUWlYOm7yf+A3UgmnkgYygUwgWc4NfukYJn8yKsYAAAAASUVORK5CYII=", "mc_chapel": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA+ElEQVR4Xu2XgQqDMAxE69j//7LDQkvsLs1durkN9kAQpblrmkQs5cfZS6lXmlt65Vk4bWJLGIjEpJhqBkbxQ2wUjAyeUAwg8UbaBJuumbgF7X6qERmQAzpd4erchSJEQZpB+67dU7XA1kCUKQS1hjWAsDukdqu69AovEvOOAGbEy0AkkgHGZPsXufcyFLXlQY9nM6DuGlU+S9dqBpgRu4I7slENwGJ5EU+xlUGkdhEFysClfNzAyhEwbRiSzQBqWbWNKxkDMyHZRMaABfW3xKqBZb7GgJ1Q7RxXv/dovX1WNZHwVVRtewTv/AaM0Frevx87B7z1fzoPNGYvLXcValoAAAAASUVORK5CYII=", "mc_you": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABA0lEQVR4Xs1V0Q4CMQg7jf//y5pdMjMZhZab0z5uQAsMdhw/xu0C/9P4lmKpTpYUgY57hyFmsOQNtC2r1AtofRmbCYwAtdeSvdKCBkYwY/NGZjxmk5U8uoc8agU6vH57ZykqAiIiWQQrAJWwnUd3KVgBcmbsLnikEmNUhH2ArcAI+KLJMS0LsCM5CrFvga5MVoEo254xYwORCbBgMmNsqE0YBUJZyz6oAlIWJNyYngCGvLqKJ79sD0QfTAvW77MvGCYVEdi76CNi9oT7s6pTkC0bJHrZGHZ4RDK5zcYt0WJMHJUWLMXfCNhRfrfl3h6AM/sN9BaUXvBFnJzjG9gpYidXjBcJpio+G2ZxtgAAAABJRU5ErkJggg=="};
 
@@ -1048,6 +1422,7 @@ function dealOrder(place, count) {
   return order;
 }
 function storyFix() {
+  tablesFix();
   if (!t.prompts) t.prompts = { decks: [], places: {}, last: '' };
   if (!t.turns) t.turns = { e: [], round: 1, current: -1, nextSeq: 0 };
   if (!t.map) mapStart(0);
@@ -1374,7 +1749,7 @@ function drawMap() {
 function render() {
   hits = [];
   fill(0, 0, W, H, '#fff');
-  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
+  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, oracles: drawOracles, checkFiles: drawCheckFiles, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
   const im = ctx.getImageData(0, 0, W, H), p = im.data;
   for (let i = 0; i < p.length; i += 4) {
     const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
