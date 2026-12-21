@@ -54,19 +54,61 @@ Everything works offline. Nothing needs an account.
 | --- | --- |
 | **Cards** | A 52-card deck, with or without jokers. Draw, look back at what came up, reshuffle. |
 | **Tarot** | All 78 cards with Pamela Colman Smith's 1909 drawings, upright or reversed, one card or a three-card spread. |
-| **Dice** | Any mix of d4, d6, d8, d10, d12, d20 and d100, rolled together, with the last rolls kept. |
+| **Dice** | Any mix of d4, d6, d8, d10, d12, d20 and d100, rolled together, with the last rolls kept. The TOTAL switch turns the adding-up off and shows each kind of die by itself, for games that set one kind against another. |
 | **Oracle** | Ask a yes/no question at one of five odds, or roll for a spark, a detail, a twist, a person, a place, a clue, danger, chance or a fight. Each result is a readable sentence, and the last 50 are kept in a log. Fantasy and sci-fi draw on the Ironsworn, Delve and Starforged tables (CC BY 4.0); mystery uses tables written for CrossDeck. |
-| **Solo engines** | The oracle's chip also switches to two complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. |
+| **Solo engines** | The chip in the Oracle's corner opens a list of oracles: pick the one to use, and turn off the ones you don't want to see. Two of them are complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. |
+| **My tables** | Roll tables of your own, as one more oracle: plain .txt files in `/tables` on the card, or imported on the web. See [Your own roll tables](#your-own-roll-tables). |
 | **Hit points** | One counter, or two or three for you and your foes, each with its own name (tap it to rename) and its own reset: big −1 and +1, −5 and +5, a starting value and the latest changes. |
 | **Clocks and tracks** | Up to four at once. Clocks of 4, 6 or 8 slices for the things that will happen if you are not quick; Ironsworn-style progress tracks with ranks and a progress roll for vows, journeys and fights. |
 | **Prompts** | Decks of prompts from plain .txt files in `/prompts` on the card: one prompt a line, `##` for a section, `#` for a note. Dealt in order or shuffled, and your place in every deck is kept. An example deck explains the format, and [examples/prompts](examples/prompts) has a ready-made oracle deck to copy or adapt. |
-| **Turns** | An initiative order: highest first, ties in the order added. Raise or lower anyone's initiative or roll a d20 for it, rename them, mark them out; Next turn passes it on and counts the rounds. |
+| **Turns** | An initiative order: highest first, ties in the order added. A card says whose turn it is and who comes next; Next turn passes it on and counts the rounds. Tap a name to set their initiative or roll a d20 for it, rename them, or put them out of the fight. |
 | **Map Crawl** | A dungeon or a stretch of wilds drawn as you explore: tap a dark square next to you to see what is there, a room or a terrain with a line about it. Walls and peaks block the way. |
 
 Each tool is an app of its own in the **Tabletop** folder, so any of them, or the
 whole folder, can be a Home shortcut.
 
 ![The storytelling tools: Prompts, Turns, Map Crawl and named hit points](docs/images/crossdeck/story.png)
+
+#### Your own roll tables
+
+Put plain .txt files in a folder called `tables` on the card, open the Oracle,
+tap the chip in its corner and choose **My tables**. On the web version, use
+IMPORT on the same screen. One file can hold as many tables as you like:
+
+```text
+# A line starting with # is a note, and never shows.
+
+## Weather
+01-40 Clear and still
+41-80 A thin, steady rain
+81-95 Fog. You hear the river before you see it.
+96-00 Roll twice, and both are true
+
+## Who is on the road?
+A tinker with a squeaking cart
+Two sisters who are not speaking
+A soldier walking home without boots
+```
+
+- `##` starts a table and names it. Lines before the first one make a table
+  named after the file.
+- **With numbers in front**, a line covers that number or range, and the die is
+  the highest number in the table. `6 Rain`, `6. Rain` and `01-05 Rain` all
+  work, and 00 is 100.
+- **Without numbers**, every line is as likely as the next.
+- A table numbered 11 to 66 in sixes (11-16, 21-26 and so on) is a **d66**: two
+  six-sided dice, read one after the other.
+- When the words themselves start with a number, put `- ` in front:
+  `- 3 wolves`.
+
+Every roll is on its own, so a result can come up again. It shows the number
+rolled as well as the result, and goes in the Oracle's log with the rest. If a
+file has gaps, overlaps or a line it can't use, the Oracle lists what and where,
+and everything else still rolls. [examples/tables](examples/tables) has a file to
+start from; the same one is written to an empty `/tables` folder.
+
+There is room for 120 tables in 32 files, 64 KB each. Save them as UTF-8 text.
+The device's own fonts have Latin and Cyrillic letters but no Greek.
 
 ### Solo games
 

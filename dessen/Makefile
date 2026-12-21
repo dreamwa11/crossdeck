@@ -7,7 +7,7 @@ FREEINK_SDK ?= $(DESSEN)/../freeink-sdk
 RISCV ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf- || \
                  echo $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-)
 
-APPS = cards hp dice oracle clocks turns prompts mapcrawl tarot
+APPS = cards hp dice oracle clocks turns prompts tables mapcrawl tarot
 # The apps with logic of their own to unit-test, and the oracle's C library.
 UNITS = cards hp dice libc
 SDK = $(DESSEN)/sdk
@@ -58,6 +58,9 @@ build/oracle_tables_file.h build/oracle.dat &: $(TABLETOP)/OracleTables.h tools/
 CXX_SRC_clocks = $(TABLETOP)/TabletopCore.cpp $(TABLETOP)/TabletopOracle.cpp $(TABLETOP)/TabletopEngines.cpp
 CXX_SRC_turns = $(STORY)/TurnsCore.cpp
 CXX_SRC_prompts = $(STORY)/PromptsCore.cpp
+CXX_SRC_tables = $(TABLETOP)/MyTables.cpp
+# What fits beside the code in 64 KB; CrossDeck keeps 120 tables and 30 rolls.
+DEFS_tables = -DMYTABLES_TABLES=100 -DMYTABLES_ROLLS=16
 CXX_SRC_mapcrawl = $(STORY)/MapCrawlCore.cpp
 # Tarot's 78 drawings are a megabyte: they live in build/tarot.dat, beside the
 # app on the card (see tools/gen_tarot_file.py).
@@ -70,7 +73,7 @@ CXXFLAGS_APP = $(APPFLAGS) -isystem apps/include -std=c++20 -fno-exceptions -fno
                -fno-use-cxa-atexit -ffunction-sections -fdata-sections
 
 define CXX_APP
-build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(EXTRA_$(1)) $(wildcard apps/oracle_text.h) $(wildcard $(TABLETOP)/*.h) $(wildcard $(STORY)/*.h) \
+build/$(1).bin: apps/$(1).cpp apps/ui.h apps/folder.h $(CXX_SRC_$(1)) $(EXTRA_$(1)) $(wildcard apps/oracle_text.h) $(wildcard $(TABLETOP)/*.h) $(wildcard $(STORY)/*.h) \
                 $(wildcard apps/include/*) apps/libc/dsn_libc.c $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
 	@mkdir -p build/obj/$(1)
 	$(RISCV)gcc $(CXXFLAGS_APP) $(DEFS_$(1)) -c apps/$(1).cpp -o build/obj/$(1)/app.o
@@ -83,7 +86,7 @@ build/$(1).bin: apps/$(1).cpp apps/ui.h $(CXX_SRC_$(1)) $(EXTRA_$(1)) $(wildcard
 	@echo "$$@: $$$$(wc -c < $$@) bytes"
 endef
 comma = ,
-CXX_APPS = oracle clocks turns prompts mapcrawl tarot
+CXX_APPS = oracle clocks turns prompts tables mapcrawl tarot
 $(foreach a,$(CXX_APPS),$(eval $(call CXX_APP,$(a))))
 
 build/test_libc: tests/test_libc.cpp apps/libc/dsn_libc.c

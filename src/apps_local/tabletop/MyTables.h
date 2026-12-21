@@ -24,10 +24,18 @@
 
 #include <cstdint>
 
+// How much is kept in memory. The Dessen app, in 64 KB, asks for less.
+#ifndef MYTABLES_TABLES
+#define MYTABLES_TABLES 120
+#endif
+#ifndef MYTABLES_ROLLS
+#define MYTABLES_ROLLS 30
+#endif
+
 namespace mytables {
 
 constexpr int kMaxFiles = 32;
-constexpr int kMaxTables = 120;
+constexpr int kMaxTables = MYTABLES_TABLES;
 constexpr uint32_t kFileBytes = 64 * 1024;  // the most of a file that is read
 constexpr int kFileNameBytes = 64;
 constexpr int kNameBytes = 48;
@@ -172,7 +180,7 @@ void brief(const Roll& r, char* out, int size);
 
 // The rolls kept, newest last. They sit among the built-in oracles' readings
 // by `newer`: how many of those came after.
-constexpr int kLog = 30;
+constexpr int kLog = MYTABLES_ROLLS;
 struct Log {
   Roll roll[kLog];
   uint8_t len = 0;

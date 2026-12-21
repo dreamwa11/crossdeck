@@ -52,7 +52,7 @@ int main() {
     r ^= r << 13, r ^= r >> 17, r ^= r << 5;
     return static_cast<int>(r % static_cast<uint32_t>(n));
   };
-  bool all_same = same(d, t);
+  bool all_same = same(d, t), grouped_same = true;
   for (int step = 0; step < 20000 && all_same; ++step) {
     switch (rnd(5)) {
       case 0:
@@ -79,8 +79,22 @@ int main() {
         }
     }
     all_same = same(d, t);
+    char mine[80], theirs[80];
+    dice_grouped(&d, mine, sizeof mine);
+    tabletop::grouped(t.dice, theirs, sizeof theirs);
+    grouped_same = grouped_same && (!d.rolled || std::strcmp(mine, theirs) == 0);
   }
+  CHECK(grouped_same, "and read the same by kind");
   CHECK(all_same, "20000 mixed operations roll the same faces and keep the same totals");
+
+  // The rolls before, by kind: six of them, and nothing odd read back.
+  static dice_apart a;
+  dice_start(&d, 5);
+  for (int i = 0; i < 20; ++i) dice_add(&d, 6);
+  for (int i = 0; i < 9; ++i) dice_keep(&a, &d), dice_roll(&d);
+  CHECK(a.len == DICE_HISTORY && dice_apart_ok(&a), "six earlier rolls by kind");
+  std::memset(a.past[2], '9', sizeof a.past[2]);
+  CHECK(!dice_apart_ok(&a), "a text without an end is refused");
 
   // The pool's own rules.
   dice_start(&d, 5);

@@ -195,6 +195,19 @@ dice() {
     out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');t$(centre "$out" 'style=prominent \| Roll');")
     check "$size: a second roll shows the first under it" has "$(frame "$out")" "^text .*Earlier: [0-9]+$"
 
+    # The total off: the dice by kind, and the rolls before the same way.
+    local sw rolled
+    sw=$(centre "$out" 'button \| Total On')
+    f=$(frame "$(run "$size" touch "t$sw;")")
+    check "$size: Total Off shows each kind by itself" has "$f" "^describe .* dice \| [1-6] \| [0-9]+$"
+    check "$size: and no total" bash -c "! grep -q 'total |' <<< \"\$1\"" _ "$f"
+    rolled=$(last ' dice \| ' <<< "$f" | sed 's/.* dice | //')
+    out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');")
+    check "$size: it stays off" has "$(frame "$out")" "button \| Total Off$"
+    check "$size: the roll before reads by kind too" bash -c "grep -qF 'Earlier: $rolled' <<< \"\$1\"" _ "$(frame "$out")"
+    out=$(run "$size" touch "t$sw;")
+    check "$size: Total On adds them up again" has "$(frame "$out")" "total \| [0-9]+$"
+
     # Clear, and an empty pool's Roll does nothing.
     out=$(run "$size" touch "t$(centre "$out" 'button \| Clear');")
     check "$size: Clear empties the pool" has "$(frame "$out")" "^text .*Pick Some Dice$"
@@ -264,11 +277,14 @@ oracle() {
     out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Log');t$(centre "$out" 'button \| Back');")
     check "$size: its back arrow comes back to the oracle" has "$(frame "$out")" "button \| Open the Log"
 
-    # Genres: tap through all five; the engines' keys follow.
-    local genre
+    # Genres: pick each of the others in turn; the engines' keys follow.
+    local genre pick full
     for want in Sci-Fi Mystery "One Page" Recluse Fantasy; do
       genre=$(centre "$out" 'button \| Genre ')
-      out=$(run "$size" touch "t$genre;")
+      full=$want
+      [ "$want" = "One Page" ] && full="One Page Solo Engine"
+      pick=$(centre "$(frame "$(run "$size" touch "t$genre;")")" "button .*\| Use $full")
+      out=$(run "$size" touch "t$genre;t$pick;")
       check "$size: the genre turns to $want" has "$(frame "$out")" "button \| Genre $want$"
       case $want in
         "One Page")
@@ -290,11 +306,36 @@ oracle() {
       esac
     done
 
+    # Off takes one out: the next that shows is in use, picking a hidden one
+    # brings it back, and the last one stays.
+    local keys="" name
+    genre=$(centre "$out" 'button \| Genre ')
+    out=$(frame "$(run "$size" touch "t$genre;")")
+    check "$size: all five are listed" test "$(grep -c '| Use ' <<< "$out")" -eq 5
+    check "$size: with the one in use marked" has "$out" "button state=selected \| Use Fantasy$"
+    check "$size: every row over the Done key" bash -c "! grep '| Use ' <<< \"\$1\" | sed -E 's/^describe [0-9]+,([0-9]+) [0-9]+x([0-9]+).*/\\1 \\2/' |
+      awk -v H=$(centre "$out" 'button style=prominent \| Done' | cut -d, -f2) '{ if (\$1 + \$2 > H) bad = 1 } END { exit !bad }'" _ "$out"
+    for name in Fantasy Sci-Fi "One Page Solo Engine"; do keys="${keys}t$(centre "$out" "button .*\| Hide $name");"; done
+    f=$(frame "$(run "$size" touch "t$genre;$keys")")
+    check "$size: hiding the one in use moves on" has "$f" "button state=selected \| Use Mystery$"
+    check "$size: and it can be shown again" has "$f" "button \| Show Fantasy$"
+    out=$(run "$size" touch "")
+    check "$size: which are hidden is saved" has "$out" "button \| Genre Mystery$"
+    out=$(frame "$(run "$size" touch "t$(centre "$out" 'button \| Genre ');")")
+    keys="t$(centre "$out" 'button .*\| Hide Mystery');t$(centre "$out" 'button .*\| Hide Recluse');"
+    genre=$(centre "$(run "$size" touch "")" 'button \| Genre ')
+    f=$(frame "$(run "$size" touch "t$genre;$keys")")
+    check "$size: the last one stays on" has "$f" "\| Hide Recluse$"
+    genre=$(centre "$(run "$size" touch "")" 'button \| Genre ')
+    f=$(frame "$(run "$size" touch "t$genre;t$(centre "$f" '\| Use Sci-Fi');")")
+    check "$size: picking a hidden one brings it back" has "$f" "button \| Genre Sci-Fi$"
+
     # Again repeats the last question in its own genre, whatever the genre now.
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/oracle.dat" "$FS/app/"
     out=$(run "$size" touch "")
     out=$(run "$size" touch "t$(centre "$out" 'button \| Ask Almost certain');t$(centre "$out" 'button \| Genre ')")
-    out=$(run "$size" touch "t$(centre "$out" 'button style=prominent \| Ask Again');")
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Genre ');t$(centre "$(frame "$out")" '\| Use Sci-Fi');")
+    out=$(run "$size" touch "t$(centre "$(frame "$out")" 'button style=prominent \| Ask Again');")
     check "$size: Again in Sci-Fi asks Fantasy's Sure again" has "$(frame "$out")" "reading .*meta=Almost%20certain,%20rolled"
     check "$size: and the genre stays Sci-Fi" has "$(frame "$out")" "button \| Genre Sci-Fi"
 
@@ -485,6 +526,85 @@ turns() {
     check "$size: and no Add then" bash -c "! grep -q 'Add Someone' <<< \"\$1\"" _ "$f"
     check "$size: every row on the screen" bash -c "! grep -E 'initiative=' <<< \"\$1\" | sed -E 's/^describe [0-9]+,([0-9]+) [0-9]+x([0-9]+).*/\1 \2/' |
       awk -v H=${size#*x} '{ if (\$1 + \$2 > H) bad = 1 } END { exit !bad }'" _ "$f"
+  done
+
+  for board in buttons touch both; do
+    printf 'b' | DESSEN_BOARD=$board DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+    check "Back leaves on a $board board" test $? -eq 0
+  done
+}
+
+tables() {
+  for size in 480x800 528x792 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    local out f key
+    # No /tables on the card: the app's own folder, with the example.
+    out=$(run "$size" touch "")
+    check "$size: the example when there is none" has "$out" "button die=d100 \| Weather on the road$"
+    check "$size: written where the app reads" test -s "$FS/app/Example tables.txt"
+    check "$size: with nothing wrong in it" bash -c "! grep -q 'to check' <<< \"\$1\"" _ "$out"
+    check "$size: nothing rolled yet" has "$out" "roll \| none"
+    check "$size: Again waits for a roll" has "$out" "button style=prominent state=disabled \| Roll Again$"
+    out=$(run "$size" buttons "c")
+    f=$(frame "$out")
+    check "$size: Confirm rolls on the first table" has "$f" "roll title=.* meta=Rolled%20[0-9]+%20on%20d100.* \| Weather on the road$"
+    check "$size: and marks it" has "$f" "state=selected die=d100 \| Weather on the road$"
+    local was
+    was=$(last ' roll ' <<< "$f")
+    out=$(run "$size" touch "")
+    check "$size: the roll is saved, and the table" test "$(last ' roll ' <<< "$out")" = "$was"
+    out=$(run "$size" buttons "c")
+    check "$size: Again rolls on it again" has "$(frame "$out")" "roll .*\| Weather on the road$"
+
+    # /tables on the card: its files, A to Z, and no example written there.
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" "$FS/tables"
+    printf '## Weather\n1-50 Rain. It will not stop.\n40-60 Fog\nWet cat\n70 Sun\n## Names\n11-36 K\xc3\xa5re\n41-66 Mira\n' > "$FS/tables/zebra.txt"
+    printf 'Only this\n' > "$FS/tables/Apple.txt"
+    out=$(run "$size" touch "")
+    check "$size: tables from /tables" test "$(grep -c 'button .*die=' <<< "$out")" -eq 3
+    check "$size: a file without a heading is one table" has "$out" "button die=d1 \| Apple$"
+    check "$size: 11 to 66 is a d66" has "$out" "button die=d66 \| Names$"
+    check "$size: no example written to /tables" test ! -e "$FS/tables/Example tables.txt"
+    out=$(run "$size" touch "t$(centre "$out" 'button .*\| Names$');")
+    check "$size: a d66 rolls two sixes" has "$(frame "$out")" "roll title=(K|M)[^ ]* meta=Rolled%20[1-6][1-6]%20on%20d66"
+    # What is wrong, and where; Back returns to the tables.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| 3 things to check');")
+    f=$(frame "$out")
+    check "$size: an overlap names both lines" has "$f" "entry says=\"40-60%20Fog\"%20overlaps%20line%202.* \| zebra.txt, line 3$"
+    check "$size: a line without its number" has "$f" "\| zebra.txt, line 4$"
+    check "$size: numbers nobody has" has "$f" "entry says=Nothing%20for%2061%20to%2069.* \| zebra.txt, Weather$"
+    out=$(run "$size" touch "t$(centre "$(run "$size" touch "")" 'button \| 3 things to check');b")
+    check "$size: Back from it returns to the tables" has "$(frame "$out")" "button .*\| Names$"
+
+    # The log, newest first, and clearing it.
+    key=$(centre "$out" 'button .*\| Apple$')
+    out=$(run "$size" touch "t$key;t$key;")
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Log');")
+    f=$(frame "$out")
+    check "$size: the log has every roll" test "$(grep -cE '^describe .* entry( says=.*)? \|' <<< "$f")" -eq 3
+    check "$size: newest first" has "$(grep ' entry ' <<< "$f" | head -1)" "\| Apple: Only this$"
+    out=$(run "$size" touch "t$(centre "$(run "$size" touch "")" 'button \| Open the Log');t$(centre "$f" 'button \| Clear the Log');")
+    check "$size: Clear empties it" has "$(frame "$out")" "^text .*Nothing rolled yet\.$"
+
+    # Many tables: pages, opening on the one with the table rolled last.
+    for i in $(seq 1 60); do printf '## Table %d\na\nb\n' "$i"; done > "$FS/tables/many.txt"
+    out=$(run "$size" touch "")
+    check "$size: a long list has pages" has "$out" "button \| Next Page$"
+    check "$size: every row over the line" bash -c "! grep 'die=' <<< \"\$1\" | sed -E 's/^describe [0-9]+,([0-9]+) [0-9]+x([0-9]+).*/\\1 \\2/' |
+      awk -v H=$(centre "$out" 'button .*\| Roll Again' | cut -d, -f2) '{ if (\$1 + \$2 > H) bad = 1 } END { exit !bad }'" _ "$out"
+    key=$(centre "$out" 'button \| Next Page')
+    f=$(frame "$(run "$size" touch "t$key;t$key;")")
+    check "$size: Next Page turns twice" has "$f" "^text .* Page 3/"
+    local far
+    far=$(last 'button .*die=' <<< "$f" | sed 's/.*| //')
+    run "$size" touch "t$key;t$key;t$(centre "$f" "button .*\| $far\$");" > /dev/null
+    out=$(run "$size" touch "")
+    check "$size: it opens on the page of $far, rolled last" has "$out" "state=selected die=d[0-9]+ \| $far$"
+
+    rm "$FS/tables/zebra.txt" "$FS/app/rolls.txt"
+    printf '\xff\xfea\x00' > "$FS/tables/wide.txt"
+    out=$(run "$size" touch "")
+    check "$size: a file that is not text is only a line to check" has "$out" "button \| 1 thing to check$"
   done
 
   for board in buttons touch both; do

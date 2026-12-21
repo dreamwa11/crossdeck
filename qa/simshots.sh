@@ -27,13 +27,16 @@ shot() {
 shot tabtab "" "" "3000:TAP:240,770;5000:TAP:265,155;8000:QUIT" "7500:tabletop-tab.bmp"
 shot prompts "" "PROMPTS" "3000:TAP:240,150;5000:TAP:240,400;7000:TAP:240,400;9000:BACK;11000:QUIT" \
   "2800:prompts-1.bmp;4800:prompts-2.bmp;8800:prompts-3.bmp;10800:prompts-4.bmp"
-shot turns turns "TURNS" "3000:TAP:240,250;5000:QUIT" "2800:turns-1.bmp;4800:turns-2.bmp"
+shot turns turns "TURNS" "3000:TAP:240,380;5000:QUIT" "2800:turns-1.bmp;4800:turns-2.bmp"
 shot turnsnew "" "TURNS" "3000:QUIT" "2800:turns-empty.bmp"
 shot map "" "MAP CRAWL" "3000:UP;3600:UP;4200:RIGHT;4800:UP;5400:LEFT;6000:LEFT;6600:UP;7200:UP;8400:QUIT" \
   "2800:map-1.bmp;8200:map-2.bmp"
 shot hp hp "HIT POINTS" "3000:TAP:175,125;5000:QUIT" "2800:hp-1.bmp;4800:hp-2.bmp"
 shot hpone "" "HIT POINTS" "3000:TAP:240,125;5000:QUIT" "2800:hp-one.bmp;4800:hp-one-kb.bmp"
-shot turnsel turns "TURNS" "3000:TAP:240,260;4500:TAP:440,680;6000:QUIT" "4300:turns-sel.bmp;5800:turns-kb.bmp"
+shot turnsadd turns "TURNS" "3000:TAP:80,680;5000:QUIT" "4800:turns-kb.bmp"
+shot mytables tables "ORACLE" "3000:TAP:240,390;5000:TAP:240,305;7000:BACK;9000:TAP:400,38;11000:QUIT" \
+  "2800:mytables-1.bmp;4800:mytables-2.bmp;6800:mytables-3.bmp;10800:mytables-4.bmp"
+shot dice "" "DICE" "3000:TAP:400,38;4000:TAP:240,140;5000:TAP:240,140;6000:TAP:350,758;8000:QUIT" "7800:dice-apart.bmp"
 
 python3 - "$OUT" <<'PY'
 import pathlib, sys

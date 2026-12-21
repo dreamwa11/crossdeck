@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "folder.h"
 #include "ui.h"
 // clang-format off
 #include "../../src/apps_local/story/PromptsCore.h"
@@ -27,15 +28,10 @@ enum Kind : uint8_t { T_DECK, T_PAGE, T_PREV, T_NEXT, T_SHUFFLE, T_RESTART, T_CA
 // its code in Dessen's 64 KB (CrossDeck reads 48 KB). Longer files are cut at
 // the last whole line.
 constexpr int kTextBytes = 20 * 1024;
-constexpr int kMaxFiles = prompts::kMaxDecks;
-
-char dir[160];  // the deck folder, no trailing slash
-int dir_len;
-char app_dir[160];
-int app_len;
-
-char files[kMaxFiles][prompts::kNameBytes];
-int nfiles;
+static_assert(folder::MAX_FILES == prompts::kMaxDecks && folder::NAME_BYTES == prompts::kNameBytes);
+using folder::files;
+using folder::nfiles;
+using folder::shown;
 int list_page;
 
 prompts::Places places;
@@ -48,69 +44,6 @@ bool cut;  // the open deck's file was longer than kTextBytes
 
 // ---- files ------------------------------------------------------------------------
 
-int path_of(const char* folder, int folder_len, const char* name, char* out, int size) {
-  return std::snprintf(out, size, "%.*s/%s", folder_len, folder, name);
-}
-
-bool ends_txt(const char* s, int n) {
-  if (n < 5) return false;
-  const char* e = s + n - 4;
-  return e[0] == '.' && (e[1] | 0x20) == 't' && (e[2] | 0x20) == 'x' && (e[3] | 0x20) == 't';
-}
-
-int casecmp(const char* a, const char* b) {
-  for (;; ++a, ++b) {
-    const int ca = std::tolower(static_cast<unsigned char>(*a)), cb = std::tolower(static_cast<unsigned char>(*b));
-    if (ca != cb || !ca) return ca - cb;
-  }
-}
-
-// The .txt files of `folder`, A to Z. False when the folder cannot be read.
-bool list(const char* folder, int folder_len) {
-  static char names[4096];
-  const int got = dsn_fs_list(folder, folder_len, names, sizeof names - 1);
-  if (got < 0) return false;
-  names[got] = 0;
-  nfiles = 0;
-  for (char* line = names; *line && nfiles < kMaxFiles;) {
-    char* nl = std::strchr(line, '\n');
-    const int n = nl ? static_cast<int>(nl - line) : static_cast<int>(std::strlen(line));
-    if (n > 0 && line[0] != '.' && line[n - 1] != '/' && n < prompts::kNameBytes && ends_txt(line, n)) {
-      std::memcpy(files[nfiles], line, n);
-      files[nfiles][n] = 0;
-      ++nfiles;
-    }
-    if (!nl) break;
-    line = nl + 1;
-  }
-  for (int i = 1; i < nfiles; ++i)
-    for (int j = i; j > 0 && casecmp(files[j - 1], files[j]) > 0; --j) {
-      char t[prompts::kNameBytes];
-      std::memcpy(t, files[j], sizeof t);
-      std::memcpy(files[j], files[j - 1], sizeof t);
-      std::memcpy(files[j - 1], t, sizeof t);
-    }
-  return true;
-}
-
-// /prompts if the card has it, else the app's own folder; the example deck
-// when the folder has none.
-void scan() {
-  if (list("/prompts", 8)) {
-    std::memcpy(dir, "/prompts", 9);
-    dir_len = 8;
-  } else {
-    std::memcpy(dir, app_dir, app_len + 1);
-    dir_len = app_len;
-    list(dir, dir_len);
-  }
-  if (nfiles) return;
-  char path[256];
-  const int n = path_of(dir, dir_len, prompts::kExampleName, path, sizeof path);
-  dsn_fs_write(path, n, prompts::kExampleDeck, static_cast<int>(std::strlen(prompts::kExampleDeck)));
-  list(dir, dir_len);
-}
-
 char places_path[200];
 int places_len;
 char places_buf[prompts::kMaxDecks * (prompts::kNameBytes + 32) + prompts::kNameBytes + 16];
@@ -122,29 +55,17 @@ void save_places() {
 }
 
 void load_places() {
-  app_len = dsn_fs_app_dir(app_dir, sizeof app_dir - 1);
-  if (app_len <= 0) {
-    app_len = 0;
-    return;
-  }
-  app_dir[app_len] = 0;
-  places_len = std::snprintf(places_path, sizeof places_path, "%s/places.cfg", app_dir);
+  if (!folder::find_app_dir()) return;
+  places_len = std::snprintf(places_path, sizeof places_path, "%s/places.cfg", folder::app_dir);
   const int got = dsn_fs_read(places_path, places_len, places_buf, sizeof places_buf - 1);
   if (got <= 0) return;
   places_buf[got] = 0;
   prompts::parsePlaces(places_buf, places);
 }
 
-// "Getting started.txt" reads "Getting started".
-void shown(const char* file, char* out, int size) {
-  int n = static_cast<int>(std::strlen(file));
-  if (ends_txt(file, n)) n -= 4;
-  std::snprintf(out, size, "%.*s", n, file);
-}
-
 bool open_deck(const char* name) {
   char path[256];
-  const int pn = path_of(dir, dir_len, name, path, sizeof path);
+  const int pn = folder::path_of(name, path, sizeof path);
   const int got = dsn_fs_read_at(path, pn, 0, text, kTextBytes + 1);
   if (got < 0) return false;
   cut = got > kTextBytes;
@@ -182,7 +103,7 @@ void paint_list() {
   ui::bar("Prompts");
   const int left = ui::GUTTER, width = ui::w - 2 * ui::GUTTER;
   const int top = ui::content_top();
-  const char* hint = dir_len == 8 && !std::strncmp(dir, "/prompts", 8)
+  const char* hint = folder::on_card
                          ? "Decks are .txt files in /prompts: one prompt a line, ## for a section, # for a note."
                          : "Decks are .txt files in this app's folder: one prompt a line, ## for a section, # for a "
                            "note.";
@@ -397,7 +318,7 @@ void press(const ui::Target& t) {
 int main() {
   ui::init();
   load_places();
-  scan();
+  folder::scan("/prompts", prompts::kExampleName, prompts::kExampleDeck);
   ui::Screen screen = {paint, start, confirm, "Exit"};
   ui::frame(screen);
   for (;;) {

@@ -1,7 +1,8 @@
 // Oracle: ask a yes-or-no question at the odds you think it has, or roll on a
 // table for a spark, a person, a place or a twist. CrossDeck's Tabletop
 // Oracle, with all five of its genres: Fantasy, Sci-Fi and Mystery on the
-// Ironsworn tables, the One Page Solo Engine, and Recluse. The tables and the
+// Ironsworn tables, the One Page Solo Engine, and Recluse; its first key
+// chooses among them, and which of them show at all. The tables and the
 // rules are CrossDeck's own source, compiled in unchanged.
 //
 // Touch: tap. Buttons: Prev/Next move between the controls, Confirm presses,
@@ -35,7 +36,7 @@ constexpr int MAX_TARGETS = 40;
 constexpr int SAVE_MAX = 3200;
 constexpr int MAX_LINES = 24;
 
-enum Kind : uint8_t { T_GENRE, T_ASK, T_ROLL, T_LOG, T_AGAIN, T_BACK, T_CLEAR, T_PAGE };
+enum Kind : uint8_t { T_GENRE, T_ASK, T_ROLL, T_LOG, T_AGAIN, T_BACK, T_CLEAR, T_PAGE, T_PICK, T_SHOW };
 
 struct Target {
   int16_t x, y, w, h;
@@ -50,6 +51,8 @@ constexpr int kTableCount = sizeof kTables / sizeof kTables[0];
 tt::Oracle oracle;
 tt::Rng rng;
 bool on_log;
+bool on_pick;    // choosing the oracle
+uint8_t hidden;  // a bit for each genre taken out of the oracle
 int log_page;
 
 int w, h, hint_h, has_buttons;
@@ -228,6 +231,47 @@ void section(int x, int y, int bw, const char* label) {
 
 constexpr char kMagic[] = "DSN-ORACLE 1";
 
+// Which oracles are hidden, by name, in a file of its own beside the save:
+// "hidden scifi recluse".
+constexpr const char* kWord[tt::kGenres] = {"fantasy", "scifi", "mystery", "onepage", "recluse"};
+char hidden_path[160];
+int hidden_len;
+
+void save_hidden() {
+  if (!hidden_len) return;
+  char out[64];
+  int n = std::snprintf(out, sizeof out, "hidden");
+  for (int i = 0; i < tt::kGenres; ++i)
+    if (hidden >> i & 1) n += std::snprintf(out + n, sizeof out - n, " %s", kWord[i]);
+  dsn_fs_write(hidden_path, hidden_len, out, n);
+}
+
+// The one in use may have been hidden: the next that shows, then.
+void use_visible() {
+  int g = static_cast<int>(oracle.genre);
+  while (hidden >> g & 1) g = (g + 1) % tt::kGenres;
+  oracle.genre = static_cast<tt::Genre>(g);
+}
+
+bool holds(const char* text, const char* word) {
+  const size_t n = std::strlen(word);
+  for (; *text; ++text)
+    if (!std::strncmp(text, word, n)) return true;
+  return false;
+}
+
+void load_hidden(const char* folder, int folder_len) {
+  hidden_len = std::snprintf(hidden_path, sizeof hidden_path, "%.*s/oracles.txt", folder_len, folder);
+  if (hidden_len >= static_cast<int>(sizeof hidden_path)) hidden_len = 0;
+  char in[64];
+  const int got = hidden_len ? dsn_fs_read(hidden_path, hidden_len, in, sizeof in - 1) : 0;
+  if (got <= 0) return;
+  in[got] = 0;
+  for (int i = 0; i < tt::kGenres; ++i)
+    if (holds(in, kWord[i])) hidden = static_cast<uint8_t>(hidden | 1 << i);
+  if (hidden == (1 << tt::kGenres) - 1) hidden = 0;
+}
+
 void save() {
   if (!save_len) return;
   int n = std::snprintf(save_buf, sizeof save_buf, "%s %u\n", kMagic, static_cast<unsigned>(rng.s));
@@ -263,7 +307,11 @@ void load_or_start() {
     dat_len = n + 11;
     std::memcpy(save_path + n, "/oracle.txt", 12);
     save_len = n + 11;
-    if (load()) return;
+    load_hidden(save_path, n);
+    if (load()) {
+      use_visible();
+      return;
+    }
   }
   rng.seed(dsn_random());
   save();
@@ -585,12 +633,54 @@ void draw_log() {
     capsule((w - pw) / 2, line_y, pw, bar_h, "Done", T_BACK, 1, true, true);
 }
 
+// ---- which oracle -----------------------------------------------------------------
+
+void draw_pick() {
+  static constexpr const char* kAbout[tt::kGenres][2] = {{"Fantasy", "Ironsworn and Delve"},
+                                                         {"Sci-Fi", "Starforged"},
+                                                         {"Mystery", "Small-town mystery"},
+                                                         {"One Page Solo Engine", "A whole GM on one page"},
+                                                         {"Recluse", "White die against black die"}};
+  bar("Oracles", nullptr, true);
+  const int left = GUTTER, width = w - 2 * GUTTER, top = 8 + bar_h + GAP + GUTTER;
+  const int line_y = h - hint_h - GUTTER - bar_h;
+  const char* note = "Pick a name to use it. Off takes it out of the oracle; its log stays.";
+  const int note_h = lines_for(note, DSN_FONT_SMALL, 0, width) * lh_small;
+  const int best = lh_body + lh_small + 20;
+  int rh = (line_y - GUTTER - note_h - GAP - top) / tt::kGenres - GAP;
+  if (rh > best) rh = best;
+  const bool two = rh >= lh_body + lh_small + 4;
+  const int kw = capsule_w("Off") + GUTTER, nw = width - kw - GAP;
+  int y = top;
+  for (int i = 0; i < tt::kGenres; ++i, y += rh + GAP) {
+    const bool now = i == static_cast<int>(oracle.genre), on = !(hidden >> i & 1);
+    add_target(left, y, nw, rh, T_PICK, i);
+    dsn_fill_round(left, y, nw, rh, DSN_WHITE, 10, DSN_CORNERS_ALL);
+    dsn_stroke(left, y, nw, rh, DSN_BLACK, now ? 4 : 2, 10, DSN_CORNERS_ALL);
+    const int ty = y + (rh - lh_body - (two ? lh_small : 0)) / 2;
+    text(left + GUTTER, ty, nw - 2 * GUTTER, lh_body, kAbout[i][0], DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
+    if (two)
+      text(left + GUTTER, ty + lh_body, nw - 2 * GUTTER, lh_small, kAbout[i][1], DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+    ring_if_focused(10);
+    char say[64];
+    std::snprintf(say, sizeof say, "button\nUse %s%s", kAbout[i][0], now ? "\nstate=selected" : "");
+    describe(left, y, nw, rh, say);
+    std::snprintf(say, sizeof say, on ? "Hide %s" : "Show %s", kAbout[i][0]);
+    key(left + nw + GAP, y, kw, rh, on ? "On" : "Off", nullptr, T_SHOW, i, on, say);
+  }
+  paragraph(left, y + GAP, width, note, DSN_FONT_SMALL, 0, 3);
+  const int pw = width > 360 ? 360 : width;
+  capsule((w - pw) / 2, line_y, pw, bar_h, "Done", T_BACK, 1, true, true);
+}
+
 // ---- events ----------------------------------------------------------------------
 
 void draw_screen() {
   dsn_clear();
   ntargets = 0;
-  if (on_log)
+  if (on_pick)
+    draw_pick();
+  else if (on_log)
     draw_log();
   else
     draw_oracle();
@@ -599,6 +689,8 @@ void draw_screen() {
 void draw() {
   if (focus >= 0 && focus < ntargets) {
     want_kind = targets[focus].kind, want_index = targets[focus].index;
+  } else if (on_pick) {
+    want_kind = T_PICK, want_index = static_cast<int>(oracle.genre);
   } else if (on_log) {
     want_kind = T_PAGE, want_index = 0;
   } else {
@@ -618,9 +710,10 @@ void draw() {
     focus = -1;
     draw_screen();
   }
-  static const char* const kSay[] = {"Genre", "Ask", "Roll", "Log", "Again", "Back", "Clear", "Next"};
+  static const char* const kSay[] = {"Choose", "Ask", "Roll", "Log",  "Again",
+                                     "Back",   "Clear", "Next", "Use", "Change"};
   char hints[48];
-  std::snprintf(hints, sizeof hints, "%s\n%s\nPrevious\nNext", on_log ? "Back" : "Exit",
+  std::snprintf(hints, sizeof hints, "%s\n%s\nPrevious\nNext", on_log || on_pick ? "Back" : "Exit",
                 ntargets && focus >= 0 ? kSay[targets[focus].kind] : "");
   dsn_button_hints(hints, static_cast<int>(std::strlen(hints)));
   dsn_refresh();
@@ -650,8 +743,23 @@ void again() {
 bool press(const Target& t) {
   switch (t.kind) {
     case T_GENRE:
-      oracle.genre = static_cast<tt::Genre>((static_cast<int>(oracle.genre) + 1) % tt::kGenres);
+      on_pick = true, focus = -1;
+      return true;
+    case T_PICK:
+      hidden = static_cast<uint8_t>(hidden & ~(1 << t.index));
+      oracle.genre = static_cast<tt::Genre>(t.index);
+      on_pick = false, focus = -1;
+      save_hidden();
       break;
+    case T_SHOW: {
+      // The last one showing stays.
+      const uint8_t next = static_cast<uint8_t>(hidden ^ 1 << t.index);
+      if (next == (1 << tt::kGenres) - 1) return true;
+      hidden = next;
+      use_visible();
+      save_hidden();
+      break;
+    }
     case T_ASK:
       if (onepage())
         tt::consultOpse(oracle, rng, t.index == tt::kOpseOdds ? tt::Opse::How : tt::Opse::Ask, t.index);
@@ -673,7 +781,7 @@ bool press(const Target& t) {
       on_log = true, log_page = 0, focus = -1;
       return true;
     case T_BACK:
-      on_log = false, focus = -1;
+      on_log = on_pick = false, focus = -1;
       return true;
     case T_CLEAR:
       oracle.len = 0, log_page = 0, focus = -1;
@@ -735,8 +843,8 @@ int main() {
   for (;;) {
     const int e = dsn_wait_event(), type = DSN_EV_TYPE(e);
     if (type == DSN_EV_BACK) {
-      if (!on_log) return 0;
-      on_log = false, focus = -1;
+      if (!on_log && !on_pick) return 0;
+      on_log = on_pick = false, focus = -1;
     } else if (type == DSN_EV_PREV && ntargets) {
       focus = (focus + ntargets - 1) % ntargets;
     } else if (type == DSN_EV_NEXT && ntargets) {

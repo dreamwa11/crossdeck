@@ -130,6 +130,63 @@ static inline int dice_formula(const dice_pool* d, char* out, int size) {
   return n;
 }
 
+// The values by kind, smallest die first: "4 | 3 8" for a d6 and two d10s, as
+// CrossDeck writes them. Returns the length.
+static inline int dice_grouped(const dice_pool* d, char* out, int size) {
+  int n = 0;
+  if (size <= 0) return 0;
+  for (int k = 0; k < DICE_KINDS; ++k) {
+    int first = 1;
+    for (int i = 0; i < d->count; ++i) {
+      if (d->pick[i] != k) continue;
+      char part[8];
+      int p = 0;
+      const int v = d->value[i];
+      if (n && first) part[p++] = ' ', part[p++] = '|';
+      if (n) part[p++] = ' ';
+      if (v >= 100) part[p++] = (char)('0' + v / 100);
+      if (v >= 10) part[p++] = (char)('0' + v / 10 % 10);
+      part[p++] = (char)('0' + v % 10);
+      if (n + p > size - 1) goto full;
+      for (int j = 0; j < p; ++j) out[n++] = part[j];
+      first = 0;
+    }
+  }
+full:
+  out[n] = 0;
+  return n;
+}
+
+// Whether the dice are added up, and the rolls before, by kind: kept in a file
+// of their own, so the pool's save stays the one older versions read.
+#define DICE_GROUP_BYTES 56
+typedef struct {
+  uint8_t apart;  // 1: each kind by itself, no total
+  uint8_t len;
+  char past[DICE_HISTORY][DICE_GROUP_BYTES];  // newest last
+} dice_apart;
+
+static inline void dice_keep(dice_apart* a, const dice_pool* d) {
+  if (!d->rolled) return;
+  if (a->len == DICE_HISTORY) {
+    for (int i = 1; i < DICE_HISTORY; ++i)
+      for (int j = 0; j < DICE_GROUP_BYTES; ++j) a->past[i - 1][j] = a->past[i][j];
+    --a->len;
+  }
+  dice_grouped(d, a->past[a->len++], DICE_GROUP_BYTES);
+}
+
+// Whether what was read back is one.
+static inline int dice_apart_ok(const dice_apart* a) {
+  if (a->apart > 1 || a->len > DICE_HISTORY) return 0;
+  for (int i = 0; i < a->len; ++i) {
+    int end = 0;
+    for (int j = 0; j < DICE_GROUP_BYTES; ++j) end |= !a->past[i][j];
+    if (!end) return 0;
+  }
+  return 1;
+}
+
 #define DICE_SAVE_BYTES (2 + 4 + DICE_MAX * 2 + 2 + DICE_HISTORY * 2 + 1)
 
 static inline int dice_save(const dice_pool* d, uint8_t* out, int size) {

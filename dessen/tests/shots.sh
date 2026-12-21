@@ -44,17 +44,21 @@ case $APP in
       "pool 4 ppppppppppcpcppcpppcpppppc"
       "empty 4 pc"
       "full 4 ppppppppppccccccccccpc"
+      "apart 4 nnnnccppppccppc"
+      "apartfull 4 ncncncncncncnccccpppppppccppc"
     ) ;;
   oracle)
-    # Focus starts on the 50/50 question; before it come Genre, Log and (once
-    # there is a reading) Again, after it the other odds and the tables.
+    # Focus starts on the 50/50 question; before it come Genre (which opens the
+    # list of oracles), Log and (once there is a reading) Again, after it the
+    # other odds and the tables. On the list each name is followed by its On.
     STATES=(
       "fresh 5 "
       "asked 5 c"
       "spark 5 nnnc"
       "before 5 cnnnnnncc"
-      "onepage 5 ppppcccnnncnnnnnnnnnnc"
-      "recluse 5 ppppccccnnnc"
+      "oracles 5 ppppcncnnnnc"
+      "onepage 5 ppppcnnnnnncnnnnc"
+      "recluse 5 ppppcnnnnnnnncc"
       "log 5 cnnnnnnccppppppppppc"
       "pages 5 $(printf 'c%.0s' $(seq 1 30))ppppcc"
     ) ;;
@@ -83,6 +87,17 @@ case $APP in
       "last 5 cccc"
       "sure 5 ccccccpp|c"
       "person 5 ppppppc"
+    ) ;;
+  tables)
+    # Focus starts on the first table, then on Again.
+    PRELOAD_NAME=../tables/Valley.txt
+    PRELOAD=$'## Weather\n1-40 Fog off the river. It lifts by noon, or it does not lift at all.\n41-95 Clear\n## Who is on the road?\nA tinker\nTwo sisters who are not speaking to each other\nA child who says her goose knows the way\n## Tavern names\n11-36 The Patient Eel\n41-66 The Second Bell\n## Rumours\n1-3 One\n2-5 Two\nWet cat\n8 Eight\n'
+    STATES=(
+      "fresh 5 "
+      "list 5 "
+      "rolled 5 nc"
+      "check 5 pc"
+      "log 5 ncpcppc"
     ) ;;
   prompts)
     # The example deck, written on first open. In a deck the focus starts on
@@ -121,6 +136,7 @@ for size in 480x800 800x480 1448x1072; do
   for state in "${STATES[@]}"; do
     read -r name seed keys <<< "$state"
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
+    [ "$APP" = tables ] && [ "$name" != fresh ] && mkdir -p "$FS/tables"
     [ "$APP" = oracle ] && cp "$HERE/build/oracle.dat" "$FS/app/"
     [ "$APP" = tarot ] && cp "$HERE/build/tarot.dat" "$FS/app/"
     if [ -n "${PRELOAD:-}" ] && [ "$name" != fresh ]; then printf '%s' "$PRELOAD" > "$FS/app/$PRELOAD_NAME"; fi
