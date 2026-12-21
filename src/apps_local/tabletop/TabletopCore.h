@@ -165,6 +165,8 @@ void removeDie(Dice& d, int slot);
 void clearDice(Dice& d);
 void roll(Table& t);
 int total(const Dice& d);
+// The values by kind, smallest die first: "4 | 3 8" for a d6 and two d10s.
+void grouped(const Dice& d, char* out, int size);
 
 // Names for the screens.
 const char* majorName(int n);         // "THE STAR"

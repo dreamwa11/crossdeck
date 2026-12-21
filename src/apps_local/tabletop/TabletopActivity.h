@@ -8,6 +8,7 @@
 
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"
+#include "MyTables.h"
 #include "TabletopCore.h"
 #include "TabletopScreens.h"
 
@@ -32,6 +33,7 @@ class TabletopActivity final : public Activity {
   // The saved table, for a screen that shows a tool's state without opening
   // it (CrossDeck's Tabletop tab). False when there is none.
   static bool loadSaved(tabletop::Table& out);
+  static void loadOptions(mytables::Options& out);
 
   void onEnter() override;
   void onExit() override;
@@ -44,12 +46,31 @@ class TabletopActivity final : public Activity {
   void load();
   void save();
   void renameCounter(int which);
+  void saveOptions();
+  void saveRolls();
+  // Reads /tables, once a visit: an empty folder gets the example file.
+  void readTables();
+  void rollOn(int index);
+  void useOracle(mytables::Oracle which);
 
   tabletopui::Screen home;
   tabletopui::Screen screen = tabletopui::Screen::Menu;
   tabletop::Table table{};
   bool trackEditing = false;  // clocks: name, size and remove showing
-  int logPage = 0;            // the oracle log's page, not saved
+  int logPage = 0;            // the oracle log's page, not saved; Check files' too
+  int tablePage = -1;         // My tables' page, or -1 for the last table's
+
+  // My tables: the settings, and on the heap what is read from /tables and the
+  // rolls kept (about 20 KB). `cards` stays null when there is no room, and
+  // the other oracles go on without.
+  struct Cards {
+    mytables::Library library;
+    mytables::Log log;
+    mytables::Reader reader;
+    bool read = false;
+  };
+  mytables::Options options;
+  std::unique_ptr<Cards> cards;
 
   toybox::Interactions interactions;
   bool interactionsReady = false;

@@ -17,6 +17,7 @@ namespace tabletopui {
 
 namespace {
 
+namespace mt = mytables;
 namespace tt = tabletop;
 
 const fui::Paint kBlack = fui::Paint::solid(fui::Color::Black);
@@ -25,6 +26,12 @@ const fui::Paint kGrey = fui::Paint::dither(fui::Color::DarkGray);
 constexpr fui::FontId kTextSlot = 3;
 constexpr int kButtonsY = 732;
 FontBinder* gFonts = nullptr;
+
+// The reader's own faces, for letters the cuts have not got: ubuntu_8,
+// rubik_12 and notosans_18, as in lib/EpdFont/builtinFonts.
+constexpr toybox::CutMetrics kWideTileCut{19, 16, 12};
+constexpr toybox::CutMetrics kWideButtonCut{30, 24, 18};
+constexpr toybox::CutMetrics kWideUiCut{51, 41, 27};
 
 const toybox::CutMetrics& cutOf(const Face f) {
   switch (f) {
@@ -38,10 +45,25 @@ const toybox::CutMetrics& cutOf(const Face f) {
       return toybox::kDisplayCut;
     case Face::Large:
       return toybox::kLargeCut;
+    case Face::WideTile:
+      return kWideTileCut;
+    case Face::WideButton:
+      return kWideButtonCut;
+    case Face::WideUi:
+      return kWideUiCut;
     case Face::Huge:
     default:
       return toybox::kHugeCut;
   }
+}
+
+// The face for these words: `f`, or its wide stand-in when a letter is outside
+// the Rubik cuts, which hold plain English only.
+Face faceFor(const char* text, const Face f) {
+  for (const char* c = text; *c; ++c)
+    if (static_cast<unsigned char>(*c) >= 0x80)
+      return f == Face::Tile ? Face::WideTile : f == Face::Button ? Face::WideButton : Face::WideUi;
+  return f;
 }
 
 fui::TextStyle face(const Face f, const fui::TextAlign align = fui::TextAlign::Center, const bool paper = false) {
@@ -58,8 +80,9 @@ fui::Rect rect(const int x, const int y, const int w, const int h) {
                        static_cast<int16_t>(h));
 }
 
-void say(toybox::Screen& screen, const fui::Rect& box, const char* text, const Face f,
+void say(toybox::Screen& screen, const fui::Rect& box, const char* text, const Face wanted,
          const fui::TextAlign align = fui::TextAlign::Center, const bool paper = false) {
+  const Face f = faceFor(text, wanted);
   screen.target().text(toybox::inkCentred(box, cutOf(f)), text, face(f, align, paper));
 }
 
@@ -74,7 +97,7 @@ void sayGrey(toybox::Screen& screen, const fui::Rect& box, const char* text, con
 }
 
 int widthOf(toybox::Screen& screen, const char* text, const Face f) {
-  const fui::TextStyle t = face(f);
+  const fui::TextStyle t = face(faceFor(text, f));
   return screen.target().measureText(t.font, text, t).width;
 }
 
@@ -403,6 +426,33 @@ const char* genreTile(const tt::Genre genre) {
   return kGenreTile[static_cast<int>(genre) % tt::kGenres];
 }
 
+// Under the Oracle's door: what it last said, and which oracle.
+void oracleStatus(const tt::Oracle& o, const mt::Options& options, char* line, const size_t lineSize, char* sub,
+                  const size_t subSize) {
+  if (options.mine) {
+    std::snprintf(line, lineSize, "%s", options.table[0] ? options.table : "Pick a table");
+    std::snprintf(sub, subSize, "My tables");
+    return;
+  }
+  if (o.len) {
+    tt::title(o.log[o.len - 1], line, static_cast<int>(lineSize));
+  } else {
+    std::snprintf(line, lineSize, "Ask a question");
+  }
+  std::snprintf(sub, subSize, "%s", genreTile(o.genre));
+}
+
+// Under the dice: the last roll, added up or by kind.
+void diceStatus(const tt::Dice& d, const mt::Options& options, char* line, const size_t lineSize) {
+  if (!d.rolled) {
+    std::snprintf(line, lineSize, "%s", d.count ? "Ready to roll" : "No dice picked");
+  } else if (options.total) {
+    std::snprintf(line, lineSize, "Last roll: %d", tt::total(d));
+  } else {
+    tt::grouped(d, line, static_cast<int>(lineSize));
+  }
+}
+
 }  // namespace
 
 void useFonts(FontBinder* binder) { gFonts = binder; }
@@ -410,7 +460,8 @@ void useFonts(FontBinder* binder) { gFonts = binder; }
 // ---- menu ---------------------------------------------------------------------------
 
 // What a tool's door says about it: a line and, for some, a second one.
-void status(const tt::Table& t, const Screen tool, char* line, const size_t lineSize, char* sub, const size_t subSize) {
+void status(const tt::Table& t, const mt::Options& options, const Screen tool, char* line, const size_t lineSize,
+            char* sub, const size_t subSize) {
   line[0] = '\0';
   sub[0] = '\0';
   switch (tool) {
@@ -425,24 +476,13 @@ void status(const tt::Table& t, const Screen tool, char* line, const size_t line
     case Screen::Dice: {
       const tt::Dice& d = t.dice;
       formula(d, sub, static_cast<int>(subSize));
-      if (d.rolled) {
-        std::snprintf(line, lineSize, "Last roll: %d", tt::total(d));
-      } else {
-        std::snprintf(line, lineSize, "%s", d.count ? "Ready to roll" : "No dice picked");
-      }
+      diceStatus(d, options, line, lineSize);
       break;
     }
     case Screen::Oracle:
-    case Screen::OracleLog: {
-      const tt::Oracle& o = t.oracle;
-      if (o.len) {
-        tt::title(o.log[o.len - 1], line, static_cast<int>(lineSize));
-      } else {
-        std::snprintf(line, lineSize, "Ask a question");
-      }
-      std::snprintf(sub, subSize, "%s", genreTile(o.genre));
+    case Screen::OracleLog:
+      oracleStatus(t.oracle, options, line, lineSize, sub, subSize);
       break;
-    }
     case Screen::HitPoints: {
       const tt::HitPoints& h = t.hp;
       if (h.shown == 3) {
@@ -470,7 +510,7 @@ void status(const tt::Table& t, const Screen tool, char* line, const size_t line
   }
 }
 
-void buildMenu(toybox::Screen& screen, const tt::Table& t) {
+void buildMenu(toybox::Screen& screen, const tt::Table& t, const mt::Options& options) {
   header(screen, "TABLETOP", nullptr);
   const int16_t w = screen.device().width;
   constexpr int kGap = 12;
@@ -508,20 +548,10 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t) {
       say(screen, rect(cx + 22, r.y + 112, 48, 48), "6", Face::Ui);
       const tt::Dice& d = t.dice;
       formula(d, sub, sizeof(sub));
-      if (d.rolled) {
-        std::snprintf(line, sizeof(line), "Last roll: %d", tt::total(d));
-      } else {
-        std::snprintf(line, sizeof(line), "%s", d.count ? "Ready to roll" : "No dice picked");
-      }
+      diceStatus(d, options, line, sizeof(line));
     } else {
       iconAt(screen, cx, r.y + 38, icon_tt_crystal_ball_120);
-      const tt::Oracle& o = t.oracle;
-      if (o.len) {
-        tt::title(o.log[o.len - 1], line, sizeof(line));
-      } else {
-        std::snprintf(line, sizeof(line), "Ask a question");
-      }
-      std::snprintf(sub, sizeof(sub), "%s", genreTile(o.genre));
+      oracleStatus(t.oracle, options, line, sizeof(line), sub, sizeof(sub));
     }
     say(screen, rect(r.x + 8, r.y + kTileH - 106, r.width - 16, 44), title, Face::Display);
     say(screen, rect(r.x + 8, r.y + kTileH - 62, r.width - 16, 28), line,
@@ -653,11 +683,72 @@ void buildTarot(toybox::Screen& screen, const tt::Table& t) {
 
 // ---- dice ----------------------------------------------------------------------------
 
-void buildDice(toybox::Screen& screen, const tt::Table& t) {
+namespace {
+
+// Paper on the black band, so it reads as a switch.
+void headerChip(toybox::Screen& screen, const char* label, const fui::ActionId action) {
+  const int w = widthOf(screen, label, Face::Button) + 36;
+  const fui::Rect r = rect(screen.device().width - toybox::kMargin - w, 16, w, 44);
+  hotspot(screen, r, action);
+  screen.target().fill(r, kWhite, 10);
+  say(screen, r, label, Face::Button);
+}
+
+// The dice by kind, not added up: each kind's values over its name, a rule
+// between kinds, as large as the row lets them be.
+void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
+  constexpr Face kFaces[] = {Face::Large, Face::Display, Face::Ui, Face::Button, Face::Tile};
+  const int room = screen.device().width - 2 * toybox::kMargin;
+  char values[tt::kDieKinds][64];
+  char names[tt::kDieKinds][12];
+  int wide[tt::kDieKinds];
+  Face f = Face::Tile;
+  int gap = 0;
+  int total = 0;
+  for (const Face want : kFaces) {
+    f = want;
+    gap = want == Face::Large || want == Face::Display ? 40 : 24;
+    total = 0;
+    for (int k = 0; k < tt::kDieKinds; ++k) {
+      int used = 0;
+      int n = 0;
+      values[k][0] = '\0';
+      for (int i = 0; i < d.count; ++i) {
+        if (d.pick[i] != k) continue;
+        used += std::snprintf(values[k] + used, sizeof(values[k]) - used, n ? "  %d" : "%d", d.value[i]);
+        ++n;
+      }
+      wide[k] = 0;
+      if (!n) continue;
+      std::snprintf(names[k], sizeof(names[k]), n > 1 ? "%d%s" : "%.0d%s", n > 1 ? n : 0, kDieNames[k]);
+      const int nameW = widthOf(screen, names[k], Face::Button);
+      wide[k] = widthOf(screen, values[k], want);
+      if (nameW > wide[k]) wide[k] = nameW;
+      total += (total ? gap : 0) + wide[k];
+    }
+    if (total <= room) break;
+  }
+  int x = (screen.device().width - total) / 2;
+  bool first = true;
+  for (int k = 0; k < tt::kDieKinds; ++k) {
+    if (!wide[k]) continue;
+    if (!first) {
+      screen.target().fill(rect(x + gap / 2 - 1, 206, 2, 82), kGrey);
+      x += gap;
+    }
+    say(screen, rect(x, 196, wide[k], 70), values[k], f);
+    say(screen, rect(x, 266, wide[k], 26), names[k], Face::Button);
+    x += wide[k];
+    first = false;
+  }
+}
+
+}  // namespace
+
+void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& options) {
   const tt::Dice& d = t.dice;
-  char right[17];
-  std::snprintf(right, sizeof(right), "%d DICE", d.count);
-  header(screen, "DICE", d.count ? right : nullptr);
+  header(screen, "DICE", nullptr);
+  headerChip(screen, options.total ? "TOTAL ON" : "TOTAL OFF", ActionTotal);
   const int16_t w = screen.device().width;
   const int m = toybox::kMargin;
 
@@ -690,6 +781,8 @@ void buildDice(toybox::Screen& screen, const tt::Table& t) {
   if (d.count == 0) {
     say(screen, rect(0, 204, w, 60), "Pick some dice", Face::Display);
     say(screen, rect(0, 266, w, 26), "Tap a die above to add it", Face::Button);
+  } else if (d.rolled && !options.total) {
+    diceGroups(screen, d);
   } else if (d.rolled) {
     std::snprintf(line, sizeof(line), "%d", tt::total(d));
     say(screen, rect(0, 196, w, 70), line, Face::Large);
@@ -720,7 +813,24 @@ void buildDice(toybox::Screen& screen, const tt::Table& t) {
     die(screen, x, y, d.pick[i], v);
   }
 
-  if (d.totalsLen) {
+  if (!options.total) {
+    // As many of the earlier rolls as fit on a line, the newest first.
+    char earlier[112] = "EARLIER ";
+    int used = static_cast<int>(std::strlen(earlier));
+    int shown = 0;
+    for (int i = options.rollsLen - 1; i >= 0; --i) {
+      const int n = std::snprintf(earlier + used, sizeof(earlier) - used, shown ? "    %s" : " %s", options.rolls[i]);
+      if (n < 0 || n >= static_cast<int>(sizeof(earlier)) - used ||
+          (shown && widthOf(screen, earlier, Face::Button) > w - 2 * m)) {
+        earlier[used] = '\0';
+        break;
+      }
+      used += n;
+      ++shown;
+    }
+    if (shown)
+      say(screen, rect(m, 650, w - 2 * m, 30), earlier, fit(screen, earlier, w - 2 * m, {Face::Button, Face::Tile}));
+  } else if (d.totalsLen) {
     int used = std::snprintf(line, sizeof(line), "EARLIER ");
     for (int i = d.totalsLen - 1; i >= 0 && used > 0 && used < static_cast<int>(sizeof(line)); --i) {
       const int n = std::snprintf(line + used, sizeof(line) - used, " %d", d.totals[i]);
@@ -851,13 +961,7 @@ void buildOracle(toybox::Screen& screen, const tt::Table& t) {
   const int16_t w = screen.device().width;
   const int x = toybox::kMargin;
   const int cw = w - 2 * x;
-  // The genre: paper on the black band, so it reads as a switch.
-  const char* genre = tt::genreName(o.genre);
-  const int gw = widthOf(screen, genre, Face::Button) + 36;
-  const fui::Rect g = rect(w - x - gw, 16, gw, 44);
-  hotspot(screen, g, ActionGenre);
-  screen.target().fill(g, kWhite, 10);
-  say(screen, g, genre, Face::Button);
+  headerChip(screen, tt::genreName(o.genre), ActionGenre);
   // The answer, then a row to ask and a grid to roll, then the last two.
   readingCard(screen, rect(x, 96, cw, 244), o);
   label(screen, 352, "ASK");
@@ -988,45 +1092,103 @@ int logEntry(toybox::Screen& screen, const tt::Reading& rd, const int x, const i
 
 }  // namespace
 
-void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) {
+namespace {
+
+// One of My tables' rolls in the log, as logEntry does a reading.
+int rollEntry(toybox::Screen& screen, const mt::Roll& r, const int x, const int y, const int width, const bool draw) {
+  char t[mt::kTextBytes];
+  char b[mt::kTextBytes];
+  char m[48];
+  mt::title(r, t, sizeof(t));
+  mt::body(r, b, sizeof(b));
+  mt::meta(r, m, sizeof(m));
+  // The table and what it said on one line when they fit; else a line for the
+  // table and the words under it.
+  char line[mt::kNameBytes + 80];
+  const bool one = std::snprintf(line, sizeof(line), "%s: %s", r.table, t) < static_cast<int>(sizeof(line)) &&
+                   widthOf(screen, line, Face::Tile) <= width;
+  if (!one) std::snprintf(line, sizeof(line), "%s", r.table);
+  if (draw)
+    say(screen, rect(x, y, width, kHeadH), line, fit(screen, line, width, {Face::Button, Face::Tile}),
+        fui::TextAlign::Left);
+  int lines = 0;
+  if (!one) lines += wrapped(screen, x, y + kHeadH, width, kBodyLine, t, Face::Tile, draw);
+  if (b[0]) lines += wrapped(screen, x, y + kHeadH + lines * kBodyLine, width, kBodyLine, b, Face::Tile, draw);
+  if (draw) say(screen, rect(x, y + kHeadH + lines * kBodyLine, width, kBodyLine), m, Face::Tile, fui::TextAlign::Left);
+  return kHeadH + (lines + 1) * kBodyLine + kEntryGap;
+}
+
+// Walks every oracle's readings and My tables' rolls together, newest first: a
+// roll comes up once the readings logged after it have.
+struct LogWalk {
+  const tt::Oracle& oracle;
+  const mt::Log* rolls;
+  int readings = 0;  // how many of each have been passed
+  int passed = 0;
+  const tt::Reading* reading = nullptr;
+  const mt::Roll* roll = nullptr;
+  bool next() {
+    reading = nullptr;
+    roll = nullptr;
+    const int left = rolls ? rolls->len - passed : 0;
+    if (left > 0) {
+      const mt::Roll& r = rolls->roll[left - 1];
+      if (r.newer <= readings || readings == oracle.len) {
+        roll = &r;
+        ++passed;
+        return true;
+      }
+    }
+    if (readings == oracle.len) return false;
+    reading = &oracle.log[oracle.len - 1 - readings++];
+    return true;
+  }
+  int entry(toybox::Screen& screen, const int x, const int y, const int width, const bool draw) const {
+    return roll ? rollEntry(screen, *roll, x, y, width, draw) : logEntry(screen, *reading, x, y, width, draw);
+  }
+};
+
+}  // namespace
+
+void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const Mine& mine, const int page) {
   const tt::Oracle& o = t.oracle;
   const int16_t w = screen.device().width;
   const int x = toybox::kMargin;
   const int width = w - 2 * x;
   const int room = kCreditY - 8 - kLogTop;
   // Newest first, as many whole entries as fit a page.
-  int starts[tt::kOracleLog + 1] = {};
+  uint8_t starts[tt::kOracleLog + mt::kLog + 1] = {};
   int pages = 0;
-  for (int i = 0, used = room; i < o.len; ++i) {
-    const int h = logEntry(screen, o.log[o.len - 1 - i], x, 0, width, false);
-    if (used + h > room && (used > 0 || pages == 0)) {
-      starts[pages++] = i;
+  int count = 0;
+  LogWalk measure{o, mine.log};
+  for (int used = room; measure.next(); ++count) {
+    const int h = measure.entry(screen, x, 0, width, false);
+    if (used + h > room) {
+      starts[pages++] = static_cast<uint8_t>(count);
       used = 0;
     }
     used += h;
   }
-  starts[pages] = o.len;
+  starts[pages] = static_cast<uint8_t>(count);
   const int shown = pages ? page % pages : 0;
-  // The page in the corner when there is more than one, else the count.
-  char right[24];
-  if (pages > 1) {
-    std::snprintf(right, sizeof(right), "%d/%d", shown + 1, pages);
-  } else {
-    std::snprintf(right, sizeof(right), "%d", o.len);
-  }
-  header(screen, "ORACLE LOG", right);
-  if (o.len == 0) {
-    prose(screen, rect(x, 300, width, 80), "Nothing asked yet.", Face::Ui, 2);
+  char right[16];
+  std::snprintf(right, sizeof(right), "%d/%d", shown + 1, pages);
+  header(screen, "ORACLE LOG", pages > 1 ? right : nullptr);
+  if (count == 0) {
+    prose(screen, rect(x + 20, 280, width - 40, 90), "Nothing yet. Ask, or roll on a table.", Face::Ui, 2);
   }
   int y = kLogTop;
-  for (int i = pages ? starts[shown] : 0; i < (pages ? starts[shown + 1] : 0); ++i) {
-    const int h = logEntry(screen, o.log[o.len - 1 - i], x, y, width, true);
+  LogWalk walk{o, mine.log};
+  for (int i = 0; i < (pages ? starts[shown + 1] : 0) && walk.next(); ++i) {
+    if (i < starts[shown]) continue;
+    const int h = walk.entry(screen, x, y, width, true);
     screen.target().fill(rect(x, y + h - kEntryGap / 2, width, 1), kGrey);
     y += h;
   }
   // CC BY asks for the credit where the tables are used.
   // The credit for the tables the oracle is on.
-  const char* credit = o.genre == tt::Genre::OnePage   ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
+  const char* credit = mine.options.mine               ? "Your own tables, from /tables on the card"
+                       : o.genre == tt::Genre::OnePage ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
                        : o.genre == tt::Genre::Recluse ? "Recluse by Graven Utterance, CC BY 4.0"
                                                        : "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0";
   say(screen, rect(x, kCreditY, width, 22), credit, Face::Tile);
@@ -1035,6 +1197,272 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const int page) 
     bottomBar(screen, "CLEAR", ActionClear, shown + 1 < pages ? "NEXT" : "FIRST", ActionLogPage, true);
   } else {
     bottomBar(screen, "CLEAR", ActionClear, "DONE", ActionBack, true);
+  }
+}
+
+// ---- my tables -----------------------------------------------------------------------
+
+namespace {
+
+constexpr int kRowH = 48;
+constexpr int kRowStep = kRowH + 8;
+constexpr int kListTop = 280;
+constexpr int kFileH = 26;
+
+// The last roll: its table, the first sentence as large as leaves room for the
+// rest, the rest, and the dice.
+void rollCard(toybox::Screen& screen, const fui::Rect& r, const Mine& mine) {
+  auto& tg = screen.target();
+  tg.fill(r, kWhite, 14);
+  tg.stroke(r, kBlack, 2, 14);
+  const fui::Rect in = rect(r.x + 16, r.y, r.width - 32, r.height);
+  if (!mine.log || mine.log->len == 0) {
+    const bool any = mine.library && mine.library->tables > 0;
+    prose(screen, rect(in.x, r.y + r.height / 2 - 40, in.width, 80),
+          any ? "Tap a table to roll on it." : "Put .txt files in /tables on the card.", Face::Ui, 2);
+    return;
+  }
+  const mt::Roll& last = mine.log->roll[mine.log->len - 1];
+  char t[mt::kTextBytes];
+  char b[mt::kTextBytes];
+  char m[48];
+  mt::title(last, t, sizeof(t));
+  mt::body(last, b, sizeof(b));
+  mt::meta(last, m, sizeof(m));
+  sayGrey(screen, rect(in.x, r.y + 12, widthOf(screen, last.table, Face::Tile) + 2, 22), last.table, Face::Tile);
+  const int top = r.y + 38;
+  const int room = r.bottom() - 36 - top;
+  const auto height = [&](const char* text, const Face f) {
+    fui::TextStyle st = face(faceFor(text, f), fui::TextAlign::Left);
+    st.maxLines = 16;
+    return text[0] ? fui::measureWrappedText(tg, text, st, in.width).height : 0;
+  };
+  // The first pair of faces that shows it all; the smallest, cut, if none do.
+  constexpr Face kTry[][2] = {{Face::Display, Face::Button}, {Face::Display, Face::Tile},  {Face::Ui, Face::Button},
+                              {Face::Ui, Face::Tile},        {Face::Button, Face::Button}, {Face::Button, Face::Tile},
+                              {Face::Tile, Face::Tile}};
+  Face tf = Face::Tile;
+  Face bf = Face::Tile;
+  for (const auto& pair : kTry) {
+    // Display is for a line, not for a paragraph.
+    if (pair[0] == Face::Display && widthOf(screen, t, Face::Display) > in.width) continue;
+    if (height(t, pair[0]) + height(b, pair[1]) > room) continue;
+    tf = pair[0];
+    bf = pair[1];
+    break;
+  }
+  const auto draw = [&](const char* text, const Face f, const int y, const int space) {
+    fui::TextStyle st = face(faceFor(text, f), fui::TextAlign::Left);
+    const int lineH = tg.lineHeight(st.font);
+    st.maxLines = static_cast<uint8_t>(lineH > 0 && space >= lineH ? space / lineH : 1);
+    tg.text(rect(in.x, y, in.width, st.maxLines * lineH), text, st);
+  };
+  const int th = height(t, tf);
+  draw(t, tf, top, room);
+  if (b[0] && th < room) draw(b, bf, top + th, room - th);
+  sayGrey(screen, rect(in.x, r.bottom() - 34, widthOf(screen, m, Face::Tile) + 2, 22), m, Face::Tile);
+}
+
+// What is on a page of the list, top to bottom.
+struct ListItem {
+  enum Kind : uint8_t { Look, File, Table } kind;
+  uint8_t index;
+  int16_t y;
+};
+constexpr int kPageItems = 24;
+
+// Lays the tables out by file, a heading over each file's and again at the top
+// of a page. Fills `items` for `page` and returns how many pages there are;
+// `lastPage` is set to the page with table `last`.
+int layTables(const mt::Library& lib, const int bottom, const int page, const int last, ListItem* items, int& n,
+              int& lastPage) {
+  n = 0;
+  lastPage = 0;
+  int at = 0;
+  int y = kListTop;
+  int file = -1;
+  const auto put = [&](const ListItem::Kind kind, const int index) {
+    if (at == page && n < kPageItems) items[n++] = {kind, static_cast<uint8_t>(index), static_cast<int16_t>(y)};
+  };
+  if (lib.problems) {
+    put(ListItem::Look, 0);
+    y += kRowStep;
+  }
+  for (int i = 0; i < lib.tables; ++i) {
+    const bool heading = lib.table[i].file != file;
+    if (y + (heading ? kFileH : 0) + kRowH > bottom) {
+      ++at;
+      y = kListTop;
+      file = -1;
+    }
+    if (lib.table[i].file != file) {
+      file = lib.table[i].file;
+      put(ListItem::File, file);
+      y += kFileH;
+    }
+    put(ListItem::Table, i);
+    if (i == last) lastPage = at;
+    y += kRowStep;
+  }
+  return at + 1;
+}
+
+}  // namespace
+
+int buildMyTables(toybox::Screen& screen, const Mine& mine, const int page) {
+  header(screen, "ORACLE", nullptr);
+  headerChip(screen, "MY TABLES", ActionGenre);
+  const int16_t w = screen.device().width;
+  const int x = toybox::kMargin;
+  const int cw = w - 2 * x;
+  rollCard(screen, rect(x, 96, cw, 172), mine);
+  int shown = 0;
+  int last = -1;
+  if (mine.library) {
+    const mt::Library& lib = *mine.library;
+    last = mt::find(lib, mine.options.file, mine.options.table);
+    ListItem items[kPageItems];
+    int n = 0;
+    int lastPage = 0;
+    // The whole height when one page holds them, else room for the pager.
+    int pages = layTables(lib, kButtonsY - 8, 0, last, items, n, lastPage);
+    if (pages > 1) {
+      constexpr int kPagerY = 676;
+      layTables(lib, kPagerY - 6, 0, last, items, n, lastPage);
+      shown = page < 0 ? lastPage : page;
+      pages = layTables(lib, kPagerY - 6, shown, last, items, n, lastPage);
+      if (shown >= pages) {
+        shown = pages - 1;
+        layTables(lib, kPagerY - 6, shown, last, items, n, lastPage);
+      }
+      char label[24];
+      std::snprintf(label, sizeof(label), "PAGE %d OF %d", shown + 1, pages);
+      key(screen, rect(x, kPagerY, 52, 46), "<", false, ActionTablePage, (shown + pages - 1) % pages);
+      say(screen, rect(x + 60, kPagerY, cw - 120, 46), label, Face::Button);
+      key(screen, rect(w - x - 52, kPagerY, 52, 46), ">", false, ActionTablePage, (shown + 1) % pages);
+    }
+    for (int i = 0; i < n; ++i) {
+      const ListItem& item = items[i];
+      const fui::Rect r = rect(x, item.y, cw, kRowH);
+      if (item.kind == ListItem::File) {
+        char name[mt::kFileNameBytes];
+        mt::shownFile(lib.file[item.index], name, sizeof(name));
+        label(screen, item.y, name);
+        continue;
+      }
+      const bool on = item.kind == ListItem::Table && item.index == last;
+      hotspot(screen, r, item.kind == ListItem::Table ? ActionRollTable : ActionCheckFiles, item.index);
+      screen.target().fill(r, on ? kBlack : kWhite, 10);
+      screen.target().stroke(r, kBlack, 2, 10);
+      char right[12] = ">";
+      char left[48];
+      if (item.kind == ListItem::Table) {
+        mt::dieName(lib.table[item.index], right, sizeof(right));
+        std::snprintf(left, sizeof(left), "%s", lib.table[item.index].name);
+      } else {
+        std::snprintf(left, sizeof(left),
+                      lib.problems == 1 ? "1 thing to check in your files" : "%d things to check in your files",
+                      lib.problems);
+      }
+      const int rw = widthOf(screen, right, Face::Button);
+      say(screen, rect(r.right() - 14 - rw, r.y, rw + 2, r.height), right, Face::Button, fui::TextAlign::Left, on);
+      const int room = r.width - 28 - rw - 12;
+      say(screen, rect(r.x + 14, r.y, room, r.height), left, fit(screen, left, room, {Face::Button, Face::Tile}),
+          fui::TextAlign::Left, on);
+    }
+  }
+  bottomBar(screen, "LOG", ActionLog, "AGAIN", ActionAgain, last >= 0);
+  return shown;
+}
+
+void buildOracles(toybox::Screen& screen, const tt::Table& t, const Mine& mine) {
+  header(screen, "ORACLES", nullptr);
+  const int16_t w = screen.device().width;
+  const int x = toybox::kMargin;
+  constexpr const char* kNames[mt::kOracles][2] = {
+      {"Fantasy", "Ironsworn and Delve"},         {"Sci-Fi", "Starforged"},
+      {"Mystery", "Small-town mystery"},          {"One Page Solo Engine", "A whole GM on one page"},
+      {"Recluse", "White die against black die"}, {"My tables", ""},
+  };
+  const int now = mine.options.mine ? static_cast<int>(mt::Oracle::Mine) : static_cast<int>(t.oracle.genre);
+  constexpr int kH = 80;
+  constexpr int kKeyW = 80;
+  for (int i = 0; i < mt::kOracles; ++i) {
+    const int y = 94 + i * (kH + 10);
+    const fui::Rect r = rect(x, y, w - 2 * x - kKeyW - 8, kH);
+    hotspot(screen, r, ActionPickOracle, i);
+    screen.target().fill(r, kWhite, 10);
+    screen.target().stroke(r, kBlack, i == now ? 4 : 2, 10);
+    char sub[48];
+    if (i == static_cast<int>(mt::Oracle::Mine)) {
+      const int tables = mine.library ? mine.library->tables : 0;
+      const int files = mine.library ? mine.library->files : 0;
+      std::snprintf(sub, sizeof(sub), "%d table%s in %d file%s", tables, tables == 1 ? "" : "s", files,
+                    files == 1 ? "" : "s");
+    } else {
+      std::snprintf(sub, sizeof(sub), "%s", kNames[i][1]);
+    }
+    say(screen, rect(r.x + 16, r.y + 8, r.width - 32, 40), kNames[i][0],
+        fit(screen, kNames[i][0], r.width - 32, {Face::Ui, Face::Button}), fui::TextAlign::Left);
+    say(screen, rect(r.x + 16, r.y + 48, r.width - 32, 22), sub, Face::Tile, fui::TextAlign::Left);
+    const bool on = mt::shows(mine.options, static_cast<mt::Oracle>(i));
+    key(screen, rect(r.right() + 8, y, kKeyW, kH), on ? "ON" : "OFF", on, ActionShowOracle, i);
+  }
+  prose(screen, rect(x, 642, w - 2 * x, 60),
+        "Tap a name to use it. OFF takes it out of the oracle; its log stays. One stays on.", Face::Tile, 3);
+  bottomBar(screen, "LOG", ActionLog, "DONE", ActionBack, true);
+}
+
+void buildCheckFiles(toybox::Screen& screen, const Mine& mine, const int page) {
+  const int16_t w = screen.device().width;
+  const int x = toybox::kMargin;
+  const int width = w - 2 * x;
+  const int count = mine.library ? mine.library->problems : 0;
+  const int kept = count < mt::kMaxProblems ? count : mt::kMaxProblems;
+  const int room = kCreditY - 8 - kLogTop;
+  const auto entry = [&](const int i, const int y, const bool draw) {
+    const mt::Problem& p = mine.library->problem[i];
+    char line[120];
+    char text[160];
+    mt::where(*mine.library, p, line, sizeof(line));
+    mt::explain(p, text, sizeof(text));
+    if (draw)
+      say(screen, rect(x, y, width, kHeadH), line, fit(screen, line, width, {Face::Button, Face::Tile}),
+          fui::TextAlign::Left);
+    return kHeadH + wrapped(screen, x, y + kHeadH, width, kBodyLine, text, Face::Tile, draw) * kBodyLine + kEntryGap;
+  };
+  uint8_t starts[mt::kMaxProblems + 1] = {};
+  int pages = 0;
+  for (int i = 0, used = room; i < kept; ++i) {
+    const int h = entry(i, 0, false);
+    if (used + h > room) {
+      starts[pages++] = static_cast<uint8_t>(i);
+      used = 0;
+    }
+    used += h;
+  }
+  starts[pages] = static_cast<uint8_t>(kept);
+  const int shown = pages ? page % pages : 0;
+  char right[16];
+  std::snprintf(right, sizeof(right), pages > 1 ? "%d/%d" : "%d", pages > 1 ? shown + 1 : count, pages);
+  header(screen, "CHECK FILES", count ? right : nullptr);
+  int y = kLogTop;
+  for (int i = pages ? starts[shown] : 0; i < (pages ? starts[shown + 1] : 0); ++i) {
+    const int h = entry(i, y, true);
+    screen.target().fill(rect(x, y + h - kEntryGap / 2, width, 1), kGrey);
+    y += h;
+  }
+  char foot[80];
+  if (count > kept) {
+    std::snprintf(foot, sizeof(foot), "And %d more. Everything else still rolls.", count - kept);
+  } else {
+    std::snprintf(foot, sizeof(foot), "Everything else in these files still rolls.");
+  }
+  say(screen, rect(x, kCreditY, width, 22), foot, Face::Tile);
+  if (pages > 1) {
+    bottomBar(screen, "LIST", ActionBack, shown + 1 < pages ? "NEXT" : "FIRST", ActionLogPage, true);
+  } else {
+    bottomBar(screen, "LIST", ActionBack, "DONE", ActionBack, true);
   }
 }
 

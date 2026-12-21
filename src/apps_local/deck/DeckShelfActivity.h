@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "../../activities/Activity.h"
+#include "../tabletop/MyTables.h"
 #include "../tabletop/TabletopCore.h"
 
 namespace deckshelf {
@@ -62,6 +63,7 @@ class DeckShelfActivity final : public Activity {
 
   tabletop::Table table{};  // for the Tabletop tab's lines
   bool tableLoaded = false;
+  mytables::Options tableOptions;
   static constexpr int kStoryCards = 3;  // Prompts, Turns, Map Crawl: their lines
   char storyLine[kStoryCards][40] = {};
   char storySub[kStoryCards][40] = {};

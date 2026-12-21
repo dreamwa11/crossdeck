@@ -96,6 +96,7 @@ void DeckShelfActivity::onEnter() {
   Activity::onEnter();
   toybox::ensureFonts(renderer);
   tableLoaded = TabletopActivity::loadSaved(table);
+  TabletopActivity::loadOptions(tableOptions);
   // The storytelling tools keep their own saves, read once here rather than
   // on every repaint.
   for (int i = 0; i < kStoryTools && i < kStoryCards; ++i)
@@ -360,7 +361,7 @@ void DeckShelfActivity::render(RenderLock&&) {
       char sub[40];
       line[0] = sub[0] = '\0';
       if (tableLoaded && item >= 0 && item < kTableTools) {
-        tabletopui::status(table, kToolScreens[item], line, sizeof(line), sub, sizeof(sub));
+        tabletopui::status(table, tableOptions, kToolScreens[item], line, sizeof(line), sub, sizeof(sub));
       } else if (item >= kTableTools && item < kTableTools + kStoryCards) {
         std::snprintf(line, sizeof(line), "%s", storyLine[item - kTableTools]);
         std::snprintf(sub, sizeof(sub), "%s", storySub[item - kTableTools]);

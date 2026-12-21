@@ -13,6 +13,7 @@
 // +1 and +5 on the right; the menu shows them in a band under the four doors.
 
 #include "../ui/ToyboxScreen.h"
+#include "MyTables.h"
 #include "TabletopCore.h"
 #include "TabletopEngines.h"
 
@@ -37,7 +38,7 @@ enum : fui::ActionId {
   ActionConsult = 14,  // value = Kind
   ActionAgain = 15,    // the last kind again, at the same odds
   ActionLog = 16,
-  ActionGenre = 17,    // fantasy and sci-fi, in turn
+  ActionGenre = 17,    // choose the oracle
   ActionLogPage = 18,  // the log's next page, wrapping to the first
   ActionHp = 19,       // value = counter * 2000 + delta + 1000
   ActionHpStart = 20,  // value = counter: its starting value, in turn
@@ -52,13 +53,20 @@ enum : fui::ActionId {
   ActionTrackEdit = 29,
   ActionHpResetOne = 30,  // value = counter
   ActionHpName = 31,      // value = counter: rename it
+  ActionPickOracle = 32,  // value = mytables::Oracle: use it
+  ActionShowOracle = 33,  // value = mytables::Oracle: show or hide it
+  ActionRollTable = 34,   // value = the table in the library
+  ActionTablePage = 35,   // value = the page
+  ActionCheckFiles = 36,  // what needs a look in the table files
+  ActionTotal = 37,       // the dice added up, or by kind
 };
 constexpr int kHpCode = 2000;
 
-enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints, Clocks };
+enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints, Clocks, Oracles, CheckFiles };
 
-// The six Rubik cuts, smallest first.
-enum class Face : uint8_t { Tile = 0, Button, Ui, Display, Large, Huge };
+// The six Rubik cuts, smallest first; then what text with letters outside
+// English goes to, as the cuts have none: small, medium and large.
+enum class Face : uint8_t { Tile = 0, Button, Ui, Display, Large, Huge, WideTile, WideButton, WideUi };
 
 struct FontBinder {
   virtual ~FontBinder() = default;
@@ -66,15 +74,33 @@ struct FontBinder {
 };
 void useFonts(FontBinder* binder);
 
-void buildMenu(toybox::Screen& screen, const tabletop::Table& table);
+// What My tables shows. `library` and `log` are null when there was no room
+// for them; the other oracles go on without.
+struct Mine {
+  const mytables::Options& options;
+  const mytables::Library* library = nullptr;
+  const mytables::Log* log = nullptr;
+};
+
+void buildMenu(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options);
 // What a tool's door says about it: a line, and for some a second one.
-void status(const tabletop::Table& table, Screen tool, char* line, size_t lineSize, char* sub, size_t subSize);
+void status(const tabletop::Table& table, const mytables::Options& options, Screen tool, char* line, size_t lineSize,
+            char* sub, size_t subSize);
 void buildCards(toybox::Screen& screen, const tabletop::Table& table);
 void buildTarot(toybox::Screen& screen, const tabletop::Table& table);
-void buildDice(toybox::Screen& screen, const tabletop::Table& table);
+void buildDice(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options);
 void buildOracle(toybox::Screen& screen, const tabletop::Table& table);
-// `page` counts from 0 and wraps past the last.
-void buildOracleLog(toybox::Screen& screen, const tabletop::Table& table, int page);
+// The oracle on My tables: the last roll, then every table by its file, a tap
+// away. A page below 0 is the one with the table rolled last. Returns the page
+// shown.
+int buildMyTables(toybox::Screen& screen, const Mine& mine, int page);
+// Which oracle, and which of them show at all.
+void buildOracles(toybox::Screen& screen, const tabletop::Table& table, const Mine& mine);
+// What needs a look in the table files. `page` counts from 0 and wraps, here
+// and in the log.
+void buildCheckFiles(toybox::Screen& screen, const Mine& mine, int page);
+// Every oracle's readings and My tables' rolls, newest first.
+void buildOracleLog(toybox::Screen& screen, const tabletop::Table& table, const Mine& mine, int page);
 void buildHitPoints(toybox::Screen& screen, const tabletop::Table& table);
 // Up to four clocks and tracks, a band each. `editing` shows each one's name,
 // size and remove in place of its moves.

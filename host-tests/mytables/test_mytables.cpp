@@ -455,6 +455,24 @@ static void testOldSave() {
   CHECK(tt::kGenres == 5);
 }
 
+static void testGrouped() {
+  tt::Dice d;
+  tt::addDie(d, tt::Die::D10);
+  tt::addDie(d, tt::Die::D6);
+  tt::addDie(d, tt::Die::D10);
+  d.value[0] = 3;
+  d.value[1] = 4;
+  d.value[2] = 8;
+  char out[mt::kDiceTextBytes];
+  tt::grouped(d, out, sizeof(out));
+  SAME(out, "4 | 3 8");
+  while (tt::addDie(d, tt::Die::D100)) {
+  }
+  for (int i = 0; i < d.count; ++i) d.value[i] = 100;
+  tt::grouped(d, out, sizeof(out));
+  SAME(out, "100 | 100 100 | 100 100 100 100 100 100 100 100 100");
+}
+
 int main(int argc, char** argv) {
   testPlainLists();
   testNumbers();
@@ -468,6 +486,7 @@ int main(int argc, char** argv) {
   testOptions();
   if (argc > 1) testExample(argv[1]);
   testOldSave();
+  testGrouped();
   std::printf("mytables: %d checks, %d failed\n", checks, failures);
   return failures ? 1 : 0;
 }

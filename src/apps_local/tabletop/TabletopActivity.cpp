@@ -4,7 +4,10 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "../../activities/util/KeyboardEntryActivity.h"
 #include "../Shelf.h"
@@ -12,13 +15,20 @@
 #include "../ui/ToyboxFonts.h"
 #include "../ui/ToyboxSeed.h"
 #include "../ui/ToyboxTheme.h"
+#include "fontIds.h"
 
+namespace mt = mytables;
 namespace tt = tabletop;
 namespace ui = tabletopui;
 
 namespace {
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
 constexpr char kSavePath[] = "/.crosspoint/tabletop.sav";
+// My tables keeps its own files, so tabletop.sav reads the same in versions
+// from before it.
+constexpr char kOptionsPath[] = "/.crosspoint/tabletop.cfg";
+constexpr char kRollsPath[] = "/.crosspoint/mytables.sav";
+constexpr char kTablesDir[] = "/tables";
 #endif
 // Two decks of up to 78 cards at four bytes each, the dice, the settings and
 // the oracle's log of fifty readings at up to 45 bytes each.
@@ -36,11 +46,38 @@ int faceId(const ui::Face face) {
       return toybox::kDisplayFontId;
     case ui::Face::Large:
       return toybox::kLargeFontId;
+    case ui::Face::WideTile:
+      return SMALL_FONT_ID;
+    case ui::Face::WideButton:
+      return UI_12_FONT_ID;
+    case ui::Face::WideUi:
+      return NOTOSANS_18_FONT_ID;
     case ui::Face::Huge:
     default:
       return toybox::kHugeFontId;
   }
 }
+
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+bool endsWithTxt(const char* name) {
+  const size_t n = std::strlen(name);
+  return n > 4 && strcasecmp(name + n - 4, ".txt") == 0;
+}
+
+// A file in /tables, read a piece at a time.
+int readPiece(void* ctx, const uint32_t at, char* out, const int size) {
+  HalFile& file = *static_cast<HalFile*>(ctx);
+  if (!file.seekSet(at)) return at >= file.size() ? 0 : -1;
+  return file.read(out, static_cast<size_t>(size));
+}
+
+bool openTables(const char* name, HalFile& file) {
+  const std::string path = std::string(kTablesDir) + "/" + name;
+  return Storage.openFileForRead("TABLETOP", path.c_str(), file);
+}
+#endif
+
+int below(void* ctx, const int n) { return static_cast<tt::Rng*>(ctx)->below(n); }
 
 struct TargetFonts final : ui::FontBinder {
   freeink::ui::GfxRendererTarget& target;
@@ -76,11 +113,17 @@ void TabletopActivity::onEnter() {
   toybox::ensureFonts(renderer);
   load();
   screen = home;
+  tablePage = -1;
+  // The one in use may be hidden, or My tables may have had no room.
+  if (!cards) options.mine = false;
+  const auto now = options.mine ? mt::Oracle::Mine : static_cast<mt::Oracle>(table.oracle.genre);
+  useOracle(mt::visible(options, now));
   requestUpdate();
 }
 
 void TabletopActivity::onExit() {
   save();
+  cards.reset();
   Activity::onExit();
 }
 
@@ -101,9 +144,128 @@ bool TabletopActivity::loadSaved(tt::Table& out) {
 #endif
 }
 
+void TabletopActivity::loadOptions(mt::Options& out) {
+  out = mt::Options{};
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!Storage.exists(kOptionsPath)) return;
+  auto buffer = makeUniqueNoThrow<char[]>(mt::kOptionsBytes);
+  if (!buffer) {
+    LOG_ERR("TABLETOP", "OOM: %d bytes for the settings", mt::kOptionsBytes);
+    return;
+  }
+  std::memset(buffer.get(), 0, mt::kOptionsBytes);
+  if (Storage.readFileToBuffer(kOptionsPath, buffer.get(), mt::kOptionsBytes - 1) == 0) return;
+  mt::parse(buffer.get(), out);
+#endif
+}
+
+void TabletopActivity::saveOptions() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  auto buffer = makeUniqueNoThrow<char[]>(mt::kOptionsBytes);
+  if (!buffer || mt::serialize(options, buffer.get(), mt::kOptionsBytes) < 0) {
+    LOG_ERR("TABLETOP", "Settings not saved");
+    return;
+  }
+  Storage.writeFile(kOptionsPath, String(buffer.get()));
+#endif
+}
+
+void TabletopActivity::saveRolls() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!cards) return;
+  auto buffer = makeUniqueNoThrow<char[]>(mt::kLogBytes);
+  if (!buffer || mt::serialize(cards->log, buffer.get(), mt::kLogBytes) < 0) {
+    LOG_ERR("TABLETOP", "Rolls not saved");
+    return;
+  }
+  Storage.writeFile(kRollsPath, String(buffer.get()));
+#endif
+}
+
+void TabletopActivity::readTables() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!cards || cards->read) return;
+  cards->read = true;
+  if (!Storage.exists(kTablesDir)) Storage.mkdir(kTablesDir);
+  std::vector<std::string> files;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    auto dir = Storage.open(kTablesDir);
+    if (dir && dir.isDirectory()) {
+      char name[128];
+      files.reserve(16);
+      // One more than fit, so the library can say that there are too many.
+      for (auto entry = dir.openNextFile(); entry && files.size() <= mt::kMaxFiles; entry = dir.openNextFile()) {
+        if (entry.isDirectory()) continue;
+        entry.getName(name, sizeof(name));
+        if (name[0] == '.' || !endsWithTxt(name)) continue;
+        files.emplace_back(name);
+      }
+    }
+    if (!files.empty() || attempt > 0) break;
+    Storage.writeFile((std::string(kTablesDir) + "/" + mt::kExampleName).c_str(), String(mt::kExampleFile));
+  }
+  std::sort(files.begin(), files.end(),
+            [](const std::string& a, const std::string& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+  mt::clear(cards->library);
+  for (const std::string& name : files) {
+    HalFile file;
+    mt::Source source;
+    if (openTables(name.c_str(), file)) {
+      source = {&file, readPiece};
+    } else {
+      source = {nullptr, [](void*, uint32_t, char*, int) { return -1; }};
+    }
+    cards->reader.scan(source, name.c_str(), cards->library);
+  }
+#endif
+}
+
+// Rolls on a table of the library and keeps the roll.
+void TabletopActivity::rollOn(const int index) {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (!cards || index < 0 || index >= cards->library.tables) return;
+  const mt::TableInfo& t = cards->library.table[index];
+  const char* name = cards->library.file[t.file];
+  HalFile file;
+  auto roll = makeUniqueNoThrow<mt::Roll>();
+  if (!roll || !openTables(name, file) ||
+      !cards->reader.look({&file, readPiece}, t, mt::rollNumber(t, below, &table.rng), *roll)) {
+    LOG_ERR("TABLETOP", "Could not roll on %s", name);
+    return;
+  }
+  mt::add(cards->log, *roll);
+  std::snprintf(options.file, sizeof(options.file), "%s", name);
+  std::snprintf(options.table, sizeof(options.table), "%s", t.name);
+  saveRolls();
+  saveOptions();
+#else
+  (void)index;
+#endif
+}
+
+void TabletopActivity::useOracle(const mt::Oracle which) {
+  options.mine = which == mt::Oracle::Mine;
+  if (options.mine) {
+    tablePage = -1;
+    readTables();
+  } else {
+    table.oracle.genre = static_cast<tt::Genre>(which);
+  }
+}
+
 void TabletopActivity::load() {
   tt::start(table, toybox::seed());
+  loadOptions(options);
+  cards = makeUniqueNoThrow<Cards>();
+  if (!cards) LOG_ERR("TABLETOP", "OOM: %d bytes for My tables", static_cast<int>(sizeof(Cards)));
 #if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  if (cards && Storage.exists(kRollsPath)) {
+    auto rolls = makeUniqueNoThrow<char[]>(mt::kLogBytes);
+    if (rolls) {
+      std::memset(rolls.get(), 0, mt::kLogBytes);
+      if (Storage.readFileToBuffer(kRollsPath, rolls.get(), mt::kLogBytes - 1)) mt::parse(rolls.get(), cards->log);
+    }
+  }
   if (!Storage.exists(kSavePath)) return;
   // On the heap: 4 KB is too much for the loop task's stack.
   auto buffer = makeUniqueNoThrow<char[]>(kSaveBytes);
@@ -143,7 +305,7 @@ void TabletopActivity::save() {
 // anything else goes back to the menu.
 void TabletopActivity::back() {
   save();
-  if (screen == ui::Screen::OracleLog) {
+  if (screen == ui::Screen::OracleLog || screen == ui::Screen::Oracles || screen == ui::Screen::CheckFiles) {
     goTo(ui::Screen::Oracle);
   } else if (screen == home) {
     shelf::leave(renderer, mappedInput);
@@ -194,6 +356,7 @@ void TabletopActivity::loop() {
   input.touchX = static_cast<int16_t>(tapX);
   input.touchY = static_cast<int16_t>(tapY);
   const fui::ActionEvent event = interactions.route(input);
+  bool read = false;  // a built-in oracle answered
   switch (event.action) {
     case ui::ActionOpen:
       if ((event.value >= 1 && event.value <= 4) || event.value == static_cast<int>(ui::Screen::HitPoints) ||
@@ -212,27 +375,38 @@ void TabletopActivity::loop() {
         if (event.value < 0 || event.value > tt::kOpseOdds) return;
         tt::consultOpse(table.oracle, table.rng, event.value == tt::kOpseOdds ? tt::Opse::How : tt::Opse::Ask,
                         event.value);
+        read = true;
         break;
       }
       if (table.oracle.genre == tt::Genre::Recluse) {
         if (event.value < 0 || event.value >= tt::kRecluseOdds) return;
         tt::consultRecluse(table.oracle, table.rng, event.value);
+        read = true;
         break;
       }
       if (event.value < 0 || event.value >= tt::kOddsKinds) return;
       table.oracle.odds = static_cast<tt::Odds>(event.value);
       tt::consult(table.oracle, table.rng, tt::Kind::Ask);
+      read = true;
       break;
     case ui::ActionConsult:
       if (table.oracle.genre == tt::Genre::OnePage) {
         if (event.value < 0 || event.value >= tt::kOpseKinds) return;
         tt::consultOpse(table.oracle, table.rng, static_cast<tt::Opse>(event.value), 1);
+        read = true;
         break;
       }
       if (tt::isEngine(table.oracle.genre) || event.value < 0 || event.value >= tt::kKinds) return;
       tt::consult(table.oracle, table.rng, static_cast<tt::Kind>(event.value));
+      read = true;
       break;
     case ui::ActionAgain: {
+      if (options.mine) {
+        // The last table again, wherever it is in the list now.
+        if (cards) rollOn(mt::find(cards->library, options.file, options.table));
+        tablePage = -1;
+        break;
+      }
       // The last reading again, from its own engine and genre.
       if (table.oracle.len == 0) return;
       const tt::Reading last = table.oracle.log[table.oracle.len - 1];
@@ -247,11 +421,48 @@ void TabletopActivity::loop() {
         tt::consult(table.oracle, table.rng, static_cast<tt::Kind>(last.kind));
         table.oracle.genre = now;
       }
+      read = true;
       break;
     }
     case ui::ActionGenre:
-      table.oracle.genre = static_cast<tt::Genre>((static_cast<int>(table.oracle.genre) + 1) % tt::kGenres);
+      // For how many tables there are.
+      readTables();
+      goTo(ui::Screen::Oracles);
+      return;
+    case ui::ActionPickOracle: {
+      if (event.value < 0 || event.value >= mt::kOracles) return;
+      const auto which = static_cast<mt::Oracle>(event.value);
+      if (!mt::shows(options, which)) mt::toggle(options, which);
+      useOracle(which);
+      saveOptions();
+      save();
+      goTo(ui::Screen::Oracle);
+      return;
+    }
+    case ui::ActionShowOracle: {
+      if (event.value < 0 || event.value >= mt::kOracles) return;
+      if (!mt::toggle(options, static_cast<mt::Oracle>(event.value))) return;
+      const auto now = options.mine ? mt::Oracle::Mine : static_cast<mt::Oracle>(table.oracle.genre);
+      if (mt::visible(options, now) != now) useOracle(mt::visible(options, now));
+      saveOptions();
       break;
+    }
+    case ui::ActionRollTable:
+      rollOn(event.value);
+      break;
+    case ui::ActionTablePage:
+      tablePage = event.value;
+      requestUpdate();
+      return;
+    case ui::ActionCheckFiles:
+      logPage = 0;
+      goTo(ui::Screen::CheckFiles);
+      return;
+    case ui::ActionTotal:
+      options.total = !options.total;
+      saveOptions();
+      requestUpdate();
+      return;
     case ui::ActionLog:
       logPage = 0;
       goTo(ui::Screen::OracleLog);
@@ -301,11 +512,23 @@ void TabletopActivity::loop() {
       if (screen == ui::Screen::OracleLog) {
         table.oracle.len = 0;
         logPage = 0;
+        if (cards && cards->log.len) {
+          cards->log.len = 0;
+          saveRolls();
+        }
       } else {
         tt::clearDice(table.dice);
+        options.rollsLen = 0;
+        saveOptions();
       }
       break;
     case ui::ActionRoll:
+      if (table.dice.rolled) {
+        char dice[mt::kDiceTextBytes];
+        tt::grouped(table.dice, dice, sizeof(dice));
+        mt::keepRoll(options, dice);
+        saveOptions();
+      }
       tt::roll(table);
       break;
     case ui::ActionHp:
@@ -360,6 +583,11 @@ void TabletopActivity::loop() {
     default:
       return;
   }
+  // My tables' rolls know how many readings came after them.
+  if (read && cards && cards->log.len) {
+    mt::readingLogged(cards->log);
+    saveRolls();
+  }
   save();
   requestUpdate();
 }
@@ -377,9 +605,10 @@ void TabletopActivity::render(RenderLock&&) {
   toybox::Frame frame(target, device, noInput, interactions);
   toybox::Screen surface(frame);
 
+  const ui::Mine mine{options, cards ? &cards->library : nullptr, cards ? &cards->log : nullptr};
   switch (screen) {
     case ui::Screen::Menu:
-      ui::buildMenu(surface, table);
+      ui::buildMenu(surface, table, options);
       break;
     case ui::Screen::Cards:
       ui::buildCards(surface, table);
@@ -388,13 +617,23 @@ void TabletopActivity::render(RenderLock&&) {
       ui::buildTarot(surface, table);
       break;
     case ui::Screen::Dice:
-      ui::buildDice(surface, table);
+      ui::buildDice(surface, table, options);
       break;
     case ui::Screen::Oracle:
-      ui::buildOracle(surface, table);
+      if (options.mine) {
+        tablePage = ui::buildMyTables(surface, mine, tablePage);
+      } else {
+        ui::buildOracle(surface, table);
+      }
       break;
     case ui::Screen::OracleLog:
-      ui::buildOracleLog(surface, table, logPage);
+      ui::buildOracleLog(surface, table, mine, logPage);
+      break;
+    case ui::Screen::Oracles:
+      ui::buildOracles(surface, table, mine);
+      break;
+    case ui::Screen::CheckFiles:
+      ui::buildCheckFiles(surface, mine, logPage);
       break;
     case ui::Screen::HitPoints:
       ui::buildHitPoints(surface, table);

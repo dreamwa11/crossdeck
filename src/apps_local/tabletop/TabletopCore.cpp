@@ -198,6 +198,21 @@ int total(const Dice& d) {
   return sum;
 }
 
+void grouped(const Dice& d, char* out, const int size) {
+  int used = 0;
+  out[0] = '\0';
+  for (int k = 0; k < kDieKinds; ++k) {
+    bool first = true;
+    for (int i = 0; i < d.count; ++i) {
+      if (d.pick[i] != k) continue;
+      const int n = std::snprintf(out + used, size - used, "%s%d", first ? (used ? " | " : "") : " ", d.value[i]);
+      if (n < 0 || n >= size - used) return;
+      used += n;
+      first = false;
+    }
+  }
+}
+
 const char* majorName(const int n) { return kMajorNames[(n % kMajors + kMajors) % kMajors]; }
 const char* roman(const int n) { return kRoman[(n % kMajors + kMajors) % kMajors]; }
 const char* rankWord(const int rank) { return kRankWords[(rank - 1 + 14) % 14]; }
