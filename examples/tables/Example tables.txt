@@ -1,0 +1,47 @@
+# Tables of your own, for the Oracle's My tables.
+# Copy .txt files like this one into /tables on the card.
+# A line starting with one # is a note and never shows.
+# Two of them, ##, start a table and give it its name.
+
+## Weather on the road
+# Numbers in front make the odds. The highest is the die: this is a d100.
+01-30 Clear and still
+31-50 Low cloud. The hills come and go.
+51-65 A thin, steady rain. Everything you own is damp by noon.
+66-78 Wind. It is in your face, whichever way you turn.
+79-88 Fog. You hear the river before you see it.
+89-95 A storm on the horizon, coming this way
+96-00 Roll twice, and both are true
+
+## Who is on the road?
+# No numbers: every line is as likely as the next.
+A tinker with a cart that squeaks in three keys
+Two sisters who are not speaking to each other
+A soldier walking home without boots
+A child who says her goose knows the way
+A tax collector, lost, and trying to hide it
+Someone wearing your coat. You are also wearing your coat.
+- 7 monks, one of them arguing with the other six
+
+## Tavern names
+# Numbered 11 to 66 in sixes: a d66, two dice read one after the other.
+11-13 The Patient Eel
+14-16 The Second Bell
+21-23 The Borrowed Ladle
+24-26 The Lantern and Louse
+31-33 The Quiet Anvil
+34-36 The Last Dry Step
+41-43 The Honest Badger
+44-46 The Upside-Down Boat
+51-53 The Widow's Kettle
+54-56 The Sleeping Magistrate
+61-63 The Half Moon and a Bit
+64-66 No name, only a painted fish
+
+## How does it go wrong?
+1 The door was never locked
+2 Someone else got here first
+3 It works, but it is loud
+4 You are recognised
+5 The price just went up
+6 Nothing goes wrong. That is worse.
