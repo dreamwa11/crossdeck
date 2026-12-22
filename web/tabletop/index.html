@@ -312,67 +312,53 @@ function die(x, y, k, text) {
   say(x, y + (k === 0 ? 11 : 0), 96, 96, text, 'ui');
 }
 
+/* The menu: CrossDeck's card shelf, as the device deals it (DeckShelfActivity):
+   a card a tool, its rank in the corner, its mark, its name and what it holds. */
+const SHELF_ICONS = {"shelf_cards": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA+0lEQVR42u1Z2RXDMAiz9Lr/ynSCpj7EkQS+iZEMsUEeo63t3QbHtS0iFgKAu8ZkMPhZnxQC5uQbQsAuygWeJOgM/l/dWzYBW/hRXUggCPzMt4jMgB1uCFSZgAg8hBsBzwyYuAyPM8FE8BISTAZ/TIIFwB+RYBHw2yRYCPwWCRYDv0yCBQafo5j07te95w0WK53lUmLB0lnCwHFzY7SKIMqCPTIDTaAJvJ0ACt/IP0/I22fgM8Ecyer00jygkjvMcR2oZuIdX7kAvCP3qSRCSWyMIB3fqytF5GNERjuNzdMDotkCI0gbnbkIIRaIn/FK2c3c082KyzRtx/YFCgc+RvMh4T4AAAAASUVORK5CYII=", "shelf_tarot": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABCUlEQVR42u1YyxLEIAgzjP//y9l7Z2erlgB25VoLCaA8Wjty5L8FAp10tME7HRCB9rAz5IguBH09q4h2swDwpe4AB3Vy0RZnccMJPBwuMlec3x+CR3YKmQD86jOKldTvherHVe+QI2zB++lpM0qgPPjZOhANHiO2e2t792omaMgQWbWtbS5RBBhJwKOfx9siIIuCBb8gXJgjfv5jSc/gHZFv3znjJe98psoptvHyIPwSQ0GkJ7cHfHBGMpSE75hOK1GVAArsgVxGylelEKt5/44AkkjQMwLRJKYXCZWWu/SciVeKXUqzp1ruhulUrdfVOqSeC227UXFIyRg0mGUfCYWo3IL4yJGd5QOTcTxLoLzM5AAAAABJRU5ErkJggg==", "shelf_dice": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAlElEQVR42u2ZUQrAIAxDU9n9r9ydYOAMc1Zfvi0kW+0TKiF0tqLjTK7sMRY23uW1FTH/6KnteAdy8K7M+urx9g/EykOmfAsRgAA/B0iTGW69FSBN8Ln1tFCYrHDrJUnXhNfsp5BkjBIADsABOAAHGKMEgANwAA7AAcYoAQiw5qYmR6dAqsg+Y9sWiiob1fJrVoRO1w1+FSJMAf7cTwAAAABJRU5ErkJggg==", "shelf_oracle": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA10lEQVR42u1YUQ7FMAgqZve/Mu8EL9k6lC7K99aCtVRdazAYfBpIWpdV+6GAdOreMBCXcggz+ddrIGlTiP+TCqBgPao4XSYzgCoFQxB9/PmOm8KZJeAOeYrslBUuBKGbwGWjT1NLjtgkiISIbp1oJES/JPJKAXCRd74DR52AFSNgBJgEcNW1oRIBDpdBdgrRHf2nAnDitOTzPXFU1u4ZVSxMgys6m/rdCQMzuOCAO2DtyOCuZNvPRukeNJ/yEk8x16qczkwdOmajVhGtUqjSddjmBAaD7vgByWIvQPuRwxgAAAAASUVORK5CYII=", "shelf_hp": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABF0lEQVR42u1Yyw7DIAzD0f7/l7171U4l2Ek74TOEgPNwGGNjY2OjE0jsociWxA4WD5u1S/UDQ+z4lX26IgVG50vCPUM1GsMMd4zQnC9QJnkYqhUK7FwuoqjUHu0pbJz6FIY+cdwPZ6+K8XLED6ownltC2cUA1f0lip2XN8m/yoHREE6vuQArGIDg0NkkZXIdHAywQ8l+Cqin84wwNi9WNLV4yRw+VYUqWIDq8sjK2GToQCGh74YQmubkqYfLzAM0xjgd84CKCaidX52JKWQhPcrG4guyOuZXxVz2GwYO51cSTlHfJT8gaGhS0uYWBknAws68rIVmLkGHNgqjOKPb+W75jKfNxOh4uGjQ+njscHF3EN/Y2NDhCx9FP0qVUbqlAAAAAElFTkSuQmCC", "shelf_clocks": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA9klEQVR42u2aixHEIAhEszvpv2WugcuMIsiGSAHyIHwUcl1HagUJZ9pOndgAnMqAQvAQFgiALzEhAR4bznAZYAmhuHwmisDDdNwi5Rfe/KLDM7NhZ4uOMa8BFpgzaUYwCT6jlJonhCrgp3SyoFGFViuKen9YN1/k/b+MFPb+EAOvl0srA0wwfJ5YrM0XuCtreMTXpmqD+mQSV75toZoDOH1gwgAI34see9RJYnUDTL1HUPj+M1TZKDALXdJN0UfMcF+hyETarZNRE7IN8JitQlVGTA3VGD2r3Am/cpmzjeP1s+Bos2JqseRrsWZts+iW+NXgSLX8AEeLNVIIW/YYAAAAAElFTkSuQmCC", "shelf_prompts": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAtUlEQVR42u1ZwRaAIAhzvv7/l9etW2YhhLpd1WLAnE9LEYS9gcYYE8bUNZkTJPdCTRp8dyx1JQ2wMU5rrxqyjq8VgHOwZURSpm8hERABI47BTkxv0XpWgEFrbglgBQ1YSCBozaMGYCg3tAuJwEI+UOQDwT6wvQbS+EA0CbWQCIiAnPhfN377PXhWIOJqkpmOEuZ/SQOBrkxto6sRYKCAOapP0z0/bddCyPb4h0mMa9qrT0Hwxgl6XRtWNmSh9gAAAABJRU5ErkJggg==", "shelf_turns": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAsElEQVR42u2YUQ7AIAhDkXD/K7P/ZcY4FYrp+1q2xYhiqYgQQkgmbfDdJ/8PRycm33uXih0a16MyRhfSK3ryn2Pr4hmBPgOnhGHr2JakbtA7UD6FGMDOAOCLmf7Uc2cKBQTQKhc4gnIfKO1G5QY3KnSjRU0iYVeiSldCKxu5FRWCd6Pt9QwrX1Zdc7VayvwJwJF3xw6tPIQb9U3FL8WNjurAFZd6Z280qJDRmxNCSJcHsAYeQ34IbwoAAAAASUVORK5CYII=", "shelf_map": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAx0lEQVR42u2ZwQrDMAxD45L//2XtslOhm9PIZitP0EsDSp6bpCCPgRBySO+nXWFYeIXv2T/cACouULowUbTwu/No1SeKF56dT3c9wlARJd7tAOsTwHR9yovx6i13CeA6lFF96Gey+mHa+/Zr92j4V3zz2vI/xp8LAAAAAAAAAAAAAAAAAAAAAAAAGLYQ1hmzyx1sZY3VlU7P4nRa1SHybEqntZlOLzU41ByXb6WCUZROdzVElgF+riUVxbdJd1NwPL4ti9DT9AK7GSlM458HPwAAAABJRU5ErkJggg=="};
+// Installed on its own there is no start page to go back to.
+const alone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+function drawShelfCard(x, y, w, h, rank, icon48, name, face, under) {
+  fill(x, y, w, h, '#fff', 12); stroke(x, y, w, h, '#000', 2, 12); stroke(x + 5, y + 5, w - 10, h - 10, '#000', 1, 7);
+  say(x + 13, y + 10, 30, 26, rank, 'button', 'left');
+  const top = y + 32, ny = y + h - 12 - 2 * 20 - 6 - 30;
+  icon(icon48, x + Math.round((w - 48) / 2), top + Math.round((ny - 4 - top - 48) / 2));
+  say(x + 7, ny, w - 14, 30, name, face);
+  under.forEach((l, i) => { if (l) say(x + 7, ny + 36 + i * 20, w - 14, 20, cutToWidth(l, w - 16), 'tile'); });
+}
+function cutToWidth(s, w) {
+  if (widthOf(s, 'tile') <= w) return s;
+  while (s && widthOf(s + '...', 'tile') > w) s = s.slice(0, -1);
+  return s.trimEnd() + '...';
+}
 function drawMenu() {
-  header('TABLETOP');
-  // Four doors, then two rows of bands: hit points and clocks, then the
-  // storytelling tools. The doors' pictures are drawn smaller to make room.
-  const gap = 12, th = 236, art = 0.7, tw = Math.floor((W - 2 * M - gap) / 2);
-  for (let i = 0; i < 4; ++i) {
-    const x = M + (i % 2) * (tw + gap), y = 90 + Math.floor(i / 2) * (th + gap), cx = x + tw / 2;
-    fill(x, y, tw, th, '#fff', 14); stroke(x, y, tw, th, '#000', 2, 14);
-    hit(x, y, tw, th, () => go(['cards', 'tarot', 'dice', 'oracle'][i]));
-    let a, b;
-    ctx.save(); ctx.translate(cx, y); ctx.scale(art, art); ctx.translate(-cx, -y);
-    if (i === 0) {
-      cardBack(cx - 60, y + 26, 82, 116, t.cards.back); cardFrame(cx - 22, y + 50, 82, 116);
-      say(cx - 16, y + 58, 30, 26, 'A', 'ui'); iconAt('spades_40', cx + 19, y + 98);
-      a = `${t.cards.order.length} of ${t.cards.size} left`; b = t.jokers ? 'With jokers' : 'No jokers';
-    } else if (i === 1) {
-      cardFrame(cx - 54, y + 8, 108, 168);
-      icon('rws_menu_00', cx - 48, y + 12);
-      a = `${t.tarot.order.length} of ${t.tarot.size} left`; b = t.spread ? 'Three-card spread' : 'One at a time';
-    } else if (i === 2) {
-      die(cx - 74, y + 30, 5, '20');
-      icon('d6_48', cx + 22, y + 112); say(cx + 22, y + 112, 48, 48, '6', 'ui');
-      const d = t.dice;
-      a = d.rolled ? (t.opts.total ? `Last roll: ${total(d)}` : grouped(d)) : d.pick.length ? 'Ready to roll' : 'No dice picked'; b = formula(d);
-    } else {
-      iconAt('crystal_ball_120', cx, y + 38);
-      const o = t.oracle;
-      a = t.opts.mine ? t.tables.table || 'Pick a table' : o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question';
-      b = ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse', 'My tables'][oracleNow()] || 'Fantasy';
-    }
-    ctx.restore();
-    say(x + 8, y + th - 104, tw - 16, 44, ['CARDS', 'TAROT', 'DICE', 'ORACLE'][i], 'display');
-    say(x + 8, y + th - 62, tw - 16, 28, a, fitFace(a, tw - 16, ['ui', 'button', 'tile']));
-    say(x + 8, y + th - 34, tw - 16, 24, b, fitFace(b, tw - 16, ['button', 'tile']));
+  // The title, with the way back to the start page in front of it.
+  const tx = alone ? M : M + 26, d = t.dice, o = t.oracle, h = t.hp, k = t.trackers, T = t.turns, P = t.prompts;
+  if (!alone) {
+    for (let i = 0; i < 12; ++i) { fill(M + i, 50 - i, 4, 3, '#000'); fill(M + i, 50 + i, 4, 3, '#000'); }
+    hit(0, 14, tx + widthOf('Tabletop', 'display') + 10, 70, () => { location.href = '../'; });
   }
-  // Two bands under the doors: hit points, and clocks and tracks.
-  const by = 90 + 2 * (th + gap), bw = Math.floor((W - 2 * M - gap) / 2), h = t.hp, k = t.trackers;
-  const cx2 = W - M - bw;
-  for (const [x, fn] of [[M, () => go('hp')], [cx2, () => { trackEditing = false; go('clocks'); }]]) {
-    fill(x, by, bw, 84, '#fff', 14); stroke(x, by, bw, 84, '#000', 2, 14); hit(x, by, bw, 84, fn);
-  }
-  const v = h.value.slice(0, h.shown).join(' / ');
-  say(M, by + 8, bw, 30, 'HIT POINTS', 'button');
-  say(M + 8, by + 36, bw - 16, 44, v, fitFace(v, bw - 16, ['display', 'ui']));
-  const full = k.filter(isFull).length;
-  const c = !k.length ? 'none yet' : full ? `${k.length}, ${full} full` : `${k.length} running`;
-  say(cx2, by + 8, bw, 30, 'CLOCKS', 'button');
-  say(cx2 + 8, by + 36, bw - 16, 44, c, fitFace(c, bw - 16, ['display', 'ui', 'button']));
-  // Prompts, Turns, Map Crawl: a third each.
-  const sy = by + 84 + gap, sw = Math.floor((W - 2 * M - 2 * gap) / 3), T = t.turns, P = t.prompts;
-  const lastPlace = P.last && P.places[P.last];
-  const lines = [
-    ['PROMPTS', P.last ? (lastPlace && lastPlace.pos >= 0 ? `Prompt ${lastPlace.pos + 1}` : 'Not started') : 'No deck yet', () => go('prompts')],
-    ['TURNS', T.e.length ? `Round ${T.round}` : 'No one yet', () => { turnSel = -1; turnArmed = ''; go('turns'); }],
-    ['MAP CRAWL', `${t.map.mode ? 'Wilds' : 'Dungeon'} · ${t.map.cell.flat().filter(Boolean).length}`, () => go('map')],
+  say(tx, 20, W - tx - M, 60, 'Tabletop', 'display', 'left');
+  const place = P.last && P.places[P.last], full = k.filter(isFull).length;
+  const seen = t.map.cell.flat().filter(Boolean).length;
+  const cards = [
+    ['cards', 'Cards', `${t.cards.order.length} of ${t.cards.size} left`, t.jokers ? 'With jokers' : 'No jokers'],
+    ['tarot', 'Tarot', `${t.tarot.order.length} of ${t.tarot.size} left`, t.spread ? 'Three cards' : 'One at a time'],
+    ['dice', 'Dice', d.rolled ? (t.opts.total ? `Last roll: ${total(d)}` : grouped(d)) : d.pick.length ? 'Ready to roll' : 'No dice picked', formula(d)],
+    ['oracle', 'Oracle', t.opts.mine ? t.tables.table || 'Pick a table' : o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question',
+      ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse', 'My tables'][oracleNow()] || 'Fantasy'],
+    ['hp', 'Hit Points', h.value.slice(0, h.shown).join(' / ')],
+    ['clocks', 'Clocks', k.length ? `${k.length} running` : 'None yet', full ? `${full} full` : '', () => { trackEditing = false; }],
+    ['prompts', 'Prompts', P.last ? P.last.replace(/\.txt$/i, '') : 'No deck yet', P.last ? (place && place.pos >= 0 ? `Prompt ${place.pos + 1}` : 'Not started') : ''],
+    ['turns', 'Turns', T.e.length ? (T.current < 0 ? 'Ready' : `Round ${T.round}`) : 'No one yet', T.current >= 0 ? T.e[T.current].name : '', () => { turnSel = -1; turnArmed = ''; }],
+    ['map', 'Map Crawl', t.map.mode ? 'Wilds' : 'Dungeon', `${seen} explored`],
   ];
-  lines.forEach(([name, line, fn], i) => {
-    const x = M + i * (sw + gap);
-    fill(x, sy, sw, 84, '#fff', 14); stroke(x, sy, sw, 84, '#000', 2, 14); hit(x, sy, sw, 84, fn);
-    say(x + 6, sy + 8, sw - 12, 30, name, fitFace(name, sw - 12, ['button', 'tile']));
-    say(x + 6, sy + 40, sw - 12, 34, line, fitFace(line, sw - 12, ['button', 'tile']));
+  const gap = 8, rowGap = 12, top = 96, cw = Math.floor((W - 2 * M - 2 * gap) / 3), ch = Math.floor((784 - top - 2 * rowGap) / 3);
+  // One face for every name: the largest they all fit a line of.
+  const face = cards.every(c => widthOf(c[1], 'button') <= cw - 14) ? 'button' : 'tile';
+  cards.forEach(([id, name, a, b, before], i) => {
+    const x = M + (i % 3) * (cw + gap), y = top + Math.floor(i / 3) * (ch + rowGap);
+    drawShelfCard(x, y, cw, ch, i ? String(i + 1) : 'A', 'shelf_' + id, name, face, [a, b]);
+    hit(x, y, cw, ch, () => { if (before) before(); go(id); });
   });
 }
 // A clock: slices clockwise from twelve, filled ones black, spokes white
@@ -1778,7 +1764,7 @@ window.addEventListener('resize', fit);
 load();
 storyFix();
 Promise.all([
-  ...Object.entries({ ...ICONS, ...MAP_ICONS }).map(([k, src]) => new Promise(res => { const i = new Image(); i.onload = () => { img[k] = i; res(); }; i.onerror = res; i.src = src; })),
+  ...Object.entries({ ...ICONS, ...MAP_ICONS, ...SHELF_ICONS }).map(([k, src]) => new Promise(res => { const i = new Image(); i.onload = () => { img[k] = i; res(); }; i.onerror = res; i.src = src; })),
   document.fonts.load('20px Rubik', 'TABLETOP 0123456789'),
 ]).then(() => {
   fit();

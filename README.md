@@ -159,8 +159,8 @@ CrossDeck runs no servers of its own and sends no usage or crash reports.
 
 ## On your phone
 
-The card games and Tabletop also exist as web pages in the same black-and-white
-style, at **[dreamwa11.github.io/crossdeck](https://dreamwa11.github.io/crossdeck/)**.
+The card games and Tabletop also exist as web pages, dealt as cards like the
+device's own shelf, at **[dreamwa11.github.io/crossdeck](https://dreamwa11.github.io/crossdeck/)**.
 Open one, add it to your home screen, and it plays offline from then on.
 
 The whole firmware also runs in a computer's browser at
