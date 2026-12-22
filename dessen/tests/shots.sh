@@ -99,6 +99,20 @@ case $APP in
       "check 5 pc"
       "log 5 ncpcppc"
     ) ;;
+  mythic)
+    # Focus starts on 50/50; after it come the other odds, then Scene, Event,
+    # Words and Lists. On the lists it starts on Add, the lines before it.
+    PRELOAD_NAME=mythic.txt
+    PRELOAD=$'mythic 1\nchaos 6\nthread 1 Find the ancient tomb\nthread 2 Get home before winter\ncharacter 1 The Marlowe Gang\ncharacter 2 Dr. Okafor\ncharacter 3 The pharmacy\ncharacter 4 The Marlowe Gang\ncharacter 5 Stray dog\ncharacter 6 \xc3\x85ke Sj\xc3\xb6berg\nroll 5 0 5 6 0 0 0 0 0 0 0 0 \nroll 1 0 6 3 0 0 0 0 3 6 0 0 \nroll 0 4 6 44 33 4 37 78 0 0 0 0 The Marlowe Gang\n'
+    STATES=(
+      "fresh 5 "
+      "event 5 "
+      "scene 5 nnnnnc"
+      "words 5 nnnnnnnc"
+      "lists 5 nnnnnnnnc"
+      "line 5 nnnnnnnncnnnc"
+      "log 5 pppppppc"
+    ) ;;
   prompts)
     # The example deck, written on first open. In a deck the focus starts on
     # Next, with Shuffle after it.
@@ -138,6 +152,7 @@ for size in 480x800 800x480 1448x1072; do
     rm -rf "${FS:?}"/* && mkdir -p "$FS/app"
     [ "$APP" = tables ] && [ "$name" != fresh ] && mkdir -p "$FS/tables"
     [ "$APP" = oracle ] && cp "$HERE/build/oracle.dat" "$FS/app/"
+    [ "$APP" = mythic ] && cp "$HERE/build/mythic.dat" "$FS/app/"
     [ "$APP" = tarot ] && cp "$HERE/build/tarot.dat" "$FS/app/"
     if [ -n "${PRELOAD:-}" ] && [ "$name" != fresh ]; then printf '%s' "$PRELOAD" > "$FS/app/$PRELOAD_NAME"; fi
     printf '%s' "${keys:-}" | tr '|' '\n' | DESSEN_SCREEN=$size DESSEN_SEED=$seed DESSEN_FS_ROOT=$FS \

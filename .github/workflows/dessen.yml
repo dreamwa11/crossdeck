@@ -6,9 +6,9 @@ name: Dessen apps
 on:
   push:
     branches: [main, "qa/**"]
-    paths: ["dessen/**", "src/apps_local/tabletop/**", "src/apps_local/story/**", ".github/workflows/dessen.yml"]
+    paths: ["dessen/**", "src/apps_local/tabletop/**", "src/apps_local/story/**", "tools_local/gen_mythic.py", ".github/workflows/dessen.yml"]
   pull_request:
-    paths: ["dessen/**", "src/apps_local/tabletop/**", "src/apps_local/story/**", ".github/workflows/dessen.yml"]
+    paths: ["dessen/**", "src/apps_local/tabletop/**", "src/apps_local/story/**", "tools_local/gen_mythic.py", ".github/workflows/dessen.yml"]
   workflow_dispatch:
 
 jobs:

@@ -16,6 +16,7 @@ firmware. One `app.bin` runs on every board.
 | Turns | An initiative order of up to ten: a card for whose turn it is and who comes next, Next Turn and the rounds; each person has a screen of their own for initiative (or a d20), name, and out or in. Saved. |
 | Prompts | Decks of prompts from .txt files in `/prompts` on the card (the folder CrossDeck reads), or the app's own folder: dealt in order or shuffled, with sections; where you are in each deck is kept. |
 | My Tables | Your own roll tables from .txt files in `/tables` on the card (the folder CrossDeck reads), or the app's own folder: ranges, equal odds and d66, a list of what needs a look in the files, and a log. In CrossDeck this is part of the Oracle; the two together would not fit in 64 KB. The format is in [CrossDeck's README](../README.md#your-own-roll-tables). |
+| Mythic | *Mythic Game Master Emulator Second Edition* by Tana Pigeon: the Fate Chart, scenes, random events, the 47 Meaning Tables, the Threads and Characters lists, and a log. In CrossDeck this is part of the Oracle; here it is its own app, for the same reason as My Tables. Unofficial, [CC BY-NC 4.0](../README.md#mythic-is-not-mit), and not to be sold. Its tables' words are in `mythic.dat` beside it. |
 | Map Crawl | A dungeon or the wilds, drawn square by square as you explore, each square with its mark and a line. Saved. |
 
 Every app runs in Dessen's default 64 KB, so on the boards without PSRAM (the
@@ -36,7 +37,7 @@ checked against it: Cards deals what CrossDeck's Cards deals from the same
 seed, and Hit Points and Dice end 20,000 random operations in the same state.
 The rest are in C++ and compile CrossDeck's code itself, unchanged:
 `TabletopCore.cpp` (Tarot, Clocks), `TabletopOracle.cpp` and
-`TabletopEngines.cpp` (Oracle), `MyTables.cpp` (My Tables), and `TurnsCore.cpp`, `PromptsCore.cpp` and
+`TabletopEngines.cpp` (Oracle), `MyTables.cpp` (My Tables), `Mythic.cpp` (Mythic), and `TurnsCore.cpp`, `PromptsCore.cpp` and
 `MapCrawlCore.cpp` from `src/apps_local/story/`. They draw with one shared
 `apps/ui.h`, which keeps Dessen's screen standards in one place; Prompts and My
 Tables find their files with `apps/folder.h`.
@@ -48,6 +49,10 @@ CrossDeck's `OracleTables.h`: the dice ranges stay in the program, the text
 goes to the file, and the app reads a row at a time. That brings the app to
 about 50 KB of its 64. `tests/test_oracle_file.sh` builds CrossDeck's oracle both ways and
 checks that 18,800 readings in every genre come out the same.
+
+Mythic's Meaning Tables go the same way: `tools_local/gen_mythic.py --words`
+writes their words to `mythic.dat`, and `tests/test_mythic_file.sh` checks every
+one against CrossDeck's. The app takes about 39 KB of its 64.
 
 Tarot's 78 drawings are a megabyte, so they go the same way:
 `tools/gen_tarot_file.py` unpacks CrossDeck's `TabletopRws.h` into
@@ -67,8 +72,8 @@ firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
 `feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint
 2.1.0 came out without Dessen; its maintainers plan to merge that branch next
 ([pull request 4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)),
-and until then it takes a build of the branch. Keep `oracle.dat` in the Oracle's folder and `tarot.dat`
-in Tarot's. Then
+and until then it takes a build of the branch. Keep `oracle.dat` in the Oracle's folder, `tarot.dat`
+in Tarot's and `mythic.dat` in Mythic's. Then
 **Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
 
 ## Building and testing
@@ -93,7 +98,7 @@ Nothing here has run on a device yet.
 - `apps/<app>.c` the app; `apps/<app>_core.h` its logic, plain C with no Dessen
   calls; `apps/<app>_art.h` its art, generated; `apps/<app>.json` its manifest.
 - `apps/<app>.cpp` the C++ apps (Tarot, Oracle, Clocks, Turns, Prompts, My
-  Tables, Map Crawl), drawing with `apps/ui.h`, with `apps/include/` and `apps/libc/`
+  Tables, Mythic, Map Crawl), drawing with `apps/ui.h`, with `apps/include/` and `apps/libc/`
   (above); `apps/oracle_text.h` reads the Oracle's tables from `oracle.dat`.
 - `tools/gen_oracle_file.py` and `tools/gen_tarot_file.py` make the two data
   files from CrossDeck's headers, at build time.

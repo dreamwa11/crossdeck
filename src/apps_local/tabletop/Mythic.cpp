@@ -1,7 +1,6 @@
 #include "Mythic.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 
@@ -76,7 +75,7 @@ void addEvent(const State& s, const Dice& dice, Reading& r) {
 const char* wordAt(const int table, const int column, const int roll) {
   // The first two tables have a list for each word.
   const int list = table < 2 ? table * 2 + column : table + 2;
-  return roll >= 1 && roll <= 100 ? text::kWords + text::kList[list][roll - 1] : "";
+  return roll >= 1 && roll <= 100 ? text::word(list, roll) : "";
 }
 
 // An event on the table's focus was asked of a list with nothing on it.
@@ -225,7 +224,8 @@ void tableKey(const int table, char* out, const int size) {
     std::snprintf(out, size, "%s", name + sizeof(kCharacter) - 1);
   } else {
     std::snprintf(out, size, "%s", name);
-    if (char* tail = std::strstr(out, kDescriptors)) *tail = '\0';
+    const int cut = static_cast<int>(std::strlen(out)) - static_cast<int>(sizeof(kDescriptors) - 1);
+    if (cut > 0 && std::strcmp(out + cut, kDescriptors) == 0) out[cut] = '\0';
   }
 }
 const char* listName(const List which) { return which == List::Threads ? "Threads" : "Characters"; }

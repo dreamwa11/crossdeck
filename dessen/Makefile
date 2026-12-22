@@ -7,7 +7,7 @@ FREEINK_SDK ?= $(DESSEN)/../freeink-sdk
 RISCV ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf- || \
                  echo $(HOME)/.platformio/tools/toolchain-riscv32-esp/bin/riscv32-esp-elf-)
 
-APPS = cards hp dice oracle clocks turns prompts tables mapcrawl tarot
+APPS = cards hp dice oracle clocks turns prompts tables mythic mapcrawl tarot
 # The apps with logic of their own to unit-test, and the oracle's C library.
 UNITS = cards hp dice libc
 SDK = $(DESSEN)/sdk
@@ -61,6 +61,14 @@ CXX_SRC_prompts = $(STORY)/PromptsCore.cpp
 CXX_SRC_tables = $(TABLETOP)/MyTables.cpp
 # What fits beside the code in 64 KB; CrossDeck keeps 120 tables and 30 rolls.
 DEFS_tables = -DMYTABLES_TABLES=100 -DMYTABLES_ROLLS=16
+# Mythic's Meaning Tables keep their words in build/mythic.dat, beside the app
+# on the card; the rest of the book's text is in the program.
+CXX_SRC_mythic = $(TABLETOP)/Mythic.cpp
+DEFS_mythic = -DMYTHIC_WORDS_IN_FILE
+EXTRA_mythic = $(TABLETOP)/mythic/MythicText.h
+build/mythic.dat: $(TABLETOP)/mythic/mythic.txt ../tools_local/gen_mythic.py
+	@mkdir -p build
+	python3 ../tools_local/gen_mythic.py --words $@
 CXX_SRC_mapcrawl = $(STORY)/MapCrawlCore.cpp
 # Tarot's 78 drawings are a megabyte: they live in build/tarot.dat, beside the
 # app on the card (see tools/gen_tarot_file.py).
@@ -86,7 +94,7 @@ build/$(1).bin: apps/$(1).cpp apps/ui.h apps/folder.h $(CXX_SRC_$(1)) $(EXTRA_$(
 	@echo "$$@: $$$$(wc -c < $$@) bytes"
 endef
 comma = ,
-CXX_APPS = oracle clocks turns prompts tables mapcrawl tarot
+CXX_APPS = oracle clocks turns prompts tables mythic mapcrawl tarot
 $(foreach a,$(CXX_APPS),$(eval $(call CXX_APP,$(a))))
 
 build/test_libc: tests/test_libc.cpp apps/libc/dsn_libc.c
@@ -108,26 +116,29 @@ runner:
 
 # Unit tests for each app's logic, then each app driven through its screens
 # in the desktop runner, on a buttons board and a touch board.
-test: $(UNITS:%=build/test_%) $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat runner
+test: $(UNITS:%=build/test_%) $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat build/mythic.dat runner
 	python3 tools/gen_art.py --check apps/cards_art.h $(ART_cards)
 	python3 tools/gen_art.py --check apps/hp_art.h $(ART_hp)
 	python3 tools/gen_art.py --check apps/dice_art.h $(ART_dice)
 	python3 tools/gen_art.py --check apps/tarot_art.h $(ART_tarot)
 	@for a in $(UNITS); do build/test_$$a || exit 1; done
 	./tests/test_oracle_file.sh
+	./tests/test_mythic_file.sh
 	@for a in $(APPS); do ./tests/drive.sh $(RUNNER) $$a || exit 1; done
 
 # Pictures of every screen, at the three sizes Dessen's screen tests use, in
 # build/shots/.
-shots: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat runner
+shots: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat build/mythic.dat runner
 	@for a in $(APPS); do ./tests/shots.sh $(RUNNER) $$a || exit 1; done
 
 # One folder per app, ready for /plugins/ on the SD card.
-sd: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat
+sd: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat build/mythic.dat
 	@for a in $(APPS); do mkdir -p build/sd/plugins/$$a && cp build/$$a.bin build/sd/plugins/$$a/app.bin && \
 	  cp apps/$$a.json build/sd/plugins/$$a/manifest.json; done
 	cp build/oracle.dat build/sd/plugins/oracle/oracle.dat
 	cp build/tarot.dat build/sd/plugins/tarot/tarot.dat
+	cp build/mythic.dat build/sd/plugins/mythic/mythic.dat
+	cp $(TABLETOP)/mythic/LICENSE.md build/sd/plugins/mythic/LICENSE.md
 	@echo "build/sd/plugins/: copy these folders to /plugins/ on the card"
 
 clean:

@@ -3,6 +3,9 @@
 
     python3 tools_local/gen_mythic.py          write both
     python3 tools_local/gen_mythic.py --check  fail when either is out of date
+    python3 tools_local/gen_mythic.py --words FILE
+        the Meaning Tables' words as a data file, for the Dessen app: 49 lists of
+        a hundred 16-bit offsets, then the words they point at, each ended by a 0
 
 The source is src/apps_local/tabletop/mythic/mythic.txt. Its text is by Tana
 Pigeon, Word Mill Games, CC BY-NC 4.0; see LICENSE.md beside it.
@@ -66,14 +69,19 @@ def wrapped(items, width=116):
     return out + [line]
 
 
-def header(chart, focus, adjust, tables):
-    q = json.dumps
+def pooled(tables):
     pool, at = "", {}
     lists = [words for _, both in tables for words in both]
     for word in sorted({w for words in lists for w in words}):
         at[word] = len(pool)
         pool += word + "\0"
     assert len(pool) < 65536
+    return lists, at, pool
+
+
+def header(chart, focus, adjust, tables):
+    q = json.dumps
+    lists, at, _ = pooled(tables)
     out = [f"// {line}" for line in NOTICE]
     out += ["", "// clang-format off", "", "#pragma once", "", "#include <cstdint>", "", "namespace mythic {", "namespace text {", ""]
     out += [f"constexpr const char* kOdds[{len(chart)}] = {{"] + wrapped([q(o) + "," for o, _ in chart]) + ["};"]
@@ -86,6 +94,7 @@ def header(chart, focus, adjust, tables):
     out += [f"constexpr Focus kFocus[{len(focus)}] = {{"] + [f"    {{{n}, {l}, {q(f)}}}," for n, f, l in focus] + ["};"]
     out += [f"constexpr const char* kAdjust[{len(adjust)}] = {{"] + wrapped([q(a) + "," for a in adjust]) + ["};"]
     out += [f"constexpr const char* kTable[{len(tables)}] = {{"] + wrapped([q(n) + "," for n, _ in tables]) + ["};"]
+    out += ["// The word a d100 lands on in a list.", "#ifdef MYTHIC_WORDS_IN_FILE", "const char* word(int list, int roll);  // the program's own", "#else"]
     out += ["// The first two tables have two lists of a hundred, the others one. Each entry is"]
     out += ["// where its word starts in kWords.", f"constexpr uint16_t kList[{len(lists)}][100] = {{"]
     for words in lists:
@@ -100,7 +109,8 @@ def header(chart, focus, adjust, tables):
             out.append(f'    "{line}"')
             line = ""
         line += word + "\\0"
-    out += [f'    "{line}";', "", "}  // namespace text", "}  // namespace mythic", ""]
+    out += [f'    "{line}";', "inline const char* word(const int list, const int roll) { return kWords + kList[list][roll - 1]; }"]
+    out += ["#endif", "", "}  // namespace text", "}  // namespace mythic", ""]
     return "\n".join(out)
 
 
@@ -115,6 +125,11 @@ def script(chart, focus, adjust, tables):
 
 def main():
     parsed = read()
+    if "--words" in sys.argv:
+        lists, at, pool = pooled(parsed[3])
+        offsets = b"".join(at[w].to_bytes(2, "little") for words in lists for w in words)
+        pathlib.Path(sys.argv[sys.argv.index("--words") + 1]).write_bytes(offsets + pool.encode("ascii"))
+        return
     stale = False
     for path, text in ((HERE / "MythicText.h", header(*parsed)), (WEB, script(*parsed))):
         if "--check" in sys.argv:

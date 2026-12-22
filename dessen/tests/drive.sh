@@ -810,6 +810,113 @@ tarot() {
   done
 }
 
+mythic() {
+  local out0
+  out0=$(printf 'cb' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" 2>&1)
+  check "without mythic.dat it says what is missing" has "$out0" "status \\| missing mythic.dat"
+  # 64 KB and no PSRAM: an X4 or an X3 (ESP32-C3) runs it.
+  check "it needs no PSRAM" bash -c "! grep -q psram '$HERE/apps/$APP.json'"
+  for size in 480x800 800x480 1448x1072; do
+    rm -rf "${FS:?}"/* && mkdir -p "$FS/app" && cp "$HERE/build/mythic.dat" "$FS/app/"
+    local out f answer
+    out=$(run "$size" buttons "")
+    check "$size: nothing asked yet" has "$out" "reading \| none"
+    check "$size: the Chaos Factor starts at 5" has "$out" "counter value=5 \| Chaos"
+    check "$size: nine odds" test "$(grep -c 'button | Ask ' <<< "$out")" -eq 9
+    check "$size: 50/50 is 50% at Chaos 5" has "$out" "button \| Ask 50/50 50%"
+    check "$size: Again is greyed" has "$out" "button style=prominent state=disabled \| Roll Again"
+
+    out=$(run "$size" buttons "c")
+    f=$(frame "$out")
+    check "$size: Confirm asks at 50/50 (the focus starts there)" has "$f" "reading kind=50/50,%20Chaos%205 .*yes%20on%2050%20or%20less \| (Exceptional )?(Yes|No)$"
+    check "$size: and marks the odds asked" has "$f" "button state=selected \| Ask 50/50 50%"
+    answer=$(last 'reading ' <<< "$f")
+    out=$(run "$size" buttons "")
+    check "$size: the reading is saved" test "$(last 'reading ' <<< "$out")" = "$answer"
+
+    # Chaos up twice, to 7: the odds follow, and it is saved.
+    local up
+    up=$(centre "$out" 'button \| Chaos Up')
+    out=$(run "$size" touch "t$up;t$up;")
+    check "$size: two taps on + make it 7" has "$(frame "$out")" "counter value=7 \| Chaos"
+    check "$size: and 50/50 is 75%" has "$(frame "$out")" "Ask 50/50 75%"
+    out=$(run "$size" touch "t$up;t$up;t$up;t$up;")
+    check "$size: it stops at 9" has "$(frame "$out")" "counter value=9 \| Chaos"
+    check "$size: where + is greyed" has "$(frame "$out")" "button state=disabled \| Chaos Up"
+    check "$size: and the card still shows the answer" test "$(last 'reading ' <<< "$out")" = "$answer"
+
+    # At 9 only a 10 is expected: a dozen scenes show both others.
+    local scene
+    scene=$(centre "$out" 'button \| Test the Scene')
+    out=$(run "$size" touch "$(printf "t$scene;%.0s" $(seq 1 12))")
+    check "$size: a scene is altered, with what to change" has "$out" "reading .*body=Go%20with.+(Add|Remove|Increase).* \| Altered"
+    check "$size: a scene is interrupted, with its event and words" has "$out" "reading .*event=.+ words=.+/.+ \| Interrupted"
+
+    # The lists: added with the keyboard, saved, copied, rolled on, removed.
+    local lists add other line
+    lists=$(centre "$out" 'button \| Open the Lists')
+    out=$(run "$size" touch "t$lists;")
+    add=$(centre "$out" 'button style=prominent \| Add')
+    other=$(centre "$out" 'button \| Characters 0')
+    out=$(run "$size" touch "t$lists;t$other;t$add;The Marlowe Gang
+t$add;Stray dog
+")
+    f=$(frame "$out")
+    check "$size: two characters added" has "$f" "button line=2 \| Stray dog"
+    check "$size: on the Characters list" has "$f" "button \| Threads 0"
+    out=$(run "$size" touch "t$lists;t$other;")
+    check "$size: and saved" has "$(frame "$out")" "button line=1 \| The Marlowe Gang"
+    line=$(centre "$out" 'button line=2 \| Stray dog')
+    f=$(run "$size" touch "t$lists;t$other;t$line;")
+    local copy remove rename
+    copy=$(centre "$f" 'button \| Add It Once More')
+    remove=$(centre "$f" 'button \| Remove')
+    rename=$(centre "$f" 'button \| Rename')
+    out=$(run "$size" touch "t$lists;t$other;t$line;t$copy;t$line;t$copy;t$line;t$copy;")
+    check "$size: a name goes on three times" has "$out" "button line=4 \| Stray dog"
+    check "$size: and no more" has "$(frame "$out")" "status \| It is on the list three times"
+    out=$(run "$size" touch "t$lists;t$other;t$line;t$rename;Old dog
+b")
+    check "$size: renaming one renames its copies" test "$(grep -c '| Old dog$' <<< "$(frame "$out")")" -eq 3
+    out=$(run "$size" touch "t$lists;t$other;t$line;t$remove;")
+    check "$size: removing one leaves its line empty" has "$(frame "$out")" "button \| Empty Line 2"
+    out=$(run "$size" touch "t$lists;t$other;t$(centre "$out" 'button \| Roll on the List');")
+    check "$size: Roll picks one of them" has "$(frame "$out")" "reading kind=Characters%20List .*\| (The Marlowe Gang|Old dog)$"
+    out=$(run "$size" touch "t$lists;t$other;")
+    local wipe
+    wipe=$(centre "$out" 'button \| Clear the List')
+    out=$(run "$size" touch "t$lists;t$other;t$wipe;")
+    check "$size: Clear asks first" has "$(frame "$out")" "button \| Sure\?"
+    check "$size: and clears nothing yet" has "$(frame "$out")" "\| Old dog"
+    out=$(run "$size" touch "t$lists;t$other;t$wipe;t$wipe;")
+    check "$size: then it clears" bash -c "! grep -q 'Old dog' <<< \"\$1\"" _ "$(frame "$out")"
+
+    # Every Meaning Table is there, page after page, and rolls two words.
+    out=$(run "$size" buttons "nnnnnnnccccccc")
+    check "$size: all 47 Meaning Tables" test "$(grep -oE '\| Words from .*' <<< "$out" | sort -u | wc -l)" -eq 47
+    out=$(run "$size" buttons "nnnnnnnc")
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Words');t$(centre "$out" 'button \| Words from Descriptions');")
+    check "$size: one gives two words" has "$(frame "$out")" "reading kind=Descriptions .*\| [A-Z][a-z]+ / [A-Z][a-z]+$"
+
+    # The log, its credit, and back.
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Open the Log');")
+    f=$(frame "$out")
+    check "$size: the log is newest first" has "$(grep 'entry' <<< "$f" | head -1)" "\| Descriptions  "
+    check "$size: with the book's credit" has "$f" "^text .*Mythic Game Master Emulator Second Edition$"
+    check "$size: its license" has "$f" "^text .*Tana Pigeon, Word Mill Games, CC BY-NC 4.0$"
+    check "$size: and that this is unofficial" has "$f" "^text .*www.wordmillgames.com. This app is unofficial.$"
+    out=$(run "$size" buttons "pppppppcb")
+    check "$size: Back from the log is the oracle again" has "$(frame "$out")" "button \| Open the Log"
+
+    # A damaged save starts again rather than stopping the app.
+    head -c 700 /dev/urandom > "$FS/app/mythic.txt"
+    out=$(run "$size" buttons "c")
+    check "$size: a damaged save still opens and asks" has "$(frame "$out")" "reading .*\| (Exceptional )?(Yes|No)$"
+  done
+  printf 'b' | DESSEN_FS_ROOT=$FS DESSEN_MANIFEST=$HERE/apps/$APP.json "$RUNNER" "$BIN" > /dev/null 2>&1
+  check "Back leaves" test $? -eq 0
+}
+
 "$APP"
 echo "$APP (runner): $checks checks, $failed failed"
 [ "$failed" -eq 0 ]

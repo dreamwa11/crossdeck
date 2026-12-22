@@ -62,6 +62,10 @@ constexpr const char* kTable[47] = {
     "Sounds", "Spell Effects", "Starship Descriptors", "Terrain Descriptors", "Undead Descriptors",
     "Visions & Dreams",
 };
+// The word a d100 lands on in a list.
+#ifdef MYTHIC_WORDS_IN_FILE
+const char* word(int list, int roll);  // the program's own
+#else
 // The first two tables have two lists of a hundred, the others one. Each entry is
 // where its word starts in kWords.
 constexpr uint16_t kList[49][100] = {
@@ -501,6 +505,8 @@ constexpr char kWords[] =
     "Warrior\0Wary\0Waste\0Water\0Watery\0Weak\0Weakness\0Wealth\0Wealthy\0Weapon\0Weapons\0Weather\0Welcoming\0"
     "Wet\0Whirring\0Whistle\0Wild\0Wildly\0Wind\0Windy\0Wings\0Wise\0Withdraw\0Wonders\0Wooden\0Woody\0Work\0"
     "Wormish\0Worn\0Worshiped\0Wound\0Wounded\0Wounds\0Wr\0X\0Y\0Yah\0Yield\0Yieldingly\0Young\0Youth\0Yuh\0Z\0";
+inline const char* word(const int list, const int roll) { return kWords + kList[list][roll - 1]; }
+#endif
 
 }  // namespace text
 }  // namespace mythic
