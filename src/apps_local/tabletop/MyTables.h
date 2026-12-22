@@ -197,13 +197,14 @@ void parse(const char* in, Log& out);
 // Which oracles show, and the settings added with them. Kept by name in a file
 // of its own; whatever is missing or unknown is left as it starts, so files
 // from older and newer versions both read.
-enum class Oracle : uint8_t { Fantasy = 0, SciFi, Mystery, OnePage, Recluse, Mine, Count };
+enum class Oracle : uint8_t { Fantasy = 0, SciFi, Mystery, OnePage, Recluse, Mythic, Mine, Count };
 constexpr int kOracles = static_cast<int>(Oracle::Count);
 constexpr int kRollsKept = 6;
 constexpr int kDiceTextBytes = 72;
 struct Options {
   uint8_t hidden = 0;              // a bit per Oracle
   bool mine = false;               // My tables is the one in use
+  bool mythic = false;             // or Mythic is; never both
   bool total = true;               // Dice adds its dice up
   char file[kFileNameBytes] = {};  // the table rolled last
   char table[kNameBytes] = {};
@@ -212,13 +213,17 @@ struct Options {
   char rolls[kRollsKept][kDiceTextBytes] = {};
   uint8_t rollsLen = 0;
 };
+// The one in use: `genre` of the Tabletop save, unless one with its own files is.
+inline Oracle inUse(const Options& o, int genre) {
+  return o.mine ? Oracle::Mine : o.mythic ? Oracle::Mythic : static_cast<Oracle>(genre);
+}
 inline bool shows(const Options& o, Oracle k) { return !(o.hidden >> static_cast<int>(k) & 1); }
 // Shows or hides one. The last one showing cannot be hidden: false then.
 bool toggle(Options& o, Oracle k);
 // `now`, or when it is hidden the next one that shows.
 Oracle visible(const Options& o, Oracle now);
 void keepRoll(Options& o, const char* dice);
-constexpr int kOptionsBytes = 128 + kFileNameBytes + kNameBytes + kRollsKept * (kDiceTextBytes + 8);
+constexpr int kOptionsBytes = 160 + kFileNameBytes + kNameBytes + kRollsKept * (kDiceTextBytes + 8);
 int serialize(const Options& o, char* out, int size);
 void parse(const char* in, Options& out);
 

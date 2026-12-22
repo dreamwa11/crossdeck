@@ -18,6 +18,7 @@ namespace tabletopui {
 namespace {
 
 namespace mt = mytables;
+namespace my = mythic;
 namespace tt = tabletop;
 
 const fui::Paint kBlack = fui::Paint::solid(fui::Color::Black);
@@ -171,7 +172,8 @@ void chip(toybox::Screen& screen, const fui::Rect& r, const char* label, const b
 
 // Back, then two pills sharing the rest of the row; the last is the loud one.
 void bottomBar(toybox::Screen& screen, const char* middle, const fui::ActionId middleAction, const char* last,
-               const fui::ActionId lastAction, const bool lastEnabled) {
+               const fui::ActionId lastAction, const bool lastEnabled, const int middleValue = 0,
+               const int lastValue = 0) {
   const int16_t w = screen.device().width;
   const fui::Rect back = rect(toybox::kMargin, kButtonsY, 64, toybox::kPillHeight);
   hotspot(screen, back, ActionBack);
@@ -187,11 +189,11 @@ void bottomBar(toybox::Screen& screen, const char* middle, const fui::ActionId m
   const int x = back.right() + toybox::kGutter;
   const int room = w - toybox::kMargin - x;
   const int half = (room - toybox::kGutter) / 2;
-  screen.button(pill(middle, middleAction, false), rect(x, kButtonsY, half, toybox::kPillHeight));
+  screen.button(pill(middle, middleAction, false, middleValue), rect(x, kButtonsY, half, toybox::kPillHeight));
   const fui::Rect loud =
       rect(x + half + toybox::kGutter, kButtonsY, room - half - toybox::kGutter, toybox::kPillHeight);
   if (lastEnabled) {
-    screen.button(pill(last, lastAction), loud);
+    screen.button(pill(last, lastAction, true, lastValue), loud);
   } else {
     screen.target().stroke(loud, kGrey, 2, 10);
     say(screen, loud, last, Face::Ui);
@@ -432,6 +434,11 @@ void oracleStatus(const tt::Oracle& o, const mt::Options& options, char* line, c
   if (options.mine) {
     std::snprintf(line, lineSize, "%s", options.table[0] ? options.table : "Pick a table");
     std::snprintf(sub, subSize, "My tables");
+    return;
+  }
+  if (options.mythic) {
+    std::snprintf(line, lineSize, "Mythic GME 2e");
+    std::snprintf(sub, subSize, "Solo engine");
     return;
   }
   if (o.len) {
@@ -1120,19 +1127,56 @@ int rollEntry(toybox::Screen& screen, const mt::Roll& r, const int x, const int 
   return kHeadH + (lines + 1) * kBodyLine + kEntryGap;
 }
 
-// Walks every oracle's readings and My tables' rolls together, newest first: a
-// roll comes up once the readings logged after it have.
+// One of Mythic's.
+int mythicEntry(toybox::Screen& screen, const my::Reading& r, const int x, const int y, const int width,
+                const bool draw) {
+  char kind[48];
+  char t[64];
+  char line[120];
+  char under[320];
+  char m[48];
+  my::heading(r, kind, sizeof(kind));
+  my::title(r, t, sizeof(t));
+  my::detail(r, under, sizeof(under));
+  my::meta(r, m, sizeof(m));
+  std::snprintf(line, sizeof(line), "%s  %s", kind, t);
+  if (draw)
+    say(screen, rect(x, y, width, kHeadH), line, fit(screen, line, width, {Face::Button, Face::Tile}),
+        fui::TextAlign::Left);
+  int lines = under[0] ? wrapped(screen, x, y + kHeadH, width, kBodyLine, under, Face::Tile, draw) : 0;
+  if (m[0]) {
+    if (draw)
+      say(screen, rect(x, y + kHeadH + lines * kBodyLine, width, kBodyLine), m, Face::Tile, fui::TextAlign::Left);
+    ++lines;
+  }
+  return kHeadH + lines * kBodyLine + kEntryGap;
+}
+
+// Walks every oracle's readings, My tables' rolls and Mythic's together, newest
+// first: one comes up once everything logged after it has.
 struct LogWalk {
   const tt::Oracle& oracle;
   const mt::Log* rolls;
+  const my::State* mythic;
   int readings = 0;  // how many of each have been passed
   int passed = 0;
+  int mythics = 0;
   const tt::Reading* reading = nullptr;
   const mt::Roll* roll = nullptr;
+  const my::Reading* myth = nullptr;
   bool next() {
     reading = nullptr;
     roll = nullptr;
+    myth = nullptr;
     const int left = rolls ? rolls->len - passed : 0;
+    if (mythic && mythics < mythic->len) {
+      const my::Reading& r = mythic->log[mythic->len - 1 - mythics];
+      if ((r.readings <= readings || readings == oracle.len) && (r.rolls <= passed || left <= 0)) {
+        myth = &r;
+        ++mythics;
+        return true;
+      }
+    }
     if (left > 0) {
       const mt::Roll& r = rolls->roll[left - 1];
       if (r.newer <= readings || readings == oracle.len) {
@@ -1146,6 +1190,7 @@ struct LogWalk {
     return true;
   }
   int entry(toybox::Screen& screen, const int x, const int y, const int width, const bool draw) const {
+    if (myth) return mythicEntry(screen, *myth, x, y, width, draw);
     return roll ? rollEntry(screen, *roll, x, y, width, draw) : logEntry(screen, *reading, x, y, width, draw);
   }
 };
@@ -1157,12 +1202,14 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const Mine& mine
   const int16_t w = screen.device().width;
   const int x = toybox::kMargin;
   const int width = w - 2 * x;
-  const int room = kCreditY - 8 - kLogTop;
+  // Mythic's credit takes three lines.
+  const int creditY = mine.options.mythic ? kCreditY - 40 : kCreditY;
+  const int room = creditY - 8 - kLogTop;
   // Newest first, as many whole entries as fit a page.
-  uint8_t starts[tt::kOracleLog + mt::kLog + 1] = {};
+  uint8_t starts[tt::kOracleLog + mt::kLog + my::kLog + 1] = {};
   int pages = 0;
   int count = 0;
-  LogWalk measure{o, mine.log};
+  LogWalk measure{o, mine.log, mine.mythic};
   for (int used = room; measure.next(); ++count) {
     const int h = measure.entry(screen, x, 0, width, false);
     if (used + h > room) {
@@ -1180,7 +1227,7 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const Mine& mine
     prose(screen, rect(x + 20, 280, width - 40, 90), "Nothing yet. Ask, or roll on a table.", Face::Ui, 2);
   }
   int y = kLogTop;
-  LogWalk walk{o, mine.log};
+  LogWalk walk{o, mine.log, mine.mythic};
   for (int i = 0; i < (pages ? starts[shown + 1] : 0) && walk.next(); ++i) {
     if (i < starts[shown]) continue;
     const int h = walk.entry(screen, x, y, width, true);
@@ -1189,7 +1236,12 @@ void buildOracleLog(toybox::Screen& screen, const tt::Table& t, const Mine& mine
   }
   // CC BY asks for the credit where the tables are used.
   // The credit for the tables the oracle is on.
-  const char* credit = mine.options.mine               ? "Your own tables, from /tables on the card"
+  if (mine.options.mythic) {
+    say(screen, rect(x, creditY, width, 20), "Mythic Game Master Emulator Second Edition", Face::Tile);
+    say(screen, rect(x, creditY + 20, width, 20), "by Tana Pigeon, Word Mill Games, CC BY-NC 4.0", Face::Tile);
+  }
+  const char* credit = mine.options.mythic             ? "www.wordmillgames.com. This app is unofficial."
+                       : mine.options.mine             ? "Your own tables, from /tables on the card"
                        : o.genre == tt::Genre::OnePage ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
                        : o.genre == tt::Genre::Recluse ? "Recluse by Graven Utterance, CC BY 4.0"
                                                        : "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0";
@@ -1387,20 +1439,217 @@ int buildMyTables(toybox::Screen& screen, const Mine& mine, const int page) {
   return shown;
 }
 
+// ---- Mythic ----------------------------------------------------------------------------
+
+namespace {
+
+// The newest roll: what it was, what it said large, the event under a rule,
+// and the dice.
+void mythicCard(toybox::Screen& screen, const fui::Rect& r, const my::State& s) {
+  auto& tg = screen.target();
+  tg.fill(r, kWhite, 14);
+  tg.stroke(r, kBlack, 2, 14);
+  const fui::Rect in = rect(r.x + 16, r.y, r.width - 32, r.height);
+  const my::Reading* last = my::newest(s);
+  if (!last) {
+    prose(screen, rect(in.x, r.y + r.height / 2 - 40, in.width, 80), "Tap the odds to ask, or test your next scene.",
+          Face::Ui, 2);
+    return;
+  }
+  char text[160];
+  my::heading(*last, text, sizeof(text));
+  sayGrey(screen, rect(in.x, r.y + 12, widthOf(screen, text, Face::Tile) + 2, 22), text, Face::Tile);
+  my::title(*last, text, sizeof(text));
+  say(screen, rect(in.x, r.y + 38, in.width, 54), text,
+      fit(screen, text, in.width, {Face::Large, Face::Display, Face::Ui, Face::Button, Face::Tile}),
+      fui::TextAlign::Left);
+  int y = r.y + 100;
+  my::body(*last, text, sizeof(text));
+  if (text[0]) {
+    const int room = r.bottom() - 36 - y;
+    Face f = Face::Button;
+    fui::TextStyle st = face(f, fui::TextAlign::Left);
+    st.maxLines = 16;
+    int h = fui::measureWrappedText(tg, text, st, in.width).height;
+    if (h > room) {
+      f = Face::Tile;
+      st = face(f, fui::TextAlign::Left);
+      st.maxLines = 16;
+      h = fui::measureWrappedText(tg, text, st, in.width).height;
+    }
+    tg.text(rect(in.x, y, in.width, h), text, st);
+  }
+  my::focus(*last, text, sizeof(text));
+  if (text[0]) {
+    tg.fill(rect(in.x, y, in.width, 2), kBlack);
+    say(screen, rect(in.x, y + 8, in.width, 28), text, fit(screen, text, in.width, {Face::Button, Face::Tile}),
+        fui::TextAlign::Left);
+    y += 36;
+  }
+  my::who(*last, text, sizeof(text));
+  if (text[0]) {
+    say(screen, rect(in.x, y, in.width, 28), text, fit(screen, text, in.width, {Face::Button, Face::Tile}),
+        fui::TextAlign::Left);
+    y += 28;
+  }
+  my::meaning(*last, text, sizeof(text));
+  if (text[0])
+    say(screen, rect(in.x, y, in.width, 40), text, fit(screen, text, in.width, {Face::Ui, Face::Button, Face::Tile}),
+        fui::TextAlign::Left);
+  my::meta(*last, text, sizeof(text));
+  sayGrey(screen, rect(in.x, r.bottom() - 34, widthOf(screen, text, Face::Tile) + 2, 22), text, Face::Tile);
+}
+
+constexpr const char* kOddsKey[my::kOdds] = {"CERTAIN",  "NEARLY CERT.",  "VERY LIKELY", "LIKELY",    "50/50",
+                                             "UNLIKELY", "VERY UNLIKELY", "NEARLY IMP.", "IMPOSSIBLE"};
+
+}  // namespace
+
+void buildMythic(toybox::Screen& screen, const my::State& s) {
+  header(screen, "ORACLE", nullptr);
+  headerChip(screen, "MYTHIC", ActionGenre);
+  const int16_t w = screen.device().width;
+  const int x = toybox::kMargin;
+  const int cw = w - 2 * x;
+  constexpr int kGap = 8;
+  mythicCard(screen, rect(x, 92, cw, 248), s);
+  char text[128];
+  if (s.chaos > 1) key(screen, rect(x, 350, 64, 48), "-", false, ActionMythicChaos, 0);
+  if (s.chaos < my::kMaxChaos) key(screen, rect(w - x - 64, 350, 64, 48), "+", false, ActionMythicChaos, 1);
+  std::snprintf(text, sizeof(text), "CHAOS %d", s.chaos);
+  say(screen, rect(x + 72, 350, cw - 144, 48), text, Face::Ui);
+  // The nine odds, each with its chance of a yes at this Chaos Factor.
+  const my::Reading* last = my::newest(s);
+  const int ow = (cw - 2 * kGap) / 3;
+  for (int i = 0; i < my::kOdds; ++i) {
+    const fui::Rect r = rect(x + (i % 3) * (ow + kGap), 410 + (i / 3) * 60, ow, 52);
+    const bool on = last && last->kind == static_cast<uint8_t>(my::Kind::Ask) && last->what == i;
+    hotspot(screen, r, ActionMythicAsk, i);
+    screen.target().fill(r, on ? kBlack : kWhite, 10);
+    screen.target().stroke(r, kBlack, 2, 10);
+    std::snprintf(text, sizeof(text), "%d%%", my::chanceOf(i, s.chaos));
+    say(screen, rect(r.x, r.y + 4, r.width, 22), kOddsKey[i], Face::Tile, fui::TextAlign::Center, on);
+    say(screen, rect(r.x, r.y + 23, r.width, 26), text, Face::Button, fui::TextAlign::Center, on);
+  }
+  constexpr const char* kTool[4] = {"SCENE", "EVENT", "WORDS", "LISTS"};
+  constexpr fui::ActionId kDo[4] = {ActionMythicScene, ActionMythicEvent, ActionMythicWords, ActionMythicLists};
+  const int tw = (cw - 3 * kGap) / 4;
+  for (int i = 0; i < 4; ++i) key(screen, rect(x + i * (tw + kGap), 598, tw, 52), kTool[i], false, kDo[i], 0);
+  // The one before; tapping it opens the log.
+  const my::Reading* before = nullptr;
+  for (const my::Reading* r = s.log; r < last; ++r)
+    if (r->kind != static_cast<uint8_t>(my::Kind::Chaos)) before = r;
+  if (last && before) {
+    const fui::Rect r = rect(x, 662, cw, 40);
+    hotspot(screen, r, ActionLog);
+    screen.target().fill(r, kWhite);
+    my::brief(*before, text, sizeof(text));
+    say(screen, r, text, fit(screen, text, cw, {Face::Button, Face::Tile}), fui::TextAlign::Left);
+  }
+  bottomBar(screen, "LOG", ActionLog, "AGAIN", ActionAgain, last != nullptr);
+}
+
+void buildMythicWords(toybox::Screen& screen, const int page) {
+  constexpr int kAPage = 20;
+  constexpr int kPages = (my::kTables + kAPage - 1) / kAPage;
+  constexpr int kGap = 8;
+  const int shown = page >= 0 && page < kPages ? page : 0;
+  char right[24];
+  std::snprintf(right, sizeof(right), "%d/%d", shown + 1, kPages);
+  header(screen, "WORDS", right);
+  const int x = toybox::kMargin;
+  const int cw = screen.device().width - 2 * x;
+  say(screen, rect(x, 88, cw, 22), "Tap a Meaning Table for two words from it.", Face::Tile, fui::TextAlign::Left);
+  const int kw = (cw - kGap) / 2;
+  for (int i = 0; i < kAPage && shown * kAPage + i < my::kTables; ++i) {
+    const int table = shown * kAPage + i;
+    char name[32];
+    my::tableKey(table, name, sizeof(name));
+    key(screen, rect(x + (i % 2) * (kw + kGap), 116 + (i / 2) * 60, kw, 52), name, false, ActionMythicTable, table);
+  }
+  bottomBar(screen, "PREV", ActionMythicWordsPage, "NEXT", ActionMythicWordsPage, true, (shown + kPages - 1) % kPages,
+            (shown + 1) % kPages);
+}
+
+void buildMythicLists(toybox::Screen& screen, const my::State& s, const ListsView& v) {
+  header(screen, "LISTS", nullptr);
+  const int which = static_cast<int>(v.which);
+  const int used = my::count(s, v.which);
+  if (used) headerChip(screen, v.clearing ? "TAP TO CLEAR" : "CLEAR", ActionMythicClear);
+  const int16_t w = screen.device().width;
+  const int x = toybox::kMargin;
+  const int cw = w - 2 * x;
+  constexpr int kGap = 8;
+  char text[64];
+  const int tab = (cw - kGap) / 2;
+  for (int k = 0; k < my::kLists; ++k) {
+    std::snprintf(text, sizeof(text), "%s %d", k ? "CHARACTERS" : "THREADS", my::count(s, static_cast<my::List>(k)));
+    key(screen, rect(x + k * (tab + kGap), 92, tab, 48), text, k == which, ActionMythicTab, k);
+  }
+  // Ten of the 25 lines, in the sections of five the dice go by.
+  constexpr int kPages = (my::kLines + kLinesAPage - 1) / kLinesAPage;
+  const int page = v.page >= 0 && v.page < kPages ? v.page : 0;
+  for (int i = 0; i < kLinesAPage && page * kLinesAPage + i < my::kLines; ++i) {
+    const int line = page * kLinesAPage + i;
+    const int y = 152 + i * 47 + (i >= my::kSection ? 10 : 0);
+    const fui::Rect r = rect(x + 34, y, cw - 34, 42);
+    const char* name = s.list[which][line];
+    std::snprintf(text, sizeof(text), "%d", line + 1);
+    say(screen, rect(x, y, 30, 42), text, Face::Tile, fui::TextAlign::Left);
+    hotspot(screen, r, ActionMythicLine, line);
+    if (!name[0]) {
+      screen.target().fill(r, kWhite);
+      screen.target().fill(rect(r.x, r.bottom() - 2, r.width, 2), kBlack);
+      continue;
+    }
+    const bool on = line == v.picked;
+    screen.target().fill(r, on ? kBlack : kWhite, 8);
+    screen.target().stroke(r, kBlack, 2, 8);
+    say(screen, rect(r.x + 14, r.y, r.width - 28, r.height), name,
+        fit(screen, name, r.width - 28, {Face::Button, Face::Tile}), fui::TextAlign::Left, on);
+  }
+  // What to do with the picked line, or the pages.
+  constexpr int kRowY = 646;
+  constexpr int kRowH = 48;
+  if (v.said == my::Added::Full || v.said == my::Added::Thrice) {
+    say(screen, rect(x, kRowY + kRowH, cw, 22),
+        v.said == my::Added::Full ? "All 25 lines are taken." : "It is on the list three times, the most there can be.",
+        Face::Tile);
+  }
+  if (v.picked >= 0 && v.picked < my::kLines && s.list[which][v.picked][0]) {
+    constexpr const char* kLabel[3] = {"RENAME", "COPY", "REMOVE"};
+    constexpr fui::ActionId kDo[3] = {ActionMythicRename, ActionMythicCopy, ActionMythicRemove};
+    const int kw = (cw - 2 * kGap) / 3;
+    for (int i = 0; i < 3; ++i) key(screen, rect(x + i * (kw + kGap), kRowY, kw, kRowH), kLabel[i], false, kDo[i], 0);
+  } else {
+    const int first = page * kLinesAPage + 1;
+    const int end = first + kLinesAPage - 1;
+    std::snprintf(text, sizeof(text), "LINES %d TO %d", first, end < my::kLines ? end : my::kLines);
+    key(screen, rect(x, kRowY, 64, kRowH), "<", false, ActionMythicLinePage, (page + kPages - 1) % kPages);
+    say(screen, rect(x + 72, kRowY, cw - 144, kRowH), text, Face::Button);
+    key(screen, rect(w - x - 64, kRowY, 64, kRowH), ">", false, ActionMythicLinePage, (page + 1) % kPages);
+  }
+  bottomBar(screen, "ROLL", ActionMythicRoll, "ADD", ActionMythicAdd, true);
+}
+
 void buildOracles(toybox::Screen& screen, const tt::Table& t, const Mine& mine) {
   header(screen, "ORACLES", nullptr);
   const int16_t w = screen.device().width;
   const int x = toybox::kMargin;
   constexpr const char* kNames[mt::kOracles][2] = {
-      {"Fantasy", "Ironsworn and Delve"},         {"Sci-Fi", "Starforged"},
-      {"Mystery", "Small-town mystery"},          {"One Page Solo Engine", "A whole GM on one page"},
-      {"Recluse", "White die against black die"}, {"My tables", ""},
+      {"Fantasy", "Ironsworn and Delve"},
+      {"Sci-Fi", "Starforged"},
+      {"Mystery", "Small-town mystery"},
+      {"One Page Solo Engine", "A whole GM on one page"},
+      {"Recluse", "White die against black die"},
+      {"Mythic GME 2e", "Fate Chart, chaos, scenes, events"},
+      {"My tables", ""},
   };
-  const int now = mine.options.mine ? static_cast<int>(mt::Oracle::Mine) : static_cast<int>(t.oracle.genre);
-  constexpr int kH = 80;
+  const int now = static_cast<int>(mt::inUse(mine.options, static_cast<int>(t.oracle.genre)));
+  constexpr int kH = 70;
   constexpr int kKeyW = 80;
   for (int i = 0; i < mt::kOracles; ++i) {
-    const int y = 94 + i * (kH + 10);
+    const int y = 92 + i * (kH + 8);
     const fui::Rect r = rect(x, y, w - 2 * x - kKeyW - 8, kH);
     hotspot(screen, r, ActionPickOracle, i);
     screen.target().fill(r, kWhite, 10);
@@ -1414,13 +1663,13 @@ void buildOracles(toybox::Screen& screen, const tt::Table& t, const Mine& mine) 
     } else {
       std::snprintf(sub, sizeof(sub), "%s", kNames[i][1]);
     }
-    say(screen, rect(r.x + 16, r.y + 8, r.width - 32, 40), kNames[i][0],
+    say(screen, rect(r.x + 16, r.y + 4, r.width - 32, 38), kNames[i][0],
         fit(screen, kNames[i][0], r.width - 32, {Face::Ui, Face::Button}), fui::TextAlign::Left);
-    say(screen, rect(r.x + 16, r.y + 48, r.width - 32, 22), sub, Face::Tile, fui::TextAlign::Left);
+    say(screen, rect(r.x + 16, r.y + 41, r.width - 32, 22), sub, Face::Tile, fui::TextAlign::Left);
     const bool on = mt::shows(mine.options, static_cast<mt::Oracle>(i));
     key(screen, rect(r.right() + 8, y, kKeyW, kH), on ? "ON" : "OFF", on, ActionShowOracle, i);
   }
-  prose(screen, rect(x, 642, w - 2 * x, 60),
+  prose(screen, rect(x, 646, w - 2 * x, 60),
         "Tap a name to use it. OFF takes it out of the oracle; its log stays. One stays on.", Face::Tile, 3);
   bottomBar(screen, "LOG", ActionLog, "DONE", ActionBack, true);
 }

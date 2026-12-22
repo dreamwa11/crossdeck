@@ -79,6 +79,13 @@ the same tables in `web/tabletop/index.html`):
   4.0. Its dice procedure is implemented there; when the dice are equal, the
   hint for what the question got wrong comes from the One Page Solo Engine's
   random event.
+- **Mythic Game Master Emulator Second Edition** by Tana Pigeon, Word Mill Games,
+  https://www.wordmillgames.com, licensed CC BY-NC 4.0
+  (https://creativecommons.org/licenses/by-nc/4.0/). Its Fate Chart, Event Focus,
+  Scene Adjustment and Meaning Tables are in `src/apps_local/tabletop/mythic/`
+  and `web/tabletop/mythic/`, rearranged for a small screen. They are not covered
+  by the MIT license, and neither they nor a firmware image that contains them may
+  be sold. Unofficial; not endorsed by Word Mill Games.
 
 **The classic solitaires** (`src/apps_local/patience/` and the games built on
 it, starting with Pyramid) are traditional public-domain patiences. Their

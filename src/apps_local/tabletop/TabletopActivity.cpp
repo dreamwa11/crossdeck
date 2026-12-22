@@ -18,6 +18,7 @@
 #include "fontIds.h"
 
 namespace mt = mytables;
+namespace my = mythic;
 namespace tt = tabletop;
 namespace ui = tabletopui;
 
@@ -28,6 +29,7 @@ constexpr char kSavePath[] = "/.crosspoint/tabletop.sav";
 // from before it.
 constexpr char kOptionsPath[] = "/.crosspoint/tabletop.cfg";
 constexpr char kRollsPath[] = "/.crosspoint/mytables.sav";
+constexpr char kMythicPath[] = "/.crosspoint/mythic.sav";
 constexpr char kTablesDir[] = "/tables";
 #endif
 // Two decks of up to 78 cards at four bytes each, the dice, the settings and
@@ -116,7 +118,7 @@ void TabletopActivity::onEnter() {
   tablePage = -1;
   // The one in use may be hidden, or My tables may have had no room.
   if (!cards) options.mine = false;
-  const auto now = options.mine ? mt::Oracle::Mine : static_cast<mt::Oracle>(table.oracle.genre);
+  const auto now = mt::inUse(options, static_cast<int>(table.oracle.genre));
   useOracle(mt::visible(options, now));
   requestUpdate();
 }
@@ -234,6 +236,10 @@ void TabletopActivity::rollOn(const int index) {
     return;
   }
   mt::add(cards->log, *roll);
+  if (mythicState.len) {
+    my::rollLogged(mythicState);
+    saveMythic();
+  }
   std::snprintf(options.file, sizeof(options.file), "%s", name);
   std::snprintf(options.table, sizeof(options.table), "%s", t.name);
   saveRolls();
@@ -245,10 +251,11 @@ void TabletopActivity::rollOn(const int index) {
 
 void TabletopActivity::useOracle(const mt::Oracle which) {
   options.mine = which == mt::Oracle::Mine;
+  options.mythic = which == mt::Oracle::Mythic;
   if (options.mine) {
     tablePage = -1;
     readTables();
-  } else {
+  } else if (!options.mythic) {
     table.oracle.genre = static_cast<tt::Genre>(which);
   }
 }
@@ -264,6 +271,13 @@ void TabletopActivity::load() {
     if (rolls) {
       std::memset(rolls.get(), 0, mt::kLogBytes);
       if (Storage.readFileToBuffer(kRollsPath, rolls.get(), mt::kLogBytes - 1)) mt::parse(rolls.get(), cards->log);
+    }
+  }
+  if (Storage.exists(kMythicPath)) {
+    auto saved = makeUniqueNoThrow<char[]>(my::kSaveBytes);
+    if (saved) {
+      std::memset(saved.get(), 0, my::kSaveBytes);
+      if (Storage.readFileToBuffer(kMythicPath, saved.get(), my::kSaveBytes - 1)) my::parse(saved.get(), mythicState);
     }
   }
   if (!Storage.exists(kSavePath)) return;
@@ -305,7 +319,8 @@ void TabletopActivity::save() {
 // anything else goes back to the menu.
 void TabletopActivity::back() {
   save();
-  if (screen == ui::Screen::OracleLog || screen == ui::Screen::Oracles || screen == ui::Screen::CheckFiles) {
+  if (screen == ui::Screen::OracleLog || screen == ui::Screen::Oracles || screen == ui::Screen::CheckFiles ||
+      screen == ui::Screen::MythicWords || screen == ui::Screen::MythicLists) {
     goTo(ui::Screen::Oracle);
   } else if (screen == home) {
     shelf::leave(renderer, mappedInput);
@@ -334,6 +349,143 @@ void TabletopActivity::renameCounter(const int which) {
   });
 }
 
+void TabletopActivity::saveMythic() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  auto buffer = makeUniqueNoThrow<char[]>(my::kSaveBytes);
+  if (!buffer || my::serialize(mythicState, buffer.get(), my::kSaveBytes) < 0) {
+    LOG_ERR("TABLETOP", "Mythic not saved");
+    return;
+  }
+  Storage.writeFile(kMythicPath, String(buffer.get()));
+#endif
+}
+
+void TabletopActivity::nameLine(const bool fresh) {
+  if (!fresh && (lists.picked < 0 || lists.picked >= my::kLines)) return;
+  const bool threads = lists.which == my::List::Threads;
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(
+      renderer, mappedInput, fresh ? (threads ? "NEW THREAD" : "NEW CHARACTER") : "RENAME",
+      fresh ? "" : mythicState.list[static_cast<int>(lists.which)][lists.picked], my::kNameBytes - 1);
+  if (!keyboard) {
+    LOG_ERR("TABLETOP", "OOM opening the keyboard");
+    return;
+  }
+  startActivityForResult(std::move(keyboard), [this, fresh](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      if (const auto* entered = std::get_if<KeyboardResult>(&result.data)) {
+        if (fresh) {
+          int line = 0;
+          while (line < my::kLines - 1 && mythicState.list[static_cast<int>(lists.which)][line][0]) ++line;
+          lists.said = my::add(mythicState, lists.which, entered->text.c_str());
+          if (lists.said == my::Added::Yes) lists.page = line / ui::kLinesAPage;
+        } else {
+          my::rename(mythicState, lists.which, lists.picked, entered->text.c_str());
+        }
+        saveMythic();
+      }
+    }
+    requestUpdate();
+  });
+}
+
+bool TabletopActivity::mythicAction(const int action, const int value) {
+  const my::Dice dice{&table.rng, below};
+  // Anything but the second tap takes back the question before clearing.
+  const bool sure = lists.clearing;
+  lists.clearing = false;
+  lists.said = my::Added::Yes;
+  bool rolled = true;
+  switch (action) {
+    case ui::ActionMythicAsk:
+      my::ask(mythicState, dice, value);
+      break;
+    case ui::ActionMythicScene:
+      my::scene(mythicState, dice);
+      break;
+    case ui::ActionMythicEvent:
+      my::event(mythicState, dice);
+      break;
+    case ui::ActionMythicTable:
+      my::words(mythicState, dice, value);
+      break;
+    case ui::ActionMythicRoll:
+      if (!my::pickLine(mythicState, dice, lists.which)) return true;
+      break;
+    case ui::ActionAgain:
+      my::again(mythicState, dice);
+      break;
+    case ui::ActionMythicChaos:
+      my::stepChaos(mythicState, value == 1);
+      break;
+    case ui::ActionMythicWords:
+      goTo(ui::Screen::MythicWords);
+      return true;
+    case ui::ActionMythicWordsPage:
+      wordsPage = value;
+      rolled = false;
+      break;
+    case ui::ActionMythicLists:
+      lists.picked = -1;
+      goTo(ui::Screen::MythicLists);
+      return true;
+    case ui::ActionMythicTab:
+      lists.which = value == 1 ? my::List::Characters : my::List::Threads;
+      lists.page = 0;
+      lists.picked = -1;
+      rolled = false;
+      break;
+    case ui::ActionMythicLinePage:
+      lists.page = value;
+      lists.picked = -1;
+      rolled = false;
+      break;
+    case ui::ActionMythicLine:
+      if (value < 0 || value >= my::kLines) return true;
+      if (!mythicState.list[static_cast<int>(lists.which)][value][0]) {
+        nameLine(true);
+        return true;
+      }
+      lists.picked = lists.picked == value ? -1 : value;
+      rolled = false;
+      break;
+    case ui::ActionMythicAdd:
+      lists.picked = -1;
+      nameLine(true);
+      return true;
+    case ui::ActionMythicRename:
+      nameLine(false);
+      return true;
+    case ui::ActionMythicCopy:
+      if (lists.picked < 0) return true;
+      lists.said = my::add(mythicState, lists.which, mythicState.list[static_cast<int>(lists.which)][lists.picked]);
+      break;
+    case ui::ActionMythicRemove:
+      my::remove(mythicState, lists.which, lists.picked);
+      lists.picked = -1;
+      break;
+    case ui::ActionMythicClear:
+      lists.picked = -1;
+      if (sure) {
+        my::clearList(mythicState, lists.which);
+        lists.page = 0;
+      } else {
+        lists.clearing = true;
+      }
+      break;
+    default:
+      return false;
+  }
+  if (rolled) {
+    saveMythic();
+    // The dice moved on.
+    save();
+  }
+  // What was rolled shows on the oracle.
+  if (action == ui::ActionMythicTable || action == ui::ActionMythicRoll) screen = ui::Screen::Oracle;
+  requestUpdate();
+  return true;
+}
+
 void TabletopActivity::goTo(const ui::Screen next) {
   screen = next;
   requestUpdate();
@@ -357,6 +509,8 @@ void TabletopActivity::loop() {
   input.touchY = static_cast<int16_t>(tapY);
   const fui::ActionEvent event = interactions.route(input);
   bool read = false;  // a built-in oracle answered
+  const bool mythicAgain = event.action == ui::ActionAgain && options.mythic;
+  if ((event.action >= ui::ActionMythicAsk || mythicAgain) && mythicAction(event.action, event.value)) return;
   switch (event.action) {
     case ui::ActionOpen:
       if ((event.value >= 1 && event.value <= 4) || event.value == static_cast<int>(ui::Screen::HitPoints) ||
@@ -442,7 +596,7 @@ void TabletopActivity::loop() {
     case ui::ActionShowOracle: {
       if (event.value < 0 || event.value >= mt::kOracles) return;
       if (!mt::toggle(options, static_cast<mt::Oracle>(event.value))) return;
-      const auto now = options.mine ? mt::Oracle::Mine : static_cast<mt::Oracle>(table.oracle.genre);
+      const auto now = mt::inUse(options, static_cast<int>(table.oracle.genre));
       if (mt::visible(options, now) != now) useOracle(mt::visible(options, now));
       saveOptions();
       break;
@@ -516,6 +670,10 @@ void TabletopActivity::loop() {
           cards->log.len = 0;
           saveRolls();
         }
+        if (mythicState.len) {
+          mythicState.len = 0;
+          saveMythic();
+        }
       } else {
         tt::clearDice(table.dice);
         options.rollsLen = 0;
@@ -588,6 +746,10 @@ void TabletopActivity::loop() {
     mt::readingLogged(cards->log);
     saveRolls();
   }
+  if (read && mythicState.len) {
+    my::readingLogged(mythicState);
+    saveMythic();
+  }
   save();
   requestUpdate();
 }
@@ -605,7 +767,7 @@ void TabletopActivity::render(RenderLock&&) {
   toybox::Frame frame(target, device, noInput, interactions);
   toybox::Screen surface(frame);
 
-  const ui::Mine mine{options, cards ? &cards->library : nullptr, cards ? &cards->log : nullptr};
+  const ui::Mine mine{options, cards ? &cards->library : nullptr, cards ? &cards->log : nullptr, &mythicState};
   switch (screen) {
     case ui::Screen::Menu:
       ui::buildMenu(surface, table, options);
@@ -622,6 +784,8 @@ void TabletopActivity::render(RenderLock&&) {
     case ui::Screen::Oracle:
       if (options.mine) {
         tablePage = ui::buildMyTables(surface, mine, tablePage);
+      } else if (options.mythic) {
+        ui::buildMythic(surface, mythicState);
       } else {
         ui::buildOracle(surface, table);
       }
@@ -634,6 +798,12 @@ void TabletopActivity::render(RenderLock&&) {
       break;
     case ui::Screen::CheckFiles:
       ui::buildCheckFiles(surface, mine, logPage);
+      break;
+    case ui::Screen::MythicWords:
+      ui::buildMythicWords(surface, wordsPage);
+      break;
+    case ui::Screen::MythicLists:
+      ui::buildMythicLists(surface, mythicState, lists);
       break;
     case ui::Screen::HitPoints:
       ui::buildHitPoints(surface, table);

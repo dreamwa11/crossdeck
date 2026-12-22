@@ -14,6 +14,7 @@
 
 #include "../ui/ToyboxScreen.h"
 #include "MyTables.h"
+#include "Mythic.h"
 #include "TabletopCore.h"
 #include "TabletopEngines.h"
 
@@ -59,10 +60,41 @@ enum : fui::ActionId {
   ActionTablePage = 35,   // value = the page
   ActionCheckFiles = 36,  // what needs a look in the table files
   ActionTotal = 37,       // the dice added up, or by kind
+  // Mythic's, from ActionMythicAsk on.
+  ActionMythicAsk = 38,        // value = the odds
+  ActionMythicChaos = 39,      // value 1 up, 0 down
+  ActionMythicScene = 40,      // test the expected scene
+  ActionMythicEvent = 41,      // a random event
+  ActionMythicWords = 42,      // the Meaning Tables
+  ActionMythicWordsPage = 43,  // value = the page
+  ActionMythicTable = 44,      // value = the table: two words from it
+  ActionMythicLists = 45,
+  ActionMythicTab = 46,       // value = mythic::List
+  ActionMythicLine = 47,      // value = the line: pick it, or fill it
+  ActionMythicLinePage = 48,  // value = the page
+  ActionMythicRename = 49,
+  ActionMythicCopy = 50,  // the picked name once more on the list
+  ActionMythicRemove = 51,
+  ActionMythicRoll = 52,  // a name from the list shown
+  ActionMythicAdd = 53,
+  ActionMythicClear = 54,  // the list shown, on the second tap
 };
 constexpr int kHpCode = 2000;
 
-enum class Screen : uint8_t { Menu = 0, Cards, Tarot, Dice, Oracle, OracleLog, HitPoints, Clocks, Oracles, CheckFiles };
+enum class Screen : uint8_t {
+  Menu = 0,
+  Cards,
+  Tarot,
+  Dice,
+  Oracle,
+  OracleLog,
+  HitPoints,
+  Clocks,
+  Oracles,
+  CheckFiles,
+  MythicWords,
+  MythicLists
+};
 
 // The six Rubik cuts, smallest first; then what text with letters outside
 // English goes to, as the cuts have none: small, medium and large.
@@ -80,6 +112,17 @@ struct Mine {
   const mytables::Options& options;
   const mytables::Library* library = nullptr;
   const mytables::Log* log = nullptr;
+  const mythic::State* mythic = nullptr;
+};
+
+// Where Mythic's lists are open.
+constexpr int kLinesAPage = 10;
+struct ListsView {
+  mythic::List which = mythic::List::Threads;
+  int page = 0;
+  int picked = -1;                          // a line, from 0
+  mythic::Added said = mythic::Added::Yes;  // why the last name was not added
+  bool clearing = false;                    // asked whether to clear the list
 };
 
 void buildMenu(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options);
@@ -94,12 +137,17 @@ void buildOracle(toybox::Screen& screen, const tabletop::Table& table);
 // away. A page below 0 is the one with the table rolled last. Returns the page
 // shown.
 int buildMyTables(toybox::Screen& screen, const Mine& mine, int page);
+// Mythic GME 2e: the newest roll, the Chaos Factor, the Fate Chart's odds at it,
+// and the way to its scenes, events, Meaning Tables and lists.
+void buildMythic(toybox::Screen& screen, const mythic::State& state);
+void buildMythicWords(toybox::Screen& screen, int page);
+void buildMythicLists(toybox::Screen& screen, const mythic::State& state, const ListsView& view);
 // Which oracle, and which of them show at all.
 void buildOracles(toybox::Screen& screen, const tabletop::Table& table, const Mine& mine);
 // What needs a look in the table files. `page` counts from 0 and wraps, here
 // and in the log.
 void buildCheckFiles(toybox::Screen& screen, const Mine& mine, int page);
-// Every oracle's readings and My tables' rolls, newest first.
+// Every oracle's readings, My tables' and Mythic's rolls, newest first.
 void buildOracleLog(toybox::Screen& screen, const tabletop::Table& table, const Mine& mine, int page);
 void buildHitPoints(toybox::Screen& screen, const tabletop::Table& table);
 // Up to four clocks and tracks, a band each. `editing` shows each one's name,

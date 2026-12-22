@@ -388,10 +388,17 @@ static void testOptions() {
   SAME(b.table, o.table);
   SAME(b.rolls[5], "4 | 7 8");
   // From a newer version, with an oracle and a setting this one has not got.
-  mt::parse("hidden mythic recluse\nsparkle on\ntotal off\n", b);
+  mt::parse("hidden someday recluse\nsparkle on\ntotal off\n", b);
   CHECK(!mt::shows(b, mt::Oracle::Recluse) && mt::shows(b, mt::Oracle::Fantasy) && !b.total);
-  mt::parse("hidden fantasy scifi mystery onepage recluse mytables\n", b);
+  mt::parse("hidden fantasy scifi mystery onepage recluse mythic mytables\n", b);
   CHECK(b.hidden == 0);
+  // Settings from before Mythic: it shows, and nothing else changes.
+  mt::parse("hidden fantasy scifi mystery onepage recluse\nmine on\ntotal on\nfile a.txt\ntable b\n", b);
+  CHECK(mt::shows(b, mt::Oracle::Mythic) && mt::inUse(b, 0) == mt::Oracle::Mine);
+  mt::parse("hidden\nmine off\nmythic on\n", b);
+  CHECK(mt::inUse(b, 2) == mt::Oracle::Mythic);
+  mt::parse("hidden\nmine on\nmythic on\n", b);
+  CHECK(b.mine && !b.mythic);
   // The fullest settings fit.
   std::memset(o.file, 'W', mt::kFileNameBytes - 1);
   std::memset(o.table, 'W', mt::kNameBytes - 1);

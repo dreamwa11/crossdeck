@@ -105,7 +105,7 @@ bool on66(const int32_t v) { return v >= 11 && v <= 66 && v % 10 >= 1 && v % 10 
 // The next number on the die after `v`: its order on a d66, or v + 1.
 int after(const Style style, const int v) { return style == Style::D66 && v % 10 == 6 ? v + 5 : v + 1; }
 
-const char* const kOracleWord[kOracles] = {"fantasy", "scifi", "mystery", "onepage", "recluse", "mytables"};
+const char* const kOracleWord[kOracles] = {"fantasy", "scifi", "mystery", "onepage", "recluse", "mythic", "mytables"};
 
 // The next line of `p` up to `out`; false at the end.
 bool takeLine(const char*& p, char* out, const int size) {
@@ -734,6 +734,7 @@ int serialize(const Options& o, char* out, const int size) {
     ok = ok && put(out, size, used, " ") && put(out, size, used, kOracleWord[i]);
   }
   ok = ok && put(out, size, used, o.mine ? "\nmine on" : "\nmine off");
+  ok = ok && put(out, size, used, o.mythic ? "\nmythic on" : "\nmythic off");
   ok = ok && put(out, size, used, o.total ? "\ntotal on" : "\ntotal off");
   ok = ok && put(out, size, used, "\nfile ") && put(out, size, used, o.file);
   ok = ok && put(out, size, used, "\ntable ") && put(out, size, used, o.table);
@@ -765,6 +766,8 @@ void parse(const char* in, Options& out) {
       if (out.hidden == (1 << kOracles) - 1) out.hidden = 0;
     } else if (std::strcmp(row, "mine") == 0) {
       out.mine = std::strcmp(value, "on") == 0;
+    } else if (std::strcmp(row, "mythic") == 0) {
+      out.mythic = std::strcmp(value, "on") == 0;
     } else if (std::strcmp(row, "total") == 0) {
       out.total = std::strcmp(value, "off") != 0;
     } else if (std::strcmp(row, "file") == 0) {
@@ -775,6 +778,7 @@ void parse(const char* in, Options& out) {
       keepRoll(out, value);
     }
   }
+  if (out.mine) out.mythic = false;
 }
 
 // ---- the example -------------------------------------------------------------------------

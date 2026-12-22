@@ -9,6 +9,7 @@
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"
 #include "MyTables.h"
+#include "Mythic.h"
 #include "TabletopCore.h"
 #include "TabletopScreens.h"
 
@@ -52,6 +53,11 @@ class TabletopActivity final : public Activity {
   void readTables();
   void rollOn(int index);
   void useOracle(mytables::Oracle which);
+  void saveMythic();
+  // Mythic's own actions; false when `action` is not one.
+  bool mythicAction(int action, int value);
+  // The keyboard, for a new name on the list shown or the one picked.
+  void nameLine(bool fresh);
 
   tabletopui::Screen home;
   tabletopui::Screen screen = tabletopui::Screen::Menu;
@@ -71,6 +77,11 @@ class TabletopActivity final : public Activity {
   };
   mytables::Options options;
   std::unique_ptr<Cards> cards;
+
+  // Mythic, and where its screens are.
+  mythic::State mythicState;
+  int wordsPage = 0;
+  tabletopui::ListsView lists;
 
   toybox::Interactions interactions;
   bool interactionsReady = false;

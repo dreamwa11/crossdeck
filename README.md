@@ -56,7 +56,8 @@ Everything works offline. Nothing needs an account.
 | **Tarot** | All 78 cards with Pamela Colman Smith's 1909 drawings, upright or reversed, one card or a three-card spread. |
 | **Dice** | Any mix of d4, d6, d8, d10, d12, d20 and d100, rolled together, with the last rolls kept. The TOTAL switch turns the adding-up off and shows each kind of die by itself, for games that set one kind against another. |
 | **Oracle** | Ask a yes/no question at one of five odds, or roll for a spark, a detail, a twist, a person, a place, a clue, danger, chance or a fight. Each result is a readable sentence, and the last 50 are kept in a log. Fantasy and sci-fi draw on the Ironsworn, Delve and Starforged tables (CC BY 4.0); mystery uses tables written for CrossDeck. |
-| **Solo engines** | The chip in the Oracle's corner opens a list of oracles: pick the one to use, and turn off the ones you don't want to see. Two of them are complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. |
+| **Solo engines** | The chip in the Oracle's corner opens a list of oracles: pick the one to use, and turn off the ones you don't want to see. Three of them are complete GM engines. The **One Page Solo Engine** (CC BY-SA 4.0): yes/no on d6, *how much*, scenes and altered scenes, pacing and failure moves, random events, action/detail/topic focus drawn from a deck of cards, and generators for hooks, NPCs, dungeons, hexes and anything else. **Recluse** (CC BY 4.0): a white die against a black die, where equal dice mean the question itself was wrong. The third is Mythic, in the next row. |
+| **Mythic GME 2e** | *Mythic Game Master Emulator Second Edition* by Tana Pigeon, as one more oracle: the Fate Chart at all nine odds, each showing its chance at the current Chaos Factor; scenes that go as expected, altered or interrupted; random events with their focus; all 47 Meaning Tables; and the Threads and Characters lists that events draw on. Unofficial, and [under its own license](#mythic-is-not-mit). |
 | **My tables** | Roll tables of your own, as one more oracle: plain .txt files in `/tables` on the card, or imported on the web. See [Your own roll tables](#your-own-roll-tables). |
 | **Hit points** | One counter, or two or three for you and your foes, each with its own name (tap it to rename) and its own reset: big −1 and +1, −5 and +5, a starting value and the latest changes. |
 | **Clocks and tracks** | Up to four at once. Clocks of 4, 6 or 8 slices for the things that will happen if you are not quick; Ironsworn-style progress tracks with ranks and a progress roll for vows, journeys and fights. |
@@ -261,6 +262,9 @@ both MIT, and keeps their licence. CrossPlay's own README is kept at
 - The One Page Solo Engine is by Karl Hendricks (Inflatable Studios), CC BY-SA
   4.0; its tables are adapted in `src/apps_local/tabletop/TabletopEngines.cpp`,
   shared under the same licence. Recluse is by Graven Utterance, CC BY 4.0.
+- Mythic Game Master Emulator Second Edition is by Tana Pigeon, Word Mill Games
+  ([www.wordmillgames.com](https://www.wordmillgames.com)), CC BY-NC 4.0. See
+  [below](#mythic-is-not-mit).
 - The oracle's fantasy and sci-fi tables are adapted from *Ironsworn*,
   *Ironsworn: Delve* and *Ironsworn: Starforged* by Shawn Tomkin, CC BY 4.0, as
   is the progress-track move. Clocks are the idea from *Blades in the Dark* by
@@ -275,6 +279,23 @@ both MIT, and keeps their licence. CrossPlay's own README is kept at
   unofficial fan game, not affiliated with Apple TV+ or the makers of
   *Severance*.
 - Pyramid and Klondike are traditional, public domain.
+
+### Mythic is not MIT
+
+The text and numbers of *Mythic Game Master Emulator Second Edition* by Tana
+Pigeon, Word Mill Games ([www.wordmillgames.com](https://www.wordmillgames.com)),
+are used under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+They are in folders of their own, `src/apps_local/tabletop/mythic/` and
+`web/tabletop/mythic/`, each with its license note.
+
+**Those folders are not covered by this repository's MIT license, and may not be
+sold.** The firmware files on the releases page contain them, so those may not be
+sold either, or put on a device for sale. To build something you can sell, take
+Mythic out first.
+
+CrossDeck is unofficial, and is not made or endorsed by Word Mill Games. None of
+the book's art, layout or design is used. If you like it, get the book: it
+explains how to play with all of this, and has a good deal more in it.
 
 Game names belong to their owners and are used to say what each game is.
 Every third-party notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -36,6 +36,8 @@ shot hpone "" "HIT POINTS" "3000:TAP:240,125;5000:QUIT" "2800:hp-one.bmp;4800:hp
 shot turnsadd turns "TURNS" "3000:TAP:80,680;5000:QUIT" "4800:turns-kb.bmp"
 shot mytables tables "ORACLE" "3000:TAP:240,390;5000:TAP:240,305;7000:BACK;9000:TAP:400,38;11000:QUIT" \
   "2800:mytables-1.bmp;4800:mytables-2.bmp;6800:mytables-3.bmp;10800:mytables-4.bmp"
+shot mythic mythic "ORACLE" "3000:TAP:290,624;5000:TAP:120,140;7000:TAP:400,624;9000:TAP:350,116;11000:BACK;13000:TAP:150,756;15000:QUIT" \
+  "2800:mythic-1.bmp;4800:mythic-2.bmp;6800:mythic-3.bmp;10800:mythic-4.bmp;14800:mythic-5.bmp"
 shot dice "" "DICE" "3000:TAP:400,38;4000:TAP:240,140;5000:TAP:240,140;6000:TAP:350,758;8000:QUIT" "7800:dice-apart.bmp"
 
 python3 - "$OUT" <<'PY'
