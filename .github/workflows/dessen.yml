@@ -17,9 +17,10 @@ jobs:
     env:
       # Dessen's call list is pre-release and changes without notice, so the
       # runtime and the SDK are pinned to what these apps were last tested
-      # against. Move both together, then run `make test` and look at `make shots`.
-      DESSEN_REF: 3c16403eb095f2bf756d2f0d3d51e08e01738751
-      FREEINK_REF: f588436f25c226d4d9e9de53ab042d1871a885ac
+      # against: the pair CrossPoint's feat/dessen-apps branch uses (2026-12-21).
+      # Move both together, then run `make test` and look at `make shots`.
+      DESSEN_REF: 0258c5149784cf89ba07ea3788af48331f984241
+      FREEINK_REF: dae6a49a6fcfa1709a090c25ed4e691e8df4316d
     steps:
       - uses: actions/checkout@v4
         with:

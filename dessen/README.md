@@ -64,9 +64,10 @@ of functions behind them (`snprintf` for the formats it uses, `strtol`, `strtoul
 Download `dessen-plugins` from the latest run of the **Dessen apps** workflow
 (or `make sd` here), and copy its folders into `/plugins/` on the SD card. The
 firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
-`feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint's
-maintainers plan to merge Dessen once 2.1 is released; until then it takes a
-build of that branch. Keep `oracle.dat` in the Oracle's folder and `tarot.dat`
+`feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint
+2.1.0 came out without Dessen; its maintainers plan to merge that branch next
+([pull request 4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)),
+and until then it takes a build of the branch. Keep `oracle.dat` in the Oracle's folder and `tarot.dat`
 in Tarot's. Then
 **Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
 
