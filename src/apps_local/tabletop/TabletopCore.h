@@ -102,13 +102,14 @@ void hpStart(HitPoints& h, int which, int start);
 // Clocks and progress tracks: up to four, each named from a short list.
 //
 // A clock (Blades in the Dark) is a circle of 4, 6 or 8 slices; when the last
-// fills, its event happens. A track (Ironsworn, CC BY 4.0) is ten boxes of four
-// ticks; each MARK adds what its rank gives (troublesome a box and a half...
-// epic one tick), and a progress roll sets the filled boxes against two d10.
+// fills, its event happens. A track is ten boxes of four ticks. Ironsworn's (CC BY
+// 4.0) have a rank: each MARK adds what it gives (troublesome three boxes, epic
+// one tick), and a progress roll sets the filled boxes against two d10. A plain
+// one is no game's: a box a MARK, and no roll.
 constexpr int kTrackers = 4;
 constexpr int kTrackTicks = 40;
 enum class TrackKind : uint8_t { Clock = 0, Track };
-enum class Rank : uint8_t { Troublesome = 0, Dangerous, Formidable, Extreme, Epic, Count };
+enum class Rank : uint8_t { Troublesome = 0, Dangerous, Formidable, Extreme, Epic, Plain, Count };
 enum class Progress : uint8_t { None = 0, Miss, Weak, Strong };
 struct Tracker {
   TrackKind kind = TrackKind::Clock;
@@ -126,11 +127,18 @@ const char* const* clockNames(int& n);
 const char* const* trackNames(int& n);
 const char* rankName(Rank rank);
 int ticksFor(Rank rank);  // what one MARK adds
+// The same in words: 2 and "BOXES", or 1 and "TICK".
+int stepCount(Rank rank);
+const char* stepUnit(Rank rank);
+inline bool isPlain(const Tracker& k) {
+  return k.kind == TrackKind::Track && k.size == static_cast<uint8_t>(Rank::Plain);
+}
 // Each returns false and changes nothing when the move is not allowed.
-bool addTracker(Trackers& t, TrackKind kind);
+bool addTracker(Trackers& t, TrackKind kind, Rank rank = Rank::Plain);
 bool removeTracker(Trackers& t, int i);
-bool tickTracker(Trackers& t, int i, int dir);  // a slice or a MARK, either way
-void cycleSize(Trackers& t, int i);             // 4, 6, 8 slices; or the next rank
+bool tickTracker(Trackers& t, int i, int dir);    // a slice or a MARK, either way
+bool adjustTrack(Trackers& t, int i, int ticks);  // a track by so many, whatever its rank
+void cycleSize(Trackers& t, int i);               // 4, 6, 8 slices; or the next rank
 void cycleName(Trackers& t, int i);
 bool isFull(const Tracker& k);
 void progressRoll(Trackers& t, Rng& rng, int i);

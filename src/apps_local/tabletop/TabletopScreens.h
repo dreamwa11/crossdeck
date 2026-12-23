@@ -51,7 +51,7 @@ enum : fui::ActionId {
   ActionTrackName = 25,    // value = tracker
   ActionTrackRemove = 26,  // value = tracker
   ActionTrackRoll = 27,    // value = tracker
-  ActionTrackAdd = 28,     // value = TrackKind
+  ActionTrackAdd = 28,     // value 0 a clock, 1 a plain track, 2 an Ironsworn one
   ActionTrackEdit = 29,
   ActionHpResetOne = 30,  // value = counter
   ActionHpName = 31,      // value = counter: rename it
@@ -62,6 +62,7 @@ enum : fui::ActionId {
   ActionCheckFiles = 36,  // what needs a look in the table files
   ActionTotal = 37,       // the dice added up, or by kind
   ActionDiceLog = 55,
+  ActionTrackAdjust = 56,  // value = tracker * 4 + (0 a box less, 1 more, 2 a tick less, 3 more)
   // Mythic's, 38 to 54.
   ActionMythicAsk = 38,        // value = the odds
   ActionMythicChaos = 39,      // value 1 up, 0 down

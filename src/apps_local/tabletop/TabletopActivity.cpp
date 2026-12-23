@@ -745,8 +745,14 @@ void TabletopActivity::loop() {
       tt::progressRoll(table.trackers, table.rng, event.value);
       break;
     case ui::ActionTrackAdd:
-      tt::addTracker(table.trackers, event.value == 1 ? tt::TrackKind::Track : tt::TrackKind::Clock);
+      tt::addTracker(table.trackers, event.value == 0 ? tt::TrackKind::Clock : tt::TrackKind::Track,
+                     event.value == 2 ? tt::Rank::Dangerous : tt::Rank::Plain);
       break;
+    case ui::ActionTrackAdjust: {
+      constexpr int kBy[4] = {-4, 4, -1, 1};
+      tt::adjustTrack(table.trackers, event.value / 4, kBy[event.value % 4]);
+      break;
+    }
     case ui::ActionTrackEdit:
       trackEditing = !trackEditing && table.trackers.n > 0;
       requestUpdate();

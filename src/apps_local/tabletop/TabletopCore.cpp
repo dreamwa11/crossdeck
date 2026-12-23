@@ -303,7 +303,8 @@ const char* const* clockNames(int& n) {
 }
 
 const char* const* trackNames(int& n) {
-  static const char* const kNames[] = {"VOW", "JOURNEY", "FIGHT", "BOND", "QUEST", "DISCOVERY", "EXPEDITION", "DEBT"};
+  static const char* const kNames[] = {"VOW",       "JOURNEY",    "FIGHT", "BOND",    "QUEST",
+                                       "DISCOVERY", "EXPEDITION", "DEBT",  "PROJECT", "TASK"};
   n = static_cast<int>(sizeof(kNames) / sizeof(kNames[0]));
   return kNames;
 }
@@ -318,6 +319,8 @@ const char* rankName(const Rank rank) {
       return "FORMIDABLE";
     case Rank::Extreme:
       return "EXTREME";
+    case Rank::Plain:
+      return "PLAIN";
     default:
       return "EPIC";
   }
@@ -330,6 +333,7 @@ int ticksFor(const Rank rank) {
     case Rank::Dangerous:
       return 8;
     case Rank::Formidable:
+    case Rank::Plain:
       return 4;
     case Rank::Extreme:
       return 2;
@@ -338,15 +342,29 @@ int ticksFor(const Rank rank) {
   }
 }
 
-bool addTracker(Trackers& t, const TrackKind kind) {
+int stepCount(const Rank rank) {
+  const int ticks = ticksFor(rank);
+  return ticks >= 4 ? ticks / 4 : ticks;
+}
+
+const char* stepUnit(const Rank rank) {
+  const int ticks = ticksFor(rank);
+  if (ticks >= 4) return ticks == 4 ? "BOX" : "BOXES";
+  return ticks == 1 ? "TICK" : "TICKS";
+}
+
+bool addTracker(Trackers& t, const TrackKind kind, const Rank rank) {
   if (t.n >= kTrackers) return false;
   Tracker k;
   k.kind = kind;
-  k.size = kind == TrackKind::Clock ? 4 : static_cast<uint8_t>(Rank::Dangerous);
-  // A name not already on screen, if there is one.
+  k.size = kind == TrackKind::Clock ? 4 : static_cast<uint8_t>(rank);
+  // A name not already on screen, if there is one. A plain track looks from
+  // PROJECT on first, past Ironsworn's.
   int names = 0;
   kind == TrackKind::Clock ? clockNames(names) : trackNames(names);
-  for (int c = 0; c < names; ++c) {
+  const int first = isPlain(k) ? names - 2 : 0;
+  for (int at = 0; at < names; ++at) {
+    const int c = (first + at) % names;
     bool used = false;
     for (int i = 0; i < t.n; ++i) used = used || (t.item[i].kind == kind && t.item[i].name == c);
     if (!used) {
@@ -367,17 +385,29 @@ bool removeTracker(Trackers& t, const int i) {
 
 bool isFull(const Tracker& k) { return k.filled >= (k.kind == TrackKind::Clock ? k.size : kTrackTicks); }
 
-bool tickTracker(Trackers& t, const int i, const int dir) {
-  if (i < 0 || i >= t.n || dir == 0) return false;
-  Tracker& k = t.item[i];
+namespace {
+// So many slices or ticks more, or less, within what there is room for.
+bool move(Tracker& k, const int by) {
   const int max = k.kind == TrackKind::Clock ? k.size : kTrackTicks;
-  const int step = k.kind == TrackKind::Clock ? 1 : ticksFor(static_cast<Rank>(k.size));
-  int v = k.filled + (dir > 0 ? step : -step);
+  int v = k.filled + by;
   v = v < 0 ? 0 : v > max ? max : v;
   if (v == k.filled) return false;
   k.filled = static_cast<uint8_t>(v);
   k.result = Progress::None;
   return true;
+}
+}  // namespace
+
+bool tickTracker(Trackers& t, const int i, const int dir) {
+  if (i < 0 || i >= t.n || dir == 0) return false;
+  Tracker& k = t.item[i];
+  const int step = k.kind == TrackKind::Clock ? 1 : ticksFor(static_cast<Rank>(k.size));
+  return move(k, dir > 0 ? step : -step);
+}
+
+bool adjustTrack(Trackers& t, const int i, const int ticks) {
+  if (i < 0 || i >= t.n || t.item[i].kind != TrackKind::Track) return false;
+  return move(t.item[i], ticks);
 }
 
 void cycleSize(Trackers& t, const int i) {
@@ -388,6 +418,7 @@ void cycleSize(Trackers& t, const int i) {
     if (k.filled > k.size) k.filled = k.size;
   } else {
     k.size = static_cast<uint8_t>((k.size + 1) % static_cast<int>(Rank::Count));
+    if (isPlain(k)) k.result = Progress::None;
   }
 }
 
@@ -400,7 +431,7 @@ void cycleName(Trackers& t, const int i) {
 
 // Ironsworn's progress move: the filled boxes against two challenge dice.
 void progressRoll(Trackers& t, Rng& rng, const int i) {
-  if (i < 0 || i >= t.n || t.item[i].kind != TrackKind::Track) return;
+  if (i < 0 || i >= t.n || t.item[i].kind != TrackKind::Track || isPlain(t.item[i])) return;
   Tracker& k = t.item[i];
   k.dice[0] = static_cast<uint8_t>(rng.below(10) + 1);
   k.dice[1] = static_cast<uint8_t>(rng.below(10) + 1);

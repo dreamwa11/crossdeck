@@ -831,8 +831,7 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
     say(screen, rect(0, 196, w, 70), line, Face::Large);
     say(screen, rect(0, 266, w, 26), f, fit(screen, f, w - 2 * m, {Face::Button, Face::Tile}));
   } else {
-    say(screen, rect(0, 204, w, 60), f,
-        fit(screen, f, w - 2 * m, {Face::Display, Face::Ui, Face::Button, Face::Tile}));
+    say(screen, rect(0, 204, w, 60), f, fit(screen, f, w - 2 * m, {Face::Display, Face::Ui, Face::Button, Face::Tile}));
     say(screen, rect(0, 266, w, 26), "Tap ROLL", Face::Button);
   }
 
@@ -1986,8 +1985,10 @@ void statusLine(const tt::Tracker& k, char* out, const int size) {
     std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
     return;
   }
-  std::snprintf(out, size, "%d BOX%s, %d TICK%s", k.filled / 4, k.filled / 4 == 1 ? "" : "ES", k.filled % 4,
-                k.filled % 4 == 1 ? "" : "S");
+  const int boxes = k.filled / 4;
+  const int ticks = k.filled % 4;
+  const int n = std::snprintf(out, size, "%d BOX%s", boxes, boxes == 1 ? "" : "ES");
+  if (ticks) std::snprintf(out + n, size - n, ", %d TICK%s", ticks, ticks == 1 ? "" : "S");
 }
 
 // Name, size and remove: what editing shows in place of the moves.
@@ -1995,33 +1996,57 @@ void editRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, c
   char size[24];
   sizeLabel(k, size, sizeof(size));
   const int xw = 52;
-  const int nw = (r.width - xw - 16) / 2;
+  // A track's rank gets the wider key: TROUBLESOME is the longest word here.
+  const int nw = (r.width - xw - 16) / 2 - (k.kind == tt::TrackKind::Clock ? 0 : 14);
+  const int sw = r.width - xw - 16 - nw;
   chip(screen, rect(r.x, r.y, nw, r.height), trackerName(k), false, ActionTrackName, i);
-  chip(screen, rect(r.x + nw + 8, r.y, nw, r.height), size, false, ActionTrackSize, i);
+  chip(screen, rect(r.x + nw + 8, r.y, sw, r.height), size, false, ActionTrackSize, i);
   chip(screen, rect(r.right() - xw, r.y, xw, r.height), "X", true, ActionTrackRemove, i);
 }
 
-// LESS, then MORE (a clock) or MARK and ROLL (a track).
+// A track by a box or a tick, whatever its rank. A plain one has no use for
+// ticks, unless it came by some under another rank.
+void adjustRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, const int i) {
+  constexpr const char* kLabel[4] = {"- BOX", "+ BOX", "- TICK", "+ TICK"};
+  const int n = tt::isPlain(k) && k.filled % 4 == 0 ? 2 : 4;
+  const int kw = (r.width - (n - 1) * 8) / n;
+  for (int c = 0; c < n; ++c)
+    chip(screen, rect(r.x + c * (kw + 8), r.y, kw, r.height), kLabel[c], false, ActionTrackAdjust, i * 4 + c);
+}
+
+// LESS, then MORE (a clock) or MARK and, with a rank, ROLL (a track).
 void moveRow(toybox::Screen& screen, const fui::Rect& r, const tt::Tracker& k, const int i) {
   const bool clock = k.kind == tt::TrackKind::Clock;
   const int lw = 64;
-  chip(screen, rect(r.x, r.y, lw, r.height), "-", false, ActionTrackTick, i * 2);
+  const int step = clock ? 1 : tt::stepCount(static_cast<tt::Rank>(k.size));
+  char label[20];
+  if (clock)
+    std::snprintf(label, sizeof(label), "-");
+  else
+    std::snprintf(label, sizeof(label), "-%d", step);
+  chip(screen, rect(r.x, r.y, lw, r.height), label, false, ActionTrackTick, i * 2);
+  std::snprintf(label, sizeof(label), "MARK +%d", step);
   if (clock) {
     chip(screen, rect(r.x + lw + 8, r.y, r.width - lw - 8, r.height), tt::isFull(k) ? "FULL" : "+ SLICE", true,
          ActionTrackTick, i * 2 + 1);
+  } else if (tt::isPlain(k)) {
+    chip(screen, rect(r.x + lw + 8, r.y, r.width - lw - 8, r.height), label, true, ActionTrackTick, i * 2 + 1);
   } else {
     const int half = (r.width - lw - 16) / 2;
-    chip(screen, rect(r.x + lw + 8, r.y, half, r.height), "MARK", true, ActionTrackTick, i * 2 + 1);
+    chip(screen, rect(r.x + lw + 8, r.y, half, r.height), label, true, ActionTrackTick, i * 2 + 1);
     chip(screen, rect(r.right() - half, r.y, half, r.height), "ROLL", false, ActionTrackRoll, i);
   }
 }
 
 void addRow(toybox::Screen& screen, const fui::Rect& r) {
-  const int half = (r.width - 10) / 2;
-  chip(screen, rect(r.x, r.y, half, r.height), "+ CLOCK", false, ActionTrackAdd,
-       static_cast<int>(tt::TrackKind::Clock));
-  chip(screen, rect(r.right() - half, r.y, half, r.height), "+ TRACK", false, ActionTrackAdd,
-       static_cast<int>(tt::TrackKind::Track));
+  constexpr const char* kLabel[3] = {"+ CLOCK", "+ TRACK", "+ VOW"};
+  constexpr const char* kWhat[3] = {"4, 6 or 8 slices", "1 box a mark", "Ironsworn ranks"};
+  const int kw = (r.width - 16) / 3;
+  for (int i = 0; i < 3; ++i) {
+    const int x = r.x + i * (kw + 8);
+    chip(screen, rect(x, r.y, kw, r.height), kLabel[i], false, ActionTrackAdd, i);
+    say(screen, rect(x, r.bottom() + 6, kw, 22), kWhat[i], Face::Tile);
+  }
 }
 
 }  // namespace
@@ -2048,19 +2073,28 @@ void buildClocks(toybox::Screen& screen, const tt::Table& table, const bool edit
     screen.target().stroke(b, kBlack, 2, 12);
     const int left = clock ? b.x + 14 + 124 + 14 : b.x + 14;
     std::snprintf(name, sizeof(name), "%s", trackerName(k));
-    say(screen, rect(left, b.y + 8, b.right() - 14 - left, 34), name, Face::Ui, fui::TextAlign::Left);
+    // Editing a track, its name is on its key and the top is for putting it right.
+    if (clock || !editing)
+      say(screen, rect(left, b.y + (clock ? 8 : 5), b.right() - 14 - left, 34), name, Face::Ui, fui::TextAlign::Left);
     if (clock) {
       clockFace(screen, b.x + 14 + 62, b.y + b.height / 2, 62, k.size, k.filled);
     } else {
-      trackBoxes(screen, rect(b.x + 14, b.y + 44, b.width - 28, 32), k.filled);
+      trackBoxes(screen, rect(b.x + 14, b.y + (editing ? 57 : 61), b.width - 28, editing ? 28 : 26), k.filled);
     }
     statusLine(k, line, sizeof(line));
     if (clock) say(screen, rect(left, b.y + 42, b.right() - 14 - left, 28), line, Face::Button, fui::TextAlign::Left);
     const fui::Rect row = clock ? rect(left, b.bottom() - 58, b.right() - 14 - left, 46)
                                 : rect(b.x + 14, b.bottom() - 58, b.width - 28, 46);
-    if (!clock) {
-      const int lw = widthOf(screen, line, Face::Button);
-      say(screen, rect(b.right() - 14 - lw, b.y + 8, lw, 34), line, Face::Button, fui::TextAlign::Right);
+    if (!clock && editing) {
+      adjustRow(screen, rect(b.x + 14, b.y + 8, b.width - 28, 42), k, i);
+    } else if (!clock) {
+      const int room = b.width - 28 - widthOf(screen, name, Face::Ui) - 12;
+      const Face f = fit(screen, line, room, {Face::Button, Face::Tile});
+      say(screen, rect(b.right() - 14 - room, b.y + 5, room, 34), line, f, fui::TextAlign::Right);
+      const auto rank = static_cast<tt::Rank>(k.size);
+      std::snprintf(line, sizeof(line), "%s: %d %s A MARK", tt::rankName(rank), tt::stepCount(rank),
+                    tt::stepUnit(rank));
+      say(screen, rect(left, b.y + 38, b.width - 28, 20), line, Face::Tile, fui::TextAlign::Left);
     }
     if (editing) {
       editRow(screen, row, k, i);

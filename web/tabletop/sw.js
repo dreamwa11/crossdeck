@@ -1,6 +1,6 @@
 /* Offline copy of the CrossDeck (PaperMono) version of Tabletop. The game is one file, and
    Mythic's text another, so once both are cached it works offline; the page is fetched fresh when online. */
-var CACHE = 'cardgames-tabletop-v32';
+var CACHE = 'cardgames-tabletop-v33';
 var FILES = ['./', 'index.html', 'mythic/mythic-text.js', 'manifest.webmanifest', 'icon-tabletop-180.png', 'icon-tabletop-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

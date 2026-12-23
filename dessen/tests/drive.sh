@@ -400,7 +400,7 @@ clocks() {
     local out f
     out=$(run "$size" buttons "")
     check "$size: it starts with a clock" has "$out" "clock status=0%20of%204 slices=0 \| Danger$"
-    check "$size: and a track" has "$out" "track status=0%20boxes,%200%20ticks ticks=0 \| Vow$"
+    check "$size: and a track" has "$out" "track status=0%20boxes ticks=0 \| Project$"
     check "$size: two of four" has "$out" "^text .* 2 of 4$"
 
     out=$(run "$size" buttons "c")
@@ -419,11 +419,29 @@ clocks() {
     out=$(run "$size" touch "t$(centre "$out" 'button \| Take a slice from Danger');")
     check "$size: a slice back" has "$(frame "$out")" "clock .*slices=3 \| Danger$"
 
-    # The track: Mark adds its rank's ticks; Roll settles it.
-    out=$(run "$size" touch "t$(centre "$out" 'button \| Mark progress on Vow');")
-    check "$size: Mark adds ticks" has "$(frame "$out")" "track .*ticks=[1-9][0-9]* \| Vow$"
+    # The plain track goes a box at a time, and has no roll.
+    check "$size: a plain track has no Roll" test "$(grep -c 'Progress roll for Project' <<< "$(frame "$out")")" -eq 0
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Mark 1 box on Project');")
+    check "$size: a plain Mark is one box" has "$(frame "$out")" "track status=1%20box ticks=4 \| Project$"
+
+    # A save from before plain tracks loads as it was: a Dangerous vow.
+    printf 'DSN-CLOCKS 1 7 2\n0 4 3 0 0 0 0\n1 1 9 0 0 0 0\n' > "$FS/app/clocks.txt"
+    out=$(run "$size" touch "")
+    check "$size: an older save loads" has "$out" "track status=2%20boxes,%201%20tick ticks=9 \| Vow$"
+    out=$(run "$size" touch "t$(centre "$out" 'button \| Mark 2 boxes on Vow');")
+    check "$size: Mark adds what it says" has "$(frame "$out")" "track .*ticks=17 \| Vow$"
     out=$(run "$size" touch "t$(centre "$out" 'button \| Progress roll for Vow');")
     check "$size: Roll gives a result" has "$(frame "$out")" "track status=(Strong%20hit|Weak%20hit|Miss):%20[0-9]+%20vs%20[0-9]+,%20[0-9]+"
+
+    # Editing moves a track by one box or one tick, whatever its rank.
+    local fix pair to
+    fix=$(centre "$out" 'button \| Edit$')
+    for pair in "Add a box to:21" "Take a tick from:20" "Take a box from:16" "Add a tick to:17"; do
+      to=${pair#*:}
+      f=$(frame "$(run "$size" touch "t$fix;")")
+      out=$(run "$size" touch "t$fix;t$(centre "$f" "button \| ${pair%:*} Vow");")
+      check "$size: ${pair%:*} makes $to" has "$(frame "$out")" "track status=[0-9]%20box.* ticks=$to \| Vow$"
+    done
 
     # Edit: rename, resize and remove. Editing is not kept between runs, so
     # each run starts it again.

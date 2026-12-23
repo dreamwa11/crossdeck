@@ -42,7 +42,8 @@ namespace toybox {
 // three buttons, and the only reason that took minutes rather than an afternoon
 // is that the buffer records overflow and toybox::reportOverflow logs it. Raise
 // this, do not trim a screen to fit it.
-constexpr size_t kMaxInteractions = 24;
+// FORK CHANGE (CrossDeck): 32, from 24: Clocks has 31 when four tracks are edited.
+constexpr size_t kMaxInteractions = 32;
 
 // The hit table, plus the one thing the SDK buffer cannot know: whether the
 // panel has actually SHOWN the table being routed against.

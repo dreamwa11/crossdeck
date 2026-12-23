@@ -66,15 +66,17 @@ case $APP in
     ) ;;
   clocks)
     # Focus starts on the first clock's + Slice; before it come Edit and its
-    # - key, after it the track's -, Mark and Roll, then the add keys.
+    # - key, after it the plain track's - and Mark, then the three add keys. A
+    # vow, once added, has -, Mark and Roll before those.
     STATES=(
       "fresh 5 "
       "filling 5 cc"
       "full 5 cccc"
       "marked 5 cnncc"
-      "rolled 5 cnnccnc"
-      "four 5 ccnnnncc"
-      "editing 5 ccppc"
+      "vow 5 cnncnnncppppcc"
+      "rolled 5 cnncnnncppppccccnc"
+      "four 5 cnncnnncppppccnnc"
+      "editing 5 cnncnnncppppccppppppc"
     ) ;;
   turns)
     # Every state but the first starts from a fight already set up (PRELOAD).

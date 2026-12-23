@@ -1,7 +1,8 @@
 // Clocks: up to four clocks and progress tracks, CrossDeck's Tabletop Clocks.
 // A clock (Blades in the Dark) is a circle of 4, 6 or 8 slices that fills
-// towards an event; a track (Ironsworn, CC BY 4.0) is ten boxes of four ticks,
-// marked by its rank and settled with a progress roll. The rules are
+// towards an event; a track is ten boxes of four ticks: a plain one goes a box
+// at a time, one of Ironsworn's (CC BY 4.0) by its rank, and is settled with a
+// progress roll. Editing moves either by a box or a tick. The rules are
 // CrossDeck's own TabletopCore.cpp, compiled in unchanged.
 //
 // Touch: tap; tap a clock's picture to fill a slice. Buttons, as in Dice:
@@ -20,7 +21,7 @@ namespace tt = tabletop;
 
 namespace {
 
-enum Kind : uint8_t { T_EDIT, T_TICK, T_ROLL, T_NAME, T_SIZE, T_REMOVE, T_ADD };
+enum Kind : uint8_t { T_EDIT, T_TICK, T_ROLL, T_NAME, T_SIZE, T_REMOVE, T_ADD, T_ADJUST };
 
 tt::Trackers trackers;
 tt::Rng rng;
@@ -93,7 +94,7 @@ void load_or_start() {
     save_len = n + 11;
     if (load()) return;
   }
-  // A first look with something to see: one clock, one track.
+  // A first look with something to see: one clock, one plain track.
   rng.seed(dsn_random());
   tt::addTracker(trackers, tt::TrackKind::Clock);
   tt::addTracker(trackers, tt::TrackKind::Track);
@@ -130,8 +131,19 @@ void status_of(const tt::Tracker& k, char* out, int size) {
     std::snprintf(out, size, "%s: %d vs %d, %d", r, k.filled / 4, k.dice[0], k.dice[1]);
     return;
   }
-  std::snprintf(out, size, "%d box%s, %d tick%s", k.filled / 4, k.filled / 4 == 1 ? "" : "es", k.filled % 4,
-                k.filled % 4 == 1 ? "" : "s");
+  const int ticks = k.filled % 4;
+  const int n = std::snprintf(out, size, "%d box%s", k.filled / 4, k.filled / 4 == 1 ? "" : "es");
+  if (ticks) std::snprintf(out + n, size - n, ", %d tick%s", ticks, ticks == 1 ? "" : "s");
+}
+
+// What one Mark adds: "2 boxes", "1 tick".
+void step_of(const tt::Tracker& k, char* out, int size) {
+  const auto rank = static_cast<tt::Rank>(k.size);
+  const int n = tt::stepCount(rank);
+  std::snprintf(out, size, "%d %s%s", n, tt::ticksFor(rank) >= 4 ? "box" : "tick",
+                n == 1                    ? ""
+                : tt::ticksFor(rank) >= 4 ? "es"
+                                          : "s");
 }
 
 // ---- pictures ---------------------------------------------------------------------
@@ -183,9 +195,11 @@ void track_boxes(int x, int y, int bw, int bh, int ticks) {
 void band(int i, int x, int y, int bw, int bh) {
   const tt::Tracker& k = trackers.item[i];
   const bool clock = k.kind == tt::TrackKind::Clock;
-  char name[24], status[48], say[64];
+  char name[24], status[48], say[80], step[16], size[24];
   name_of(k, name, sizeof name);
   status_of(k, status, sizeof status);
+  step_of(k, step, sizeof step);
+  size_of(k, size, sizeof size);
   dsn_stroke(x, y, bw, bh, DSN_BLACK, 2, 12, DSN_CORNERS_ALL);
   const int in = 12;
   const int keys_y = y + bh - in - ui::bar_h;
@@ -203,13 +217,18 @@ void band(int i, int x, int y, int bw, int bh) {
     left = x + in + d + ui::GUTTER;
   }
   const int cw = x + bw - in - left;
-  ui::text(left, y + in, cw, ui::lh_body, name, DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
+  // On a short band a track closes up, to keep its boxes tall enough to read.
+  const bool tight = !clock && bh < 170;
+  const int head = y + (tight ? 6 : in);
+  // Editing a track, its name is on its key and the top is for putting it right.
+  const bool adjusting = editing && !clock;
+  if (!adjusting) ui::text(left, head, cw, ui::lh_body, name, DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
   // A track's state goes on the name's line, which leaves its boxes room.
   if (clock)
     ui::text(left, y + in + ui::lh_body, cw, ui::lh_small, status, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
-  else
-    ui::text(left, y + in + (ui::lh_body - ui::lh_small) / 2, cw, ui::lh_small, status, DSN_FONT_SMALL,
-             DSN_ALIGN_RIGHT, 0);
+  else if (!adjusting)
+    ui::text(left, head + (ui::lh_body - ui::lh_small) / 2, cw, ui::lh_small, status, DSN_FONT_SMALL, DSN_ALIGN_RIGHT,
+             0);
   char report[160];
   int n = std::snprintf(report, sizeof report, "%s\n%s", clock ? "clock" : "track", name);
   n = ui::add_prop(report, n, sizeof report, "status", status);
@@ -218,15 +237,32 @@ void band(int i, int x, int y, int bw, int bh) {
   ui::add_prop(report, n, sizeof report, clock ? "slices" : "ticks", filled);
   ui::describe(x, y, bw, bh, report);
   if (!clock) {
-    const int top = y + in + ui::lh_body + 6;
-    int boxes_h = keys_y - 16 - top;
+    int top = head + ui::lh_body;
+    if (adjusting) {
+      // A plain track has no use for ticks, unless it came by some under
+      // another rank.
+      static const char* const kKeys[4] = {"- Box", "+ Box", "- Tick", "+ Tick"};
+      static const char* const kSay[4] = {"Take a box from %s", "Add a box to %s", "Take a tick from %s",
+                                          "Add a tick to %s"};
+      const int keys = tt::isPlain(k) && k.filled % 4 == 0 ? 2 : 4;
+      const int kw = (cw - (keys - 1) * ui::GAP) / keys;
+      for (int c = 0; c < keys; ++c) {
+        std::snprintf(say, sizeof say, kSay[c], name);
+        ui::key(left + c * (kw + ui::GAP), head, kw, ui::bar_h, kKeys[c], nullptr, T_ADJUST, i * 4 + c, false, say);
+      }
+      top = head + ui::bar_h + 4;
+    } else {
+      std::snprintf(say, sizeof say, "%s: %s a mark", size, step);
+      ui::text(left, top, cw, ui::lh_small, say, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+      top += ui::lh_small;
+    }
+    top += tight ? 3 : 6;
+    int boxes_h = keys_y - (tight ? 7 : 10) - top;
     if (boxes_h > 40) boxes_h = 40;
     if (boxes_h >= 12) track_boxes(left, top, cw, boxes_h, k.filled);
   }
   // The keys along the bottom of the band.
   if (editing) {
-    char size[24];
-    size_of(k, size, sizeof size);
     const int kx = x + in, kw = bw - 2 * in;
     const int xw = ui::bar_h, nw = (kw - xw - 2 * ui::GAP) / 2;
     std::snprintf(say, sizeof say, "Rename %s", name);
@@ -238,8 +274,14 @@ void band(int i, int x, int y, int bw, int bh) {
     return;
   }
   const int mw = ui::bar_h + 16;
-  std::snprintf(say, sizeof say, clock ? "Take a slice from %s" : "Take a tick from %s", name);
-  ui::key(left, keys_y, mw, ui::bar_h, "-", nullptr, T_TICK, i * 2, false, say);
+  char less[16] = "-", mark[20];
+  if (clock) {
+    std::snprintf(say, sizeof say, "Take a slice from %s", name);
+  } else {
+    std::snprintf(say, sizeof say, "Take %s from %s", step, name);
+    std::snprintf(less, sizeof less, "-%d", tt::stepCount(static_cast<tt::Rank>(k.size)));
+  }
+  ui::key(left, keys_y, mw, ui::bar_h, less, nullptr, T_TICK, i * 2, false, say);
   if (clock) {
     std::snprintf(say, sizeof say, "Fill a slice of %s", name);
     if (!tt::isFull(k))
@@ -249,9 +291,12 @@ void band(int i, int x, int y, int bw, int bh) {
       ui::text(left + mw + ui::GAP, keys_y + (ui::bar_h - ui::lh_body) / 2, cw - mw - ui::GAP, ui::lh_body, "Full",
                DSN_FONT_BODY, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
   } else {
-    const int half = (cw - mw - 2 * ui::GAP) / 2;
-    std::snprintf(say, sizeof say, "Mark progress on %s", name);
-    ui::key(left + mw + ui::GAP, keys_y, half, ui::bar_h, "Mark", nullptr, T_TICK, i * 2 + 1, false, say);
+    const bool plain = tt::isPlain(k);
+    const int half = plain ? cw - mw - ui::GAP : (cw - mw - 2 * ui::GAP) / 2;
+    std::snprintf(mark, sizeof mark, "Mark +%d", tt::stepCount(static_cast<tt::Rank>(k.size)));
+    std::snprintf(say, sizeof say, "Mark %s on %s", step, name);
+    ui::key(left + mw + ui::GAP, keys_y, half, ui::bar_h, mark, nullptr, T_TICK, i * 2 + 1, false, say);
+    if (plain) return;
     std::snprintf(say, sizeof say, "Progress roll for %s", name);
     ui::key(left + cw - half, keys_y, half, ui::bar_h, "Roll", nullptr, T_ROLL, i, false, say);
   }
@@ -285,12 +330,13 @@ void paint() {
 
   if (room) {
     const int y = ui::line_y();
-    const int cw = (width - ui::GAP) / 2 > 300 ? 300 : (width - ui::GAP) / 2;
-    const int x = (ui::w - 2 * cw - ui::GAP) / 2;
-    ui::capsule(x, y, cw, ui::bar_h, "+ Clock", T_ADD, static_cast<int>(tt::TrackKind::Clock), false, true,
-                "Add a Clock");
-    ui::capsule(x + cw + ui::GAP, y, cw, ui::bar_h, "+ Track", T_ADD, static_cast<int>(tt::TrackKind::Track), false,
-                true, "Add a Track");
+    static const char* const kAdd[3] = {"+ Clock", "+ Track", "+ Vow"};
+    static const char* const kSay[3] = {"Add a Clock", "Add a plain Track, 1 box a mark",
+                                        "Add an Ironsworn Track, by rank"};
+    const int cw = (width - 2 * ui::GAP) / 3 > 240 ? 240 : (width - 2 * ui::GAP) / 3;
+    const int x = (ui::w - 3 * cw - 2 * ui::GAP) / 2;
+    for (int c = 0; c < 3; ++c)
+      ui::capsule(x + c * (cw + ui::GAP), y, cw, ui::bar_h, kAdd[c], T_ADD, c, false, true, kSay[c]);
   }
 }
 
@@ -305,8 +351,8 @@ void start(int& kind, int& index) {
 }
 
 const char* confirm(int kind) {
-  static const char* const kSay[] = {"Edit", "Press", "Roll", "Rename", "Size", "Remove", "Add"};
-  return kind < 7 ? kSay[kind] : "";
+  static const char* const kSay[] = {"Edit", "Press", "Roll", "Rename", "Size", "Remove", "Add", "Press"};
+  return kind < 8 ? kSay[kind] : "";
 }
 
 void press(const ui::Target& t) {
@@ -333,8 +379,14 @@ void press(const ui::Target& t) {
       ui::refocus();
       break;
     case T_ADD:
-      tt::addTracker(trackers, static_cast<tt::TrackKind>(t.index));
+      tt::addTracker(trackers, t.index ? tt::TrackKind::Track : tt::TrackKind::Clock,
+                     t.index == 2 ? tt::Rank::Dangerous : tt::Rank::Plain);
       break;
+    case T_ADJUST: {
+      constexpr int8_t kBy[4] = {-4, 4, -1, 1};
+      tt::adjustTrack(trackers, t.index / 4, kBy[t.index % 4]);
+      break;
+    }
   }
   save();
 }
