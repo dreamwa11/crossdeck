@@ -36,9 +36,24 @@ static bool same(const dice_pool& a, const dice_pool& b) {
 int main() {
   dice_pool d;
   dice_start(&d, 99);
-  CHECK(d.count == 2 && d.pick[0] == 1 && d.pick[1] == 1 && !d.rolled, "a fresh pool is two d6, not rolled");
+  CHECK(d.count == 2 && d.size == tabletop::kFirstSize && d.pick[0] == 1 && d.pick[1] == 1 && !d.rolled,
+        "a fresh pool is two d6, not rolled");
   for (int k = 0; k < DICE_KINDS; ++k)
     CHECK(dice_sides(k) == tabletop::sidesOf(static_cast<tabletop::Die>(k)), "the kinds have CrossDeck's sides");
+  bool kinds_same = true;
+  for (int k = -2; k < 2200; ++k) {
+    kinds_same = kinds_same && (dice_is(k) != 0) == tabletop::isDie(k);
+    if (!dice_is(k)) continue;
+    const auto die = static_cast<tabletop::Die>(k);
+    char mine[DICE_NAME_BYTES], theirs[tabletop::kDieNameBytes];
+    dice_name(k, mine), tabletop::dieName(die, theirs);
+    kinds_same = kinds_same && dice_sides(k) == tabletop::sidesOf(die) && !std::strcmp(mine, theirs);
+    for (int v = 1; v <= dice_sides(k); ++v) {
+      dice_face(k, v, mine), tabletop::faceText(die, v, theirs);
+      kinds_same = kinds_same && !std::strcmp(mine, theirs);
+    }
+  }
+  CHECK(kinds_same, "every die of any size: the same sides, name and faces");
 
   // Parity: mixed operations from one generator state, compared every step.
   tabletop::Table t;
@@ -61,7 +76,8 @@ int main() {
         dice_roll(&d);
         break;
       case 2: {
-        const int k = rnd(DICE_KINDS);
+        static const int kOther[] = {DICE_FATE, DICE_FATE, DICE_D66, 1002, 1003, 1013, 1030, 2000};
+        const int k = rnd(2) ? rnd(DICE_KINDS) : kOther[rnd(8)];
         tabletop::addDie(t.dice, static_cast<tabletop::Die>(k));
         dice_add(&d, k);
         break;
@@ -79,12 +95,26 @@ int main() {
         }
     }
     all_same = same(d, t);
-    char mine[80], theirs[80];
-    dice_grouped(&d, mine, sizeof mine);
-    tabletop::grouped(t.dice, theirs, sizeof theirs);
-    grouped_same = grouped_same && (!d.rolled || std::strcmp(mine, theirs) == 0);
+    char mine[DICE_FORMULA_BYTES], theirs[DICE_FORMULA_BYTES];
+    for (int totals = 0; totals < 2 && d.rolled; ++totals) {
+      dice_result(&d, totals, mine, sizeof mine);
+      tabletop::result(t.dice, totals, theirs, sizeof theirs);
+      grouped_same =
+          grouped_same && !std::strcmp(mine, theirs) && dice_groups(&d, totals) == tabletop::groups(t.dice, totals);
+      for (int i = 0; i < dice_groups(&d, totals); ++i) {
+        dice_group_name(&d, totals, i, mine, sizeof mine);
+        tabletop::groupName(t.dice, totals, i, theirs, sizeof theirs);
+        grouped_same = grouped_same && !std::strcmp(mine, theirs);
+      }
+    }
+    dice_formula(&d, mine, sizeof mine);
+    tabletop::formula(t.dice, theirs, sizeof theirs);
+    grouped_same = grouped_same && !std::strcmp(mine, theirs);
+    const int by = rnd(401) - 200;
+    dice_resize(&d, by), tabletop::resizeDie(t, by);
+    grouped_same = grouped_same && d.size == t.dieSize;
   }
-  CHECK(grouped_same, "and read the same by kind");
+  CHECK(grouped_same, "and read the same, with totals and by kind");
   CHECK(all_same, "20000 mixed operations roll the same faces and keep the same totals");
 
   // The log: fifty rolls, every die and its face, and nothing odd read back.
@@ -156,13 +186,39 @@ int main() {
   bad[2 + 4] = 9;  // the first die of no kind
   CHECK(!dice_load(&back, bad, DICE_SAVE_BYTES), "load refuses a die of no kind");
   std::memcpy(bad, buf, sizeof bad);
-  bad[2 + 4 + DICE_MAX] = 0;  // a rolled d6 showing 0
+  bad[2 + 4 + 2 * DICE_MAX] = 0;  // a rolled d6 showing 0
   CHECK(!dice_load(&back, bad, DICE_SAVE_BYTES), "load refuses a face off its die");
   std::memcpy(bad, buf, sizeof bad);
-  bad[2 + 4 + 2 * DICE_MAX] = 13;  // thirteen dice
+  bad[2 + 4 + 4 * DICE_MAX] = 13;  // thirteen dice
   CHECK(!dice_load(&back, bad, DICE_SAVE_BYTES), "load refuses thirteen dice");
+  std::memcpy(bad, buf, sizeof bad);
+  bad[DICE_SAVE_BYTES - 2] = 66, bad[DICE_SAVE_BYTES - 1] = 0;
+  CHECK(!dice_load(&back, bad, DICE_SAVE_BYTES), "load refuses a d66 for a size");
   CHECK(!dice_load(&back, buf, DICE_SAVE_BYTES - 1), "load refuses a short file");
   CHECK(same(back, before), "a refused load leaves the pool alone");
+
+  // Other dice are saved too.
+  dice_start(&d, 8);
+  dice_add(&d, DICE_D66), dice_add(&d, DICE_FATE), dice_add(&d, dice_kind(1000));
+  dice_resize(&d, 100);
+  dice_roll(&d);
+  CHECK(dice_save(&d, buf, sizeof buf) && dice_load(&back, buf, sizeof buf) && same(back, d) && back.size == 113,
+        "dF, d66 and a d1000 are saved, and the size");
+
+  // A pool and a log from before them load as they were.
+  uint8_t old[DICE_OLD_BYTES] = {DICE_SAVE_MAGIC, 1, 9, 0, 0, 0, 1, 6, 5};
+  old[6 + DICE_MAX] = 3, old[7 + DICE_MAX] = 100, old[8 + DICE_MAX] = 20;
+  old[6 + 2 * DICE_MAX] = 3, old[7 + 2 * DICE_MAX] = 1, old[8 + 2 * DICE_MAX] = 44, old[DICE_OLD_BYTES - 1] = 1;
+  CHECK(dice_load(&back, old, sizeof old) && back.count == 3 && back.rolled && dice_total(&back) == 123 &&
+            back.pick[2] == 5 && back.totals_len == 1 && back.totals[0] == 44 && back.size == DICE_FIRST_SIZE,
+        "a version 1 save loads");
+  static uint8_t old_log[DICE_OLD_LOG];
+  old_log[0] = 2;
+  old_log[1] = 2, old_log[2] = 1, old_log[3] = 6, old_log[14] = 4, old_log[15] = 90;
+  old_log[26] = 1, old_log[27] = 5, old_log[39] = 17;
+  dice_log_old(&l, old_log);
+  dice_of(&l.roll[0], &was);
+  CHECK(dice_log_ok(&l) && l.len == 2 && dice_total(&was) == 94 && l.roll[1].value[0] == 17, "and so does its log");
 
   std::printf("dice: %d checks, %d failed\n", checks, failed);
   return failed ? 1 : 0;

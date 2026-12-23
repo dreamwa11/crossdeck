@@ -62,6 +62,8 @@ enum : fui::ActionId {
   ActionCheckFiles = 36,  // what needs a look in the table files
   ActionTotal = 37,       // the dice added up, or by kind
   ActionDiceLog = 55,
+  ActionDiceMore = 57,
+  ActionDieSize = 58,      // value = how much larger, or smaller
   ActionTrackAdjust = 56,  // value = tracker * 4 + (0 a box less, 1 more, 2 a tick less, 3 more)
   // Mythic's, 38 to 54.
   ActionMythicAsk = 38,        // value = the odds
@@ -97,7 +99,8 @@ enum class Screen : uint8_t {
   CheckFiles,
   MythicWords,
   MythicLists,
-  DiceLog
+  DiceLog,
+  DiceMore
 };
 
 // The six Rubik cuts, smallest first; then what text with letters outside
@@ -138,6 +141,8 @@ void buildTarot(toybox::Screen& screen, const tabletop::Table& table);
 // The dice, and under them as many of the rolls before as there is room for.
 void buildDice(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options,
                const dicelog::Log& log);
+// The dice that are not on the row: a tap adds one.
+void buildDiceMore(toybox::Screen& screen, const tabletop::Table& table);
 // Every roll kept, newest first; `page` wraps.
 void buildDiceLog(toybox::Screen& screen, const dicelog::Log& log, bool totals, int page);
 void buildOracle(toybox::Screen& screen, const tabletop::Table& table);

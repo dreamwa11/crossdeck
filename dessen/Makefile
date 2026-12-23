@@ -31,7 +31,7 @@ ART_tarot = icon_tt_back2_224x348 icon_tt_wands_40 icon_tt_cups_40 icon_tt_sword
 
 ART_dice = icon_tt_d4_96 icon_tt_d6_96 icon_tt_d8_96 icon_tt_d10_96 icon_tt_d12_96 icon_tt_d20_96 icon_tt_d100_96 \
            icon_tt_d4_48 icon_tt_d6_48 icon_tt_d8_48 icon_tt_d10_48 icon_tt_d12_48 icon_tt_d20_48 icon_tt_d100_48 \
-           font:toybox_44:0123456789 font:toybox_20:0123456789?
+           font:toybox_44:0123456789+- font:toybox_20:0123456789?+-
 
 .PHONY: all test shots sd clean runner art
 all: $(APPS:%=build/%.bin)

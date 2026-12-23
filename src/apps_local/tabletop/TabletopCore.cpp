@@ -23,6 +23,7 @@ const char* const kPlayingRanks[13] = {"ACE",   "TWO",  "THREE", "FOUR", "FIVE",
                                        "EIGHT", "NINE", "TEN",   "JACK", "QUEEN", "KING"};
 const char* const kTarotSuits[4] = {"WANDS", "CUPS", "SWORDS", "PENTACLES"};
 const char* const kPlayingSuits[4] = {"SPADES", "HEARTS", "DIAMONDS", "CLUBS"};
+constexpr int kMaxTotal = 100 * kMaxDice;  // what the save has room for in an earlier total
 constexpr int kSides[kDieKinds] = {4, 6, 8, 10, 12, 20, 100};
 
 void fill(Table& t, Deck& deck, const bool tarot) {
@@ -119,7 +120,42 @@ bool readDeck(const char*& p, Deck& d, const int maxSize, const bool hasBack) {
 
 }  // namespace
 
-int sidesOf(const Die die) { return kSides[static_cast<int>(die) % kDieKinds]; }
+int sidesOf(const Die die) {
+  const int code = static_cast<int>(die);
+  if (code < kDieKinds) return kSides[code];
+  if (die == Die::Fate) return 3;
+  if (die == Die::D66) return 36;
+  return code - kSizedDie;
+}
+
+Die dieOf(const int sides) {
+  for (int k = 0; k < kDieKinds; ++k)
+    if (kSides[k] == sides) return static_cast<Die>(k);
+  return static_cast<Die>(kSizedDie + sides);
+}
+
+bool isDie(const int code) {
+  if (code >= 0 && code <= static_cast<int>(Die::D66)) return true;
+  const int sides = code - kSizedDie;
+  return sides >= kMinSides && sides <= kMaxSides && sides != 66 && dieOf(sides) == static_cast<Die>(code);
+}
+
+bool addsUp(const Die die) { return die != Die::Fate && die != Die::D66; }
+
+void dieName(const Die die, char* out) {
+  if (die == Die::Fate)
+    std::snprintf(out, kDieNameBytes, "dF");
+  else
+    std::snprintf(out, kDieNameBytes, "d%u", die == Die::D66 ? 66u : static_cast<unsigned>(sidesOf(die)) % 10000u);
+}
+
+void faceText(const Die die, const int value, char* out) {
+  const unsigned v = static_cast<unsigned>(value) % 10000u;
+  if (die == Die::Fate)
+    std::snprintf(out, kDieNameBytes, "%s", value == 1 ? "-" : value == 3 ? "+" : "0");
+  else
+    std::snprintf(out, kDieNameBytes, "%u", die == Die::D66 ? ((v - 1) / 6 + 1) * 10 % 100 + (v - 1) % 6 + 1 : v);
+}
 
 void start(Table& t, const uint32_t seed) {
   t = Table{};
@@ -155,7 +191,7 @@ int draw(Table& t, Deck& deck, int n, const bool tarot) {
 
 bool addDie(Dice& d, const Die die) {
   if (d.count >= kMaxDice) return false;
-  d.pick[d.count] = static_cast<uint8_t>(die);
+  d.pick[d.count] = static_cast<uint16_t>(die);
   d.value[d.count] = 0;
   ++d.count;
   d.rolled = false;
@@ -164,8 +200,8 @@ bool addDie(Dice& d, const Die die) {
 
 void removeDie(Dice& d, const int slot) {
   if (slot < 0 || slot >= d.count) return;
-  std::memmove(d.pick + slot, d.pick + slot + 1, static_cast<size_t>(d.count - slot - 1));
-  std::memmove(d.value + slot, d.value + slot + 1, static_cast<size_t>(d.count - slot - 1));
+  std::memmove(d.pick + slot, d.pick + slot + 1, sizeof(d.pick[0]) * static_cast<size_t>(d.count - slot - 1));
+  std::memmove(d.value + slot, d.value + slot + 1, sizeof(d.value[0]) * static_cast<size_t>(d.count - slot - 1));
   --d.count;
   if (d.count == 0) d.rolled = false;
 }
@@ -184,34 +220,148 @@ void roll(Table& t) {
       std::memmove(d.totals, d.totals + 1, sizeof(uint16_t) * (kRollHistory - 1));
       --d.totalsLen;
     }
-    d.totals[d.totalsLen++] = static_cast<uint16_t>(total(d));
+    const int sum = total(d);
+    d.totals[d.totalsLen++] = static_cast<uint16_t>(sum < kMaxTotal ? sum : kMaxTotal);
   }
   for (int i = 0; i < d.count; ++i) {
-    d.value[i] = static_cast<uint8_t>(1 + t.rng.below(sidesOf(static_cast<Die>(d.pick[i]))));
+    d.value[i] = static_cast<uint16_t>(1 + t.rng.below(sidesOf(static_cast<Die>(d.pick[i]))));
   }
   d.rolled = true;
 }
 
 int total(const Dice& d) {
   int sum = 0;
-  for (int i = 0; i < d.count; ++i) sum += d.value[i];
+  for (int i = 0; i < d.count; ++i)
+    if (addsUp(static_cast<Die>(d.pick[i]))) sum += d.value[i];
   return sum;
 }
 
-void grouped(const Dice& d, char* out, const int size) {
+void resizeDie(Table& t, const int by) {
+  int v = t.dieSize + by;
+  if (v == 66) v += by < 0 ? -1 : 1;
+  t.dieSize = static_cast<uint16_t>(v < kMinSides ? kMinSides : v > kMaxSides ? kMaxSides : v);
+}
+
+namespace {
+// Adds `s` whole, or not at all.
+bool put(char* out, const int size, int& used, const char* s) {
+  const int n = static_cast<int>(std::strlen(s));
+  if (used + n >= size) return false;
+  std::memcpy(out + used, s, static_cast<size_t>(n) + 1);
+  used += n;
+  return true;
+}
+
+// The kinds in the pool, smallest first, then the dF and the d66.
+int kindsOf(const Dice& d, uint16_t (&kind)[kMaxDice]) {
+  const auto order = [](const int code) {
+    return addsUp(static_cast<Die>(code)) ? sidesOf(static_cast<Die>(code)) : kMaxSides + code;
+  };
+  int n = 0;
+  for (int i = 0; i < d.count; ++i) {
+    int at = 0;
+    while (at < n && order(kind[at]) < order(d.pick[i])) ++at;
+    if (at < n && kind[at] == d.pick[i]) continue;
+    for (int k = n++; k > at; --k) kind[k] = kind[k - 1];
+    kind[at] = d.pick[i];
+  }
+  return n;
+}
+
+int countOf(const Dice& d, const int kind) {
+  int n = 0;
+  for (int i = 0; i < d.count; ++i) n += d.pick[i] == kind ? 1 : 0;
+  return n;
+}
+
+// Which kind part `i` is, or -1 for the dice that add up.
+int partKind(const Dice& d, const bool totals, int i) {
+  uint16_t kind[kMaxDice];
+  const int n = kindsOf(d, kind);
+  if (!totals) return kind[i];
+  int plain = 0;
+  while (plain < n && addsUp(static_cast<Die>(kind[plain]))) ++plain;
+  if (plain) --i;
+  return i < 0 ? -1 : kind[plain + i];
+}
+
+void writeFormula(const Dice& d, const bool plainOnly, char* out, const int size) {
+  uint16_t kind[kMaxDice];
+  const int n = kindsOf(d, kind);
   int used = 0;
   out[0] = '\0';
-  for (int k = 0; k < kDieKinds; ++k) {
-    bool first = true;
-    for (int i = 0; i < d.count; ++i) {
-      if (d.pick[i] != k) continue;
-      const int n = std::snprintf(out + used, size - used, "%s%d", first ? (used ? " | " : "") : " ", d.value[i]);
-      if (n < 0 || n >= size - used) return;
-      used += n;
-      first = false;
-    }
+  for (int k = 0; k < n; ++k) {
+    const Die die = static_cast<Die>(kind[k]);
+    if (plainOnly && !addsUp(die)) continue;
+    char name[kDieNameBytes];
+    char part[24];
+    dieName(die, name);
+    std::snprintf(part, sizeof(part), "%s%d%s", used ? " + " : "", countOf(d, kind[k]), name);
+    if (!put(out, size, used, part)) return;
   }
 }
+}  // namespace
+
+int groups(const Dice& d, const bool totals) {
+  uint16_t kind[kMaxDice];
+  const int n = kindsOf(d, kind);
+  if (!totals) return n;
+  int plain = 0;
+  while (plain < n && addsUp(static_cast<Die>(kind[plain]))) ++plain;
+  return n - plain + (plain ? 1 : 0);
+}
+
+void groupValue(const Dice& d, const bool totals, const int i, const char* space, char* out, const int size) {
+  const int kind = partKind(d, totals, i);
+  if (kind < 0) {
+    std::snprintf(out, size, "%d", total(d));
+    return;
+  }
+  const Die die = static_cast<Die>(kind);
+  int used = 0;
+  int sum = 0;
+  out[0] = '\0';
+  for (int k = 0; k < d.count; ++k) {
+    if (d.pick[k] != kind) continue;
+    sum += d.value[k] - 2;
+    if (totals && die == Die::Fate) continue;
+    char part[16];
+    char face[kDieNameBytes];
+    faceText(die, d.value[k], face);
+    std::snprintf(part, sizeof(part), "%s%s", used ? space : "", face);
+    if (!put(out, size, used, part)) return;
+  }
+  if (totals && die == Die::Fate) std::snprintf(out, size, sum > 0 ? "+%d" : "%d", sum);
+}
+
+void groupName(const Dice& d, const bool totals, const int i, char* out, const int size) {
+  const int kind = partKind(d, totals, i);
+  if (kind < 0) {
+    writeFormula(d, true, out, size);
+    return;
+  }
+  char name[kDieNameBytes];
+  dieName(static_cast<Die>(kind), name);
+  const int n = countOf(d, kind);
+  if (n > 1)
+    std::snprintf(out, size, "%d%s", n, name);
+  else
+    std::snprintf(out, size, "%s", name);
+}
+
+void result(const Dice& d, const bool totals, char* out, const int size) {
+  const int n = groups(d, totals);
+  int used = 0;
+  out[0] = '\0';
+  for (int i = 0; i < n; ++i) {
+    char part[kFacesBytes];
+    groupValue(d, totals, i, " ", part, sizeof(part));
+    if (i && !put(out, size, used, " | ")) return;
+    if (!put(out, size, used, part)) return;
+  }
+}
+
+void formula(const Dice& d, char* out, const int size) { writeFormula(d, false, out, size); }
 
 const char* majorName(const int n) { return kMajorNames[(n % kMajors + kMajors) % kMajors]; }
 const char* roman(const int n) { return kRoman[(n % kMajors + kMajors) % kMajors]; }
@@ -451,7 +601,17 @@ int serialize(const Table& t, char* out, const int size) {
     out[used++] = '\n';
     out[used] = '\0';
   }
-  const Dice& d = t.dice;
+  // The dice of the row only, as every version reads them; the X line at the end
+  // has them all.
+  Dice d;
+  d.totalsLen = t.dice.totalsLen;
+  std::memcpy(d.totals, t.dice.totals, sizeof(d.totals));
+  for (int i = 0; i < t.dice.count; ++i) {
+    if (t.dice.pick[i] >= kDieKinds) continue;
+    d.pick[d.count] = t.dice.pick[i];
+    d.value[d.count++] = t.dice.value[i];
+  }
+  d.rolled = t.dice.rolled && d.count > 0;
   int n = std::snprintf(out + used, size - used, "%d", d.count);
   if (n < 0 || n >= size - used) return -1;
   used += n;
@@ -523,7 +683,45 @@ int serialize(const Table& t, char* out, const int size) {
   }
   n = std::snprintf(out + used, size - used, "\n");
   if (n < 0 || n >= size - used) return -1;
+  used += n;
+  // Last, and only when the row's dice are not all there is to say: every die,
+  // and More dice's size.
+  const Dice& all = t.dice;
+  if (d.count == all.count && t.dieSize == kFirstSize) return used;
+  n = std::snprintf(out + used, size - used, "X %d %d %d", t.dieSize, all.rolled ? 1 : 0, all.count);
+  if (n < 0 || n >= size - used) return -1;
+  used += n;
+  for (int i = 0; i < all.count; ++i) {
+    n = std::snprintf(out + used, size - used, " %d %d", all.pick[i], all.rolled ? all.value[i] : 0);
+    if (n < 0 || n >= size - used) return -1;
+    used += n;
+  }
+  n = std::snprintf(out + used, size - used, "\n");
+  if (n < 0 || n >= size - used) return -1;
   return used + n;
+}
+
+// The line with every die, if the file has one; a bad line leaves the row's.
+void parseDice(const char* in, Table& t) {
+  const char* p = std::strchr(in, '\n');
+  while (p && std::strncmp(p, "\nX ", 3) != 0) p = std::strchr(p + 1, '\n');
+  if (!p) return;
+  p += 3;
+  long size, rolled, count;
+  if (!num(p, size) || size < kMinSides || size > kMaxSides || size == 66) return;
+  if (!num(p, rolled) || rolled < 0 || rolled > 1 || !num(p, count) || count < 0 || count > kMaxDice) return;
+  Dice d = t.dice;
+  for (int i = 0; i < count; ++i) {
+    long kind, value;
+    if (!num(p, kind) || !num(p, value) || kind < 0 || kind > kSizedDie + kMaxSides || !isDie(kind)) return;
+    if (value < rolled || value > (rolled ? sidesOf(static_cast<Die>(kind)) : 0)) return;
+    d.pick[i] = static_cast<uint16_t>(kind);
+    d.value[i] = static_cast<uint16_t>(value);
+  }
+  d.count = static_cast<uint8_t>(count);
+  d.rolled = rolled == 1 && count > 0;
+  t.dice = d;
+  t.dieSize = static_cast<uint16_t>(size);
 }
 
 // The counters' names line, if the file has one.
@@ -650,7 +848,7 @@ bool parse(const char* in, Table& out) {
   for (int i = 0; i < t.dice.count; ++i) {
     long k;
     if (!num(p, k) || k < 0 || k >= kDieKinds) return false;
-    t.dice.pick[i] = static_cast<uint8_t>(k);
+    t.dice.pick[i] = static_cast<uint16_t>(k);
   }
   long rolled;
   if (!num(p, rolled)) return false;
@@ -658,20 +856,21 @@ bool parse(const char* in, Table& out) {
   for (int i = 0; rolled && i < t.dice.count; ++i) {
     long k;
     if (!num(p, k) || k < 1 || k > sidesOf(static_cast<Die>(t.dice.pick[i]))) return false;
-    t.dice.value[i] = static_cast<uint8_t>(k);
+    t.dice.value[i] = static_cast<uint16_t>(k);
   }
   long h;
   if (!num(p, h) || h < 0 || h > kRollHistory) return false;
   t.dice.totalsLen = static_cast<uint8_t>(h);
   for (int i = 0; i < t.dice.totalsLen; ++i) {
     long k;
-    if (!num(p, k) || k < 0 || k > 100 * kMaxDice) return false;
+    if (!num(p, k) || k < 0 || k > kMaxTotal) return false;
     t.dice.totals[i] = static_cast<uint16_t>(k);
   }
   if (hasOracle && !parseOracle(p, t.oracle)) return false;
   if (hasOracle) parseHp(p, t.hp);
   if (hasOracle) parseTrackers(p, t.trackers);
   if (hasOracle) parseNames(p, t.hp);
+  if (hasOracle) parseDice(p, t);
   out = t;
   return true;
 }

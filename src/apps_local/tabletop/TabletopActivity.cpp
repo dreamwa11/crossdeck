@@ -332,7 +332,7 @@ void TabletopActivity::back() {
   if (screen == ui::Screen::OracleLog || screen == ui::Screen::Oracles || screen == ui::Screen::CheckFiles ||
       screen == ui::Screen::MythicWords || screen == ui::Screen::MythicLists) {
     goTo(ui::Screen::Oracle);
-  } else if (screen == ui::Screen::DiceLog) {
+  } else if (screen == ui::Screen::DiceLog || screen == ui::Screen::DiceMore) {
     goTo(ui::Screen::Dice);
   } else if (screen == home) {
     shelf::leave(renderer, mappedInput);
@@ -684,7 +684,13 @@ void TabletopActivity::loop() {
       table.spread = event.value == 1;
       break;
     case ui::ActionAddDie:
-      if (event.value >= 0 && event.value < tt::kDieKinds) tt::addDie(table.dice, static_cast<tt::Die>(event.value));
+      if (tt::isDie(event.value)) tt::addDie(table.dice, static_cast<tt::Die>(event.value));
+      break;
+    case ui::ActionDiceMore:
+      goTo(ui::Screen::DiceMore);
+      return;
+    case ui::ActionDieSize:
+      tt::resizeDie(table, event.value);
       break;
     case ui::ActionRemoveDie:
       tt::removeDie(table.dice, event.value);
@@ -811,6 +817,9 @@ void TabletopActivity::render(RenderLock&&) {
       break;
     case ui::Screen::Dice:
       ui::buildDice(surface, table, options, diceLog);
+      break;
+    case ui::Screen::DiceMore:
+      ui::buildDiceMore(surface, table);
       break;
     case ui::Screen::DiceLog:
       ui::buildDiceLog(surface, diceLog, options.total, logPage);

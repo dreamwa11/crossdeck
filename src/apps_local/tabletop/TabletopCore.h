@@ -30,12 +30,27 @@ constexpr int kTarotBack = 2;  // the rays are tarot's; the other two are the pl
 // Which tarot cards the deck holds: all 78, the 22 majors or the 56 minors.
 enum class Arcana : uint8_t { All = 0, Major, Minor, Count };
 
-enum class Die : uint8_t { D4 = 0, D6, D8, D10, D12, D20, D100, Count };
+// The seven on the row, then the two that are not for adding up with others: a
+// Fate die (dF: -, 0 or +) and a d66 (two d6 read as tens and ones). Any other
+// size is kSizedDie and its sides: a d13 is 1013.
+enum class Die : uint16_t { D4 = 0, D6, D8, D10, D12, D20, D100, Count, Fate = Count, D66 };
 constexpr int kDieKinds = static_cast<int>(Die::Count);
+constexpr int kSizedDie = 1000;
+constexpr int kMinSides = 2;
+constexpr int kMaxSides = 1000;
+constexpr int kFirstSize = 13;  // what More dice offers before it is changed
 constexpr int kMaxDice = 12;
 constexpr int kRollHistory = 6;
 
+// What it rolls below: 3 for a dF, 36 for a d66.
 int sidesOf(Die die);
+Die dieOf(int sides);  // one of the seven where there is one
+bool isDie(int code);
+bool addsUp(Die die);  // not a dF or a d66
+constexpr int kDieNameBytes = 8;
+void dieName(Die die, char* out);  // "d6", "dF", "d1000"
+// What a value (1 to its sides) shows: "5", "35" on a d66, "-", "0" or "+".
+void faceText(Die die, int value, char* out);
 
 struct Rng {
   uint32_t s = 0x9E3779B9u;
@@ -69,9 +84,9 @@ struct Deck {
 };
 
 struct Dice {
-  uint8_t pick[kMaxDice] = {};  // Die per slot
+  uint16_t pick[kMaxDice] = {};  // Die per slot
   uint8_t count = 0;
-  uint8_t value[kMaxDice] = {};
+  uint16_t value[kMaxDice] = {};  // from 1; faceText has what it shows
   bool rolled = false;
   uint16_t totals[kRollHistory] = {};  // earlier totals, newest last
   uint8_t totalsLen = 0;
@@ -148,6 +163,7 @@ struct Table {
   Deck cards;
   Deck tarot;
   Dice dice;
+  uint16_t dieSize = kFirstSize;  // the size More dice is set to
   bool jokers = false;
   bool reversals = true;
   bool spread = false;          // tarot draws three at a time
@@ -172,9 +188,20 @@ bool addDie(Dice& d, Die die);
 void removeDie(Dice& d, int slot);
 void clearDice(Dice& d);
 void roll(Table& t);
-int total(const Dice& d);
-// The values by kind, smallest die first: "4 | 3 8" for a d6 and two d10s.
-void grouped(const Dice& d, char* out, int size);
+int total(const Dice& d);          // without the dF and d66
+void resizeDie(Table& t, int by);  // More dice's size; never 66, which is a d66
+
+// What a roll says, in parts. By kind, smallest die first and dF and d66 last;
+// or, with totals, the dice that add up, then the dF's own sum, then the d66s.
+constexpr int kFacesBytes = 100;
+constexpr int kFormulaBytes = 144;
+int groups(const Dice& d, bool totals);
+void groupValue(const Dice& d, bool totals, int i, const char* space, char* out, int size);
+void groupName(const Dice& d, bool totals, int i, char* out, int size);
+// Every part's values: "4 | 3 8" for a d6 and two d10s, "11 | +2 | 35" with totals.
+void result(const Dice& d, bool totals, char* out, int size);
+inline void grouped(const Dice& d, char* out, int size) { result(d, false, out, size); }
+void formula(const Dice& d, char* out, int size);  // "2d6 + 1d20"
 
 // Names for the screens.
 const char* majorName(int n);         // "THE STAR"

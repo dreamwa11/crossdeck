@@ -397,29 +397,15 @@ const freeink::Icon& dieArt(const int kind, const bool big) {
 
 const char* const kDieNames[tt::kDieKinds] = {"d4", "d6", "d8", "d10", "d12", "d20", "d100"};
 
-// A die with a number in it. The triangle's middle sits low.
+// A die with a number in it: a square for the two read off six-sided dice, a
+// circle for any size without a shape of its own.
 void die(toybox::Screen& screen, const int x, const int y, const int kind, const char* text) {
-  const freeink::Icon& art = dieArt(kind, true);
+  const bool sixes = kind >= tt::kDieKinds && !tt::addsUp(static_cast<tt::Die>(kind));
+  const freeink::Icon& art = dieArt(sixes ? 1 : kind, true);
   icon(screen, rect(x, y, art.w, art.h), art);
   // The triangle's middle sits low and narrow: a smaller number, lower down.
   const int drop = kind == 0 ? 11 : 0;
-  // One size for every number on every die.
-  const Face f = Face::Ui;
-  say(screen, rect(x, y + drop, art.w, art.h), text, f);
-}
-
-// "2d6 + d20"
-void formula(const tt::Dice& d, char* out, const int size) {
-  int counts[tt::kDieKinds] = {};
-  for (int i = 0; i < d.count; ++i) ++counts[d.pick[i]];
-  int used = 0;
-  out[0] = '\0';
-  for (int k = 0; k < tt::kDieKinds && used < size; ++k) {
-    if (!counts[k]) continue;
-    const int n = std::snprintf(out + used, size - used, "%s%s%d%s", used ? " + " : "", "", counts[k], kDieNames[k]);
-    if (n < 0) return;
-    used += n;
-  }
+  say(screen, rect(x, y + drop, art.w, art.h), text, fit(screen, text, 66, {Face::Ui, Face::Button}));
 }
 
 // The genre under the Oracle's name, the two engines included.
@@ -454,7 +440,9 @@ void diceStatus(const tt::Dice& d, const mt::Options& options, char* line, const
   if (!d.rolled) {
     std::snprintf(line, lineSize, "%s", d.count ? "Ready to roll" : "No dice picked");
   } else if (options.total) {
-    std::snprintf(line, lineSize, "Last roll: %d", tt::total(d));
+    char last[tt::kFacesBytes];
+    tt::result(d, true, last, sizeof(last));
+    std::snprintf(line, lineSize, "Last roll: %s", last);
   } else {
     tt::grouped(d, line, static_cast<int>(lineSize));
   }
@@ -482,7 +470,7 @@ void status(const tt::Table& t, const mt::Options& options, const Screen tool, c
       break;
     case Screen::Dice: {
       const tt::Dice& d = t.dice;
-      formula(d, sub, static_cast<int>(subSize));
+      tt::formula(d, sub, static_cast<int>(subSize));
       diceStatus(d, options, line, lineSize);
       break;
     }
@@ -554,7 +542,7 @@ void buildMenu(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
       icon(screen, rect(cx + 22, r.y + 112, 48, 48), icon_tt_d6_48);
       say(screen, rect(cx + 22, r.y + 112, 48, 48), "6", Face::Ui);
       const tt::Dice& d = t.dice;
-      formula(d, sub, sizeof(sub));
+      tt::formula(d, sub, sizeof(sub));
       diceStatus(d, options, line, sizeof(line));
     } else {
       iconAt(screen, cx, r.y + 38, icon_tt_crystal_ball_120);
@@ -701,54 +689,81 @@ void headerChip(toybox::Screen& screen, const char* label, const fui::ActionId a
   say(screen, r, label, Face::Button);
 }
 
-// The dice by kind, not added up: each kind's values over its name, a rule
-// between kinds, as large as the row lets them be.
-void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
+// On one line if it fits, or as small as it goes over several.
+void lineOrProse(toybox::Screen& screen, const fui::Rect& r, const char* text, std::initializer_list<Face> faces,
+                 const int lines) {
+  const Face f = fit(screen, text, r.width, faces);
+  if (widthOf(screen, text, f) <= r.width)
+    say(screen, r, text, f);
+  else
+    prose(screen, rect(r.x, r.y, r.width, 22 * lines), text, Face::Tile, static_cast<uint8_t>(lines));
+}
+
+// A roll in its parts (tt::groups), each one's values over its name, a rule
+// between them, as large as the row lets them be.
+void diceGroups(toybox::Screen& screen, const tt::Dice& d, const bool totals) {
   constexpr Face kFaces[] = {Face::Large, Face::Display, Face::Ui, Face::Button, Face::Tile};
   const int room = screen.device().width - 2 * toybox::kMargin;
-  char values[tt::kDieKinds][64];
-  char names[tt::kDieKinds][12];
-  int wide[tt::kDieKinds];
+  const int parts = tt::groups(d, totals);
+  char value[tt::kFacesBytes];
+  char name[tt::kFormulaBytes];
+  int wide[tt::kMaxDice];
   Face f = Face::Tile;
   Face nameFace = Face::Tile;
   int gap = 0;
-  int total = 0;
-  for (const Face want : kFaces) {
-    f = want;
-    gap = want == Face::Large || want == Face::Display ? 40 : want == Face::Tile ? 14 : 24;
-    nameFace = want == Face::Tile ? Face::Tile : Face::Button;
-    total = 0;
-    for (int k = 0; k < tt::kDieKinds; ++k) {
-      int used = 0;
+  int all = room + 1;
+  // At each size the names in full, then small, then "9 dice" for the total's.
+  bool brief = false;
+  const auto nameOf = [&](const int i) {
+    if (brief && i == 0) {
       int n = 0;
-      values[k][0] = '\0';
-      for (int i = 0; i < d.count; ++i) {
-        if (d.pick[i] != k) continue;
-        used += std::snprintf(values[k] + used, sizeof(values[k]) - used, n ? "  %d" : "%d", d.value[i]);
-        ++n;
-      }
-      wide[k] = 0;
-      if (!n) continue;
-      std::snprintf(names[k], sizeof(names[k]), n > 1 ? "%d%s" : "%.0d%s", n > 1 ? n : 0, kDieNames[k]);
-      const int nameW = widthOf(screen, names[k], nameFace);
-      wide[k] = widthOf(screen, values[k], want);
-      if (nameW > wide[k]) wide[k] = nameW;
-      total += (total ? gap : 0) + wide[k];
+      for (int k = 0; k < d.count; ++k) n += tt::addsUp(static_cast<tt::Die>(d.pick[k])) ? 1 : 0;
+      std::snprintf(name, sizeof(name), "%d dice", n);
+    } else {
+      tt::groupName(d, totals, i, name, sizeof(name));
     }
-    if (total <= room) break;
+  };
+  bool plain = false;
+  for (int i = 0; i < d.count; ++i) plain = plain || tt::addsUp(static_cast<tt::Die>(d.pick[i]));
+  for (int step = 0; step < 15 && all > room; ++step) {
+    f = kFaces[step / 3];
+    brief = step % 3 == 2;
+    if (brief && !(totals && plain)) continue;
+    gap = f == Face::Large || f == Face::Display ? 40 : f == Face::Tile ? 14 : 24;
+    nameFace = step % 3 == 1 || f == Face::Tile ? Face::Tile : Face::Button;
+    all = gap * (parts - 1);
+    for (int i = 0; i < parts; ++i) {
+      tt::groupValue(d, totals, i, "  ", value, sizeof(value));
+      nameOf(i);
+      const int nameW = widthOf(screen, name, nameFace);
+      wide[i] = widthOf(screen, value, f);
+      if (nameW > wide[i]) wide[i] = nameW;
+      all += wide[i];
+    }
   }
-  int x = (screen.device().width - total) / 2;
-  bool first = true;
-  for (int k = 0; k < tt::kDieKinds; ++k) {
-    if (!wide[k]) continue;
-    if (!first) {
+  if (all > room) {
+    // Too many kinds for a row: as a sentence.
+    char text[tt::kFacesBytes + tt::kFormulaBytes];
+    int used = 0;
+    for (int i = 0; i < parts && used < static_cast<int>(sizeof(text)); ++i) {
+      tt::groupValue(d, totals, i, " ", value, sizeof(value));
+      tt::groupName(d, totals, i, name, sizeof(name));
+      used += std::snprintf(text + used, sizeof(text) - used, "%s%s = %s", i ? ",  " : "", name, value);
+    }
+    prose(screen, rect(toybox::kMargin, 204, room, 88), text, Face::Tile, 4);
+    return;
+  }
+  int x = (screen.device().width - all) / 2;
+  for (int i = 0; i < parts; ++i) {
+    if (i) {
       screen.target().fill(rect(x + gap / 2 - 1, 206, 2, 82), kGrey);
       x += gap;
     }
-    say(screen, rect(x, 196, wide[k], 70), values[k], f);
-    say(screen, rect(x, 266, wide[k], 26), names[k], nameFace);
-    x += wide[k];
-    first = false;
+    tt::groupValue(d, totals, i, "  ", value, sizeof(value));
+    nameOf(i);
+    say(screen, rect(x, 196, wide[i], 70), value, f);
+    say(screen, rect(x, 266, wide[i], 26), name, nameFace);
+    x += wide[i];
   }
 }
 
@@ -757,14 +772,18 @@ void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
 constexpr int kRollH = 62;
 void diceRow(toybox::Screen& screen, const dicelog::Roll& r, const int x, const int y, const int width,
              const bool totals) {
-  constexpr int kTotalW = 100;
   const tt::Dice d = dicelog::dice(r);
-  char f[56];
-  char faces[72];
-  formula(d, f, sizeof(f));
+  char f[tt::kFormulaBytes];
+  char faces[tt::kFacesBytes];
+  char total[tt::kFacesBytes];
+  tt::formula(d, f, sizeof(f));
   tt::grouped(d, faces, sizeof(faces));
+  tt::result(d, true, total, sizeof(total));
+  // A total in parts, "9 | +2 | 35", may take up to half the row.
+  int totalW = widthOf(screen, total, Face::Button) + 12;
+  totalW = totalW < 100 ? 100 : totalW > width / 2 ? width / 2 : totalW;
   // Every kind at once is too wide with the spaces in.
-  if (widthOf(screen, f, Face::Tile) > width - (totals ? kTotalW : 0)) {
+  if (widthOf(screen, f, Face::Tile) > width - (totals ? totalW : 0)) {
     char* to = f;
     for (const char* c = f; *c; ++c)
       if (*c != ' ') *to++ = *c;
@@ -775,15 +794,29 @@ void diceRow(toybox::Screen& screen, const dicelog::Roll& r, const int x, const 
     say(screen, rect(at, top, w, h), text, fit(screen, text, w, sizes), fui::TextAlign::Left);
   };
   if (totals) {
-    char total[12];
-    std::snprintf(total, sizeof(total), "%d", tt::total(d));
-    left(x, y, kTotalW - 8, 54, total, {Face::Display, Face::Ui, Face::Button});
-    left(x + kTotalW, y + 2, width - kTotalW, 24, f, {Face::Button, Face::Tile});
-    left(x + kTotalW, y + 27, width - kTotalW, 26, faces, {Face::Button, Face::Tile});
+    left(x, y, totalW - 8, 54, total, {Face::Display, Face::Ui, Face::Button, Face::Tile});
+    left(x + totalW, y + 2, width - totalW, 24, f, {Face::Button, Face::Tile});
+    left(x + totalW, y + 27, width - totalW, 26, faces, {Face::Button, Face::Tile});
   } else {
     left(x, y, width, 34, faces, {Face::Ui, Face::Button, Face::Tile});
     left(x, y + 33, width, 22, f, {Face::Tile});
   }
+}
+
+// How many dice of a kind are in the tray, on the corner of its key.
+void countDot(toybox::Screen& screen, const fui::Rect& cell, const int count) {
+  if (!count) return;
+  char n[12];
+  std::snprintf(n, sizeof(n), "%d", count);
+  const fui::Rect dot = rect(cell.right() - 20, cell.y - 8, 28, 28);
+  screen.target().fill(dot, kBlack, 14);
+  say(screen, dot, n, Face::Tile, fui::TextAlign::Center, true);
+}
+
+int countOf(const tt::Dice& d, const int kind) {
+  int n = 0;
+  for (int i = 0; i < d.count; ++i) n += d.pick[i] == kind ? 1 : 0;
+  return n;
 }
 
 }  // namespace
@@ -795,44 +828,43 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
   const int16_t w = screen.device().width;
   const int m = toybox::kMargin;
 
-  // The kinds: tap to add one.
-  int counts[tt::kDieKinds] = {};
-  for (int i = 0; i < d.count; ++i) ++counts[d.pick[i]];
-  constexpr int kCellW = 58;
-  const int gap = (w - 2 * m - tt::kDieKinds * kCellW) / (tt::kDieKinds - 1);
-  for (int k = 0; k < tt::kDieKinds; ++k) {
-    const fui::Rect cell = rect(m + k * (kCellW + gap), 96, kCellW, 86);
-    hotspot(screen, cell, ActionAddDie, k);
+  // The kinds: tap to add one. The last key has the rest.
+  constexpr int kCellW = 50;
+  int more = d.count;
+  for (int k = 0; k <= tt::kDieKinds; ++k) {
+    const fui::Rect cell = rect(m + k * (w - 2 * m - kCellW) / tt::kDieKinds, 96, kCellW, 86);
+    const bool last = k == tt::kDieKinds;
+    hotspot(screen, cell, last ? ActionDiceMore : ActionAddDie, last ? 0 : k);
     screen.target().fill(cell, kWhite, 10);
     screen.target().stroke(cell, kBlack, 2, 10);
-    icon(screen, rect(cell.x + (kCellW - 48) / 2, cell.y + 6, 48, 48), dieArt(k, false));
-    say(screen, rect(cell.x, cell.y + 56, kCellW, 26), kDieNames[k],
-        fit(screen, kDieNames[k], kCellW - 8, {Face::Button, Face::Tile}));
-    if (counts[k]) {
-      char n[12];
-      std::snprintf(n, sizeof(n), "%d", counts[k]);
-      const fui::Rect dot = rect(cell.right() - 22, cell.y - 8, 28, 28);
-      screen.target().fill(dot, kBlack, 14);
-      say(screen, dot, n, Face::Tile, fui::TextAlign::Center, true);
-    }
+    if (last)
+      say(screen, rect(cell.x, cell.y + 4, kCellW, 50), "+", Face::Display);
+    else
+      icon(screen, rect(cell.x + (kCellW - 48) / 2, cell.y + 6, 48, 48), dieArt(k, false));
+    say(screen, rect(cell.x, cell.y + 56, kCellW, 26), last ? "more" : kDieNames[k], Face::Tile);
+    const int count = last ? more : countOf(d, k);
+    more -= count;
+    countDot(screen, cell, count);
   }
 
   // The total and what made it.
-  char line[48];
-  char f[56];
-  formula(d, f, sizeof(f));
+  const int room = w - 2 * m;
+  char f[tt::kFormulaBytes];
+  tt::formula(d, f, sizeof(f));
   if (d.count == 0) {
     say(screen, rect(0, 204, w, 60), "Pick some dice", Face::Display);
     say(screen, rect(0, 266, w, 26), "Tap a die above to add it", Face::Button);
-  } else if (d.rolled && !options.total) {
-    diceGroups(screen, d);
+  } else if (d.rolled && (!options.total || tt::groups(d, true) > 1)) {
+    diceGroups(screen, d, options.total);
   } else if (d.rolled) {
-    std::snprintf(line, sizeof(line), "%d", tt::total(d));
-    say(screen, rect(0, 196, w, 70), line, Face::Large);
-    say(screen, rect(0, 266, w, 26), f, fit(screen, f, w - 2 * m, {Face::Button, Face::Tile}));
+    char line[tt::kFacesBytes];
+    tt::result(d, true, line, sizeof(line));
+    say(screen, rect(m, 196, room, 70), line,
+        fit(screen, line, room, {Face::Large, Face::Display, Face::Ui, Face::Button}));
+    lineOrProse(screen, rect(m, 266, room, 26), f, {Face::Button, Face::Tile}, 2);
   } else {
-    say(screen, rect(0, 204, w, 60), f, fit(screen, f, w - 2 * m, {Face::Display, Face::Ui, Face::Button, Face::Tile}));
-    say(screen, rect(0, 266, w, 26), "Tap ROLL", Face::Button);
+    lineOrProse(screen, rect(m, 204, room, 60), f, {Face::Display, Face::Ui, Face::Button, Face::Tile}, 3);
+    say(screen, rect(0, 268, w, 26), "Tap ROLL", Face::Button);
   }
 
   // The tray: tap a die to take it away.
@@ -847,13 +879,15 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
     const int y = 306 + row * (kDie + kStep);
     hotspot(screen, rect(x, y, kDie, kDie), ActionRemoveDie, i);
     screen.target().fill(rect(x - 2, y - 2, kDie + 4, kDie + 4), kWhite);
-    char v[12];
-    if (d.rolled) {
-      std::snprintf(v, sizeof(v), "%d", d.value[i]);
-    } else {
-      std::snprintf(v, sizeof(v), "?");
-    }
+    const auto kind = static_cast<tt::Die>(d.pick[i]);
+    char v[tt::kDieNameBytes] = "?";
+    if (d.rolled) tt::faceText(kind, d.value[i], v);
     die(screen, x, y, d.pick[i], v);
+    // A shape says which of the row's dice it is; the others say it in words.
+    if (d.pick[i] >= tt::kDieKinds) {
+      tt::dieName(kind, v);
+      say(screen, rect(x, y + 94, kDie, 16), v, Face::Tile);
+    }
   }
 
   // The rolls before this one, as many as the tray leaves room for, and the way
@@ -875,6 +909,61 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
     }
   }
   bottomBar(screen, "CLEAR", ActionClear, "ROLL", ActionRoll, d.count > 0);
+}
+
+void buildDiceMore(toybox::Screen& screen, const tt::Table& t) {
+  const tt::Dice& d = t.dice;
+  header(screen, "MORE DICE", nullptr);
+  const int m = toybox::kMargin;
+  const int room = screen.device().width - 2 * m;
+  const bool full = d.count >= tt::kMaxDice;
+  char f[tt::kFormulaBytes];
+  tt::formula(d, f, sizeof(f));
+  lineOrProse(screen, rect(m, 90, room, 34), d.count ? f : "The tray is empty", {Face::Ui, Face::Button, Face::Tile},
+              2);
+
+  struct Key {
+    tt::Die die;
+    const char* what;
+  };
+  constexpr auto sized = [](const int sides) { return static_cast<tt::Die>(tt::kSizedDie + sides); };
+  constexpr Key kKeys[] = {{sized(2), "a coin"},         {sized(3), nullptr},       {sized(5), nullptr},
+                           {sized(7), nullptr},          {sized(24), nullptr},      {sized(30), nullptr},
+                           {tt::Die::Fate, "-, 0 or +"}, {tt::Die::D66, "11 to 66"}};
+  constexpr int kGap = 12;
+  const int kw = (room - 3 * kGap) / 4;
+  char name[tt::kDieNameBytes];
+  for (int i = 0; i < 8; ++i) {
+    const Key& k = kKeys[i];
+    const fui::Rect cell = rect(m + i % 4 * (kw + kGap), 144 + i / 4 * 98, kw, 84);
+    hotspot(screen, cell, ActionAddDie, static_cast<int>(k.die));
+    screen.target().fill(cell, kWhite, 10);
+    screen.target().stroke(cell, kBlack, 2, 10);
+    tt::dieName(k.die, name);
+    say(screen, rect(cell.x, cell.y + (k.what ? 10 : 22), kw, 40), name, Face::Ui);
+    if (k.what) say(screen, rect(cell.x, cell.y + 52, kw, 22), k.what, Face::Tile);
+    countDot(screen, cell, countOf(d, static_cast<int>(k.die)));
+  }
+
+  // Any other size.
+  screen.target().fill(rect(m, 350, room, 2), kBlack);
+  say(screen, rect(m, 364, room, 26), "ANY OTHER DIE, d2 to d1000", Face::Tile, fui::TextAlign::Left);
+  const tt::Die own = tt::dieOf(t.dieSize);
+  tt::dieName(own, name);
+  say(screen, rect(m, 390, room, 76), name, Face::Large);
+  constexpr int kBy[] = {-100, -10, -1, 1, 10, 100};
+  const int sw = (room - 5 * 8) / 6;
+  char label[40];
+  for (int i = 0; i < 6; ++i) {
+    std::snprintf(label, sizeof(label), kBy[i] > 0 ? "+%d" : "%d", kBy[i]);
+    chip(screen, rect(m + i * (sw + 8), 474, sw, 56), label, false, ActionDieSize, kBy[i]);
+  }
+  std::snprintf(label, sizeof(label), "ADD %s", name);
+  const fui::Rect add = rect(m, 544, room, 56);
+  chip(screen, add, label, !full, ActionAddDie, static_cast<int>(own));
+  say(screen, rect(m, 616, room, 26),
+      full ? "The tray is full: twelve dice at most." : "Tap a die to add it to the tray.", Face::Button);
+  bottomBar(screen, "CLEAR", ActionClear, "DONE", ActionBack, true);
 }
 
 void buildDiceLog(toybox::Screen& screen, const dicelog::Log& log, const bool totals, const int page) {

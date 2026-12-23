@@ -36,18 +36,21 @@ case $APP in
       "renamed 1 nnnncGoblin Chieftain|"
     ) ;;
   dice)
-    # Focus starts on Roll; before it come the kinds, then the dice in the
+    # Focus starts on Roll; before it come the kinds and More, then the dice in the
     # tray, then Log (once there is a roll), Total and Clear.
     STATES=(
       "fresh 4 "
       "rolled 4 cc"
       "pool 4 nnnnncnccnnnnnnc"
       "empty 4 pc"
-      "full 4 nnccccccccccpppc"
+      "full 4 nnccccccccccppc"
       "apart 4 nnnnccpppppppppcnnc"
       "log 4 ccccccccpppc"
       "seven 4 ccccccccc"
-      "apartfull 4 cnncncncncncncnccccppppppppcppc"
+      "more 4 nnnnnnnncnnnnnnnc"
+      "mixed 4 nnnnnnnncnnnnnnncpccbcc"
+      "every 4 pcncncncncncncncnccncnnnnncncbcc"
+      "everyapart 4 pcncncncncncncncnccncnnnnncncbccppc"
     ) ;;
   oracle)
     # Focus starts on the 50/50 question; before it come Genre (which opens the

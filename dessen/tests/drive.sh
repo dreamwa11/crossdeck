@@ -218,6 +218,22 @@ dice() {
     check "$size: Back from the log is the dice again" has "$(frame "$(run "$size" touch "t$log;b")")" "style=prominent \| Roll"
     check "$size: and so is Done" has "$(frame "$(run "$size" touch "t$log;t$(centre "$f" '\| Done');")")" "style=prominent \| Roll"
 
+    # More: the dice that are not on the row.
+    local more m
+    more=$(centre "$out" 'button .*\| More Dice')
+    m=$(frame "$(run "$size" touch "t$more;")")
+    check "$size: More opens them" has "$m" "button count=0 \| Add d66$"
+    f=$(frame "$(run "$size" touch "t$more;t$(centre "$m" '\| Add d66');t$(centre "$m" '\| Add dF');t$(centre "$m" '\| Size \+10$');t$(centre "$m" '\| Size -1$');")")
+    check "$size: a tap adds one" has "$f" "button count=1 \| Add d66$"
+    check "$size: the size goes up and down" has "$f" "^describe .* size \| d22$"
+    out=$(run "$size" touch "t$more;t$(centre "$f" 'button \| Add d22');b")
+    check "$size: Back is the dice again, and More counts them" has "$(frame "$out")" "button count=3 \| More Dice"
+    out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');")
+    f=$(frame "$out")
+    check "$size: the d66 and the dF are not added up" has "$f" "total \| [0-9]+ \| ([+]1|0|-1) \| [1-6][1-6]$"
+    check "$size: each die says what it is" test "$(grep -cE 'die face=(\+|0|-|[1-6][1-6]|[0-9]+) \| (dF|d66|d22)$' <<< "$f")" -eq 3
+    check "$size: and they are in the log and saved" has "$(run "$size" touch "")" "total \| [0-9]+ \| ([+]1|0|-1) \| [1-6][1-6]$"
+
     # Clear, and an empty pool's Roll does nothing.
     out=$(run "$size" touch "t$(centre "$out" 'button \| Clear');")
     check "$size: Clear empties the pool" has "$(frame "$out")" "^text .*Pick Some Dice$"

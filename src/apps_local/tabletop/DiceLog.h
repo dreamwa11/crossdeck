@@ -14,8 +14,8 @@ constexpr int kRolls = 50;
 
 struct Roll {
   uint8_t count = 0;
-  uint8_t pick[tabletop::kMaxDice] = {};
-  uint8_t value[tabletop::kMaxDice] = {};
+  uint16_t pick[tabletop::kMaxDice] = {};
+  uint16_t value[tabletop::kMaxDice] = {};
 };
 
 struct Log {
@@ -31,8 +31,9 @@ bool onTable(const Log& log, const tabletop::Dice& d);
 tabletop::Dice dice(const Roll& r);
 
 // "dice 1", then a roll a line, each die its sides and its face: "6:3 6:5
-// 20:14". A line that cannot be is dropped alone.
-constexpr int kBytes = 16 + kRolls * tabletop::kMaxDice * 8;
+// 20:14", and "F:+" and "66:35" for a dF and a d66. A line that cannot be is
+// dropped alone.
+constexpr int kBytes = 16 + kRolls * tabletop::kMaxDice * 10;
 int serialize(const Log& log, char* out, int size);
 void parse(const char* in, Log& out);
 

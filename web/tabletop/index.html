@@ -114,6 +114,16 @@ const TAROT_SUITS = ['WANDS', 'CUPS', 'SWORDS', 'PENTACLES'];
 const PLAY_SUITS = ['SPADES', 'HEARTS', 'DIAMONDS', 'CLUBS'];
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const SIDES = [4, 6, 8, 10, 12, 20, 100];
+// Two more that are not for adding up with others: a Fate die (dF: -, 0 or +)
+// and a d66 (two d6 read as tens and ones). Any other size is SIZED and its
+// sides: a d13 is 1013.
+const FATE = 7, D66 = 8, SIZED = 1000, FIRST_SIZE = 13;
+const sidesOf = k => k < 7 ? SIDES[k] : k === FATE ? 3 : k === D66 ? 36 : k - SIZED;
+const dieOf = n => SIDES.includes(n) ? SIDES.indexOf(n) : SIZED + n;
+const dieName = k => k === FATE ? 'dF' : k === D66 ? 'd66' : `d${sidesOf(k)}`;
+const addsUp = k => k !== FATE && k !== D66;
+// What a value (1 to its sides) shows: 5, or 35 on a d66, or -, 0 or +.
+const faceText = (k, v) => k === FATE ? '-0+'[v - 1] : String(k === D66 ? (Math.floor((v - 1) / 6) + 1) * 10 + (v - 1) % 6 + 1 : v);
 const SAVE = 'crossplay-tabletop-v1';
 
 const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
@@ -209,17 +219,38 @@ function cardName(id, tarot) {
   if (id >= 52) return 'JOKER';
   return `${PLAY_RANKS[id % 13]} OF ${PLAY_SUITS[Math.floor(id / 13)]}`;
 }
-const total = d => d.value.reduce((a, b) => a + b, 0);
+const total = d => d.value.reduce((a, b, i) => a + (addsUp(d.pick[i]) ? b : 0), 0);  // without the dF and d66
 function roll() {
   const d = t.dice;
   if (!d.pick.length) return;
   if (d.rolled) { d.totals.push(total(d)); if (d.totals.length > 6) d.totals.shift(); }
-  d.value = d.pick.map(k => 1 + rnd(SIDES[k]));
+  d.value = d.pick.map(k => 1 + rnd(sidesOf(k)));
   d.rolled = true;
 }
 function formula(d) {
-  const c = Array(7).fill(0); d.pick.forEach(k => c[k]++);
-  return c.map((n, k) => n ? `${n}${DICE[k]}` : null).filter(Boolean).join(' + ');
+  return kindsOf(d).map(k => `${countOf(d, k)}${dieName(k)}`).join(' + ');
+}
+const countOf = (d, k) => d.pick.filter(x => x === k).length;
+// The kinds in the pool, smallest first, then the dF and the d66.
+const kindsOf = d => [...new Set(d.pick)].sort((a, b) => (addsUp(a) ? sidesOf(a) : 1000 + a) - (addsUp(b) ? sidesOf(b) : 1000 + b));
+// What a roll says, in parts of [values, name]. By kind; or, with totals, the
+// dice that add up, then the dF's own sum, then the d66s.
+function groups(d, totals, space = ' ') {
+  const own = k => {
+    const v = d.value.filter((_, i) => d.pick[i] === k), n = v.length, sum = v.reduce((a, b) => a + b - 2, 0);
+    return [totals && k === FATE ? (sum > 0 ? `+${sum}` : String(sum)) : v.map(x => faceText(k, x)).join(space), (n > 1 ? n : '') + dieName(k)];
+  };
+  const kinds = kindsOf(d);
+  if (!totals) return kinds.map(own);
+  const plain = { pick: d.pick.filter(addsUp) };
+  return (plain.pick.length ? [[String(total(d)), formula(plain)]] : []).concat(kinds.filter(k => !addsUp(k)).map(own));
+}
+const result = (d, totals) => groups(d, totals).map(g => g[0]).join(' | ');
+// More dice's size: 2 to 1000, and never 66, which is a d66.
+function resizeDie(by) {
+  let v = t.dieSize + by;
+  if (v === 66) v += by < 0 ? -1 : 1;
+  t.dieSize = Math.max(2, Math.min(1000, v));
 }
 
 /* ---------------- screens ---------------- */
@@ -320,9 +351,11 @@ function earlier(deck, tarot, top) {
   });
 }
 function die(x, y, k, text) {
-  iconAt(`d${SIDES[k]}_96`, x + 48, y);
+  // A square for the two read off six-sided dice, a circle for any size without
+  // a shape of its own.
+  iconAt(`d${k < 7 ? SIDES[k] : addsUp(k) ? 100 : 6}_96`, x + 48, y);
   // The triangle's middle sits low and narrow: a smaller number, lower down.
-  say(x, y + (k === 0 ? 11 : 0), 96, 96, text, 'ui');
+  say(x, y + (k === 0 ? 11 : 0), 96, 96, text, fitFace(text, 66, ['ui', 'button']));
 }
 
 /* The menu: CrossDeck's card shelf, as the device deals it (DeckShelfActivity):
@@ -356,7 +389,7 @@ function drawMenu() {
   const cards = [
     ['cards', 'Cards', `${t.cards.order.length} of ${t.cards.size} left`, t.jokers ? 'With jokers' : 'No jokers'],
     ['tarot', 'Tarot', `${t.tarot.order.length} of ${t.tarot.size} left`, t.spread ? 'Three cards' : 'One at a time'],
-    ['dice', 'Dice', d.rolled ? (t.opts.total ? `Last roll: ${total(d)}` : grouped(d)) : d.pick.length ? 'Ready to roll' : 'No dice picked', formula(d)],
+    ['dice', 'Dice', d.rolled ? (t.opts.total ? `Last roll: ${result(d, true)}` : grouped(d)) : d.pick.length ? 'Ready to roll' : 'No dice picked', formula(d)],
     ['oracle', 'Oracle', t.opts.mine ? t.tables.table || 'Pick a table' : t.opts.mythic ? 'Mythic GME 2e' : o.log.length ? oTitle(o.log[o.log.length - 1]) : 'Ask a question',
       ['Fantasy', 'Sci-fi', 'Mystery', 'One Page', 'Recluse', 'Solo engine', 'My tables'][oracleNow()] || 'Fantasy'],
     ['hp', 'Hit Points', h.value.slice(0, h.shown).join(' / ')],
@@ -562,8 +595,7 @@ function drawTarot() {
     act(() => draw('tarot', want)), left > 0);
 }
 // The values by kind, smallest die first: "4 | 3 8" for a d6 and two d10s.
-const diceKinds = d => DICE.map((_, k) => d.value.filter((_, i) => d.pick[i] === k));
-const grouped = d => diceKinds(d).filter(v => v.length).map(v => v.join(' ')).join(' | ');
+const grouped = d => result(d, false);
 // Paper on the black band, so it reads as a switch.
 function headerChip(label, fn) {
   const w = widthOf(label, 'button') + 36;
@@ -572,14 +604,20 @@ function headerChip(label, fn) {
 // The dice by kind, not added up: each kind's values over its name, a rule
 // between kinds, as large as the row lets them be.
 function drawDiceGroups(d) {
-  const kinds = diceKinds(d).map((v, k) => [v.join('  '), v.length > 1 ? v.length + DICE[k] : DICE[k], v.length]).filter(g => g[2]);
-  let f, nf, gap, wide, sum;
-  for (f of ['large', 'display', 'ui', 'button', 'tile']) {
-    gap = f === 'large' || f === 'display' ? 40 : f === 'tile' ? 14 : 24; nf = f === 'tile' ? 'tile' : 'button';
+  let kinds, f, nf, gap, wide, sum = W;
+  const plain = d.pick.filter(addsUp).length;
+  // At each size the names in full, then small, then "9 dice" for the total's.
+  for (let step = 0; step < 15 && sum > W - 2 * M; ++step) {
+    if (step % 3 === 2 && !(t.opts.total && plain)) continue;
+    f = ['large', 'display', 'ui', 'button', 'tile'][Math.floor(step / 3)];
+    kinds = groups(d, t.opts.total, '  ');
+    if (step % 3 === 2) kinds[0][1] = `${plain} dice`;
+    gap = f === 'large' || f === 'display' ? 40 : f === 'tile' ? 14 : 24; nf = step % 3 === 1 || f === 'tile' ? 'tile' : 'button';
     wide = kinds.map(([v, name]) => Math.max(widthOf(v, f), widthOf(name, nf)));
     sum = wide.reduce((a, b) => a + b, 0) + gap * (kinds.length - 1);
-    if (sum <= W - 2 * M) break;
   }
+  // Too many kinds for a row: as a sentence.
+  if (sum > W - 2 * M) return wrapped(M, 204, W - 2 * M, groups(d, t.opts.total).map(([v, name]) => `${name} = ${v}`.replace(/ /g, '\u00a0')).join(', '), 4);
   let x = (W - sum) / 2;
   kinds.forEach(([v, name], i) => {
     if (i) { fill(Math.round(x + gap / 2 - 1), 206, 2, 82, grey()); x += gap; }
@@ -587,29 +625,51 @@ function drawDiceGroups(d) {
     x += wide[i];
   });
 }
+// Small text over as many lines as it takes, up to `most`.
+function wrapped(x, y, w, text, most) {
+  const lines = [''];
+  for (const word of text.split(/ +/)) {
+    const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+    if (widthOf(next, 'tile') <= w || lines.length === most) lines[lines.length - 1] = next; else lines.push(word);
+  }
+  lines.forEach((l, i) => say(x, y + i * 22, w, 22, l, 'tile'));
+}
+// On one line if it fits, or as small as it goes over several.
+function lineOrProse(x, y, w, h, text, faces, most) {
+  const f = fitFace(text, w, faces);
+  if (widthOf(text, f) <= w) say(x, y, w, h, text, f); else wrapped(x, y, w, text, most);
+}
+// How many dice of a kind are in the tray, on the corner of its key.
+function countDot(x, y, w, n) {
+  if (n) { fill(x + w - 20, y - 8, 28, 28, '#000', 14); say(x + w - 20, y - 8, 28, 28, String(n), 'tile', 'center', true); }
+}
+const addDie = k => act(() => { const d = t.dice; if (d.pick.length < 12) { d.pick.push(k); d.rolled = false; } });
+const clearTray = act(() => { const d = t.dice; d.pick = []; d.value = []; d.rolled = false; });
 function drawDice() {
   const d = t.dice;
   header('DICE');
   headerChip(t.opts.total ? 'TOTAL ON' : 'TOTAL OFF', act(() => { t.opts.total = !t.opts.total; }));
-  const counts = Array(7).fill(0); d.pick.forEach(k => counts[k]++);
-  const cw = 58, gap = (W - 2 * M - 7 * cw) / 6;
-  for (let k = 0; k < 7; ++k) {
-    const x = M + k * (cw + gap), y = 96;
+  // The kinds, and a key for the rest.
+  const cw = 50;
+  for (let k = 0; k < 8; ++k) {
+    const x = M + Math.floor(k * (W - 2 * M - cw) / 7), y = 96, last = k === 7;
     fill(x, y, cw, 86, '#fff', 10); stroke(x, y, cw, 86, '#000', 2, 10);
-    icon(`d${SIDES[k]}_48`, x + 5, y + 6);
-    say(x, y + 56, cw, 26, DICE[k], fitFace(DICE[k], cw - 8, ['button', 'tile']));
-    hit(x, y, cw, 86, act(() => { if (d.pick.length < 12) { d.pick.push(k); d.rolled = false; } }));
-    if (counts[k]) { fill(x + cw - 22, y - 8, 28, 28, '#000', 14); say(x + cw - 22, y - 8, 28, 28, String(counts[k]), 'tile', 'center', true); }
+    if (last) say(x, y + 4, cw, 50, '+', 'display'); else icon(`d${SIDES[k]}_48`, x + 1, y + 6);
+    say(x, y + 56, cw, 26, last ? 'more' : DICE[k], 'tile');
+    hit(x, y, cw, 86, last ? () => go('diceMore') : addDie(k));
+    countDot(x, y, cw, last ? d.pick.filter(p => p >= 7).length : countOf(d, k));
   }
-  const f = formula(d);
+  const f = formula(d), room = W - 2 * M;
   if (!d.pick.length) { say(0, 204, W, 60, 'Pick some dice', 'display'); say(0, 266, W, 26, 'Tap a die above to add it', 'button'); }
-  else if (d.rolled && !t.opts.total) drawDiceGroups(d);
-  else if (d.rolled) { say(0, 196, W, 70, String(total(d)), 'large'); say(0, 266, W, 26, f, fitFace(f, W - 2 * M, ['button', 'tile'])); }
-  else { say(0, 204, W, 60, f, fitFace(f, W - 2 * M, ['display', 'ui', 'button', 'tile'])); say(0, 266, W, 26, 'Tap ROLL', 'button'); }
+  else if (d.rolled && (!t.opts.total || groups(d, true).length > 1)) drawDiceGroups(d);
+  else if (d.rolled) { const n = result(d, true); say(M, 196, room, 70, n, fitFace(n, room, ['large', 'display', 'ui', 'button'])); lineOrProse(M, 266, room, 26, f, ['button', 'tile'], 2); }
+  else { lineOrProse(M, 204, room, 60, f, ['display', 'ui', 'button', 'tile'], 3); say(0, 268, W, 26, 'Tap ROLL', 'button'); }
   d.pick.forEach((k, i) => {
     const row = Math.floor(i / 4), col = i % 4, inRow = Math.min(4, d.pick.length - row * 4);
     const x = (W - (inRow * 96 + (inRow - 1) * 16)) / 2 + col * 112, y = 306 + row * 112;
-    die(x, y, k, d.rolled ? String(d.value[i]) : '?');
+    die(x, y, k, d.rolled ? faceText(k, d.value[i]) : '?');
+    // A shape says which of the row's dice it is; the others say it in words.
+    if (k >= 7) say(x, y + 94, 96, 16, dieName(k), 'tile');
     hit(x, y, 96, 96, act(() => { d.pick.splice(i, 1); d.value.splice(i, 1); if (!d.pick.length) d.rolled = false; }));
   });
   // The rolls before this one, as many as the tray leaves room for, and the way
@@ -625,10 +685,32 @@ function drawDice() {
       if (i > 0 && y + 2 * ROLL_H - 6 <= BUTTONS_Y - 8) fill(M, y + 57, w, 1, grey());
     }
   }
-  bottomBar('CLEAR', act(() => { d.pick = []; d.value = []; d.rolled = false; }), 'ROLL',
+  bottomBar('CLEAR', clearTray, 'ROLL',
     act(() => { roll(); log.push({ pick: d.pick.slice(), value: d.value.slice() }); if (log.length > DICE_LOG) log.shift(); }), d.pick.length > 0);
 }
 // The log: every die of the last fifty rolls and its face.
+// The dice that are not on the row: a tap adds one.
+function drawDiceMore() {
+  const d = t.dice, room = W - 2 * M, full = d.pick.length >= 12, back = () => go('dice');
+  header('MORE DICE');
+  lineOrProse(M, 90, room, 34, formula(d) || 'The tray is empty', ['ui', 'button', 'tile'], 2);
+  const kw = (room - 36) / 4;
+  [[SIZED + 2, 'a coin'], [SIZED + 3], [SIZED + 5], [SIZED + 7], [SIZED + 24], [SIZED + 30], [FATE, '-, 0 or +'], [D66, '11 to 66']].forEach(([k, what], i) => {
+    const x = M + i % 4 * (kw + 12), y = 144 + Math.floor(i / 4) * 98;
+    fill(x, y, kw, 84, '#fff', 10); stroke(x, y, kw, 84, '#000', 2, 10); hit(x, y, kw, 84, addDie(k));
+    say(x, y + (what ? 10 : 22), kw, 40, dieName(k), 'ui'); if (what) say(x, y + 52, kw, 22, what, 'tile');
+    countDot(x, y, kw, countOf(d, k));
+  });
+  // Any other size.
+  fill(M, 350, room, 2, '#000');
+  say(M, 364, room, 26, 'ANY OTHER DIE, d2 to d1000', 'tile', 'left');
+  const own = dieOf(t.dieSize), sw = Math.floor((room - 40) / 6);
+  say(M, 390, room, 76, dieName(own), 'large');
+  [-100, -10, -1, 1, 10, 100].forEach((by, i) => chip(M + i * (sw + 8), 474, sw, 56, by > 0 ? `+${by}` : String(by), false, act(() => resizeDie(by))));
+  chip(M, 544, room, 56, `ADD ${dieName(own)}`, !full, addDie(own));
+  say(M, 616, room, 26, full ? 'The tray is full: twelve dice at most.' : 'Tap a die to add it to the tray.', 'button');
+  bottomBarBack(back, 'CLEAR', clearTray, 'DONE', back, true);
+}
 const DICE_LOG = 50, ROLL_H = 62;
 function diceOnTable() {
   const d = t.dice, r = t.diceLog[t.diceLog.length - 1];
@@ -637,13 +719,15 @@ function diceOnTable() {
 // One roll: its total large, then the dice it was over what each one came up.
 // Without totals the faces are what is large.
 function diceRow(r, x, y, w) {
-  const faces = grouped(r), n = String(total(r)), tw = 100;
+  const faces = grouped(r), n = result(r, true);
+  // A total in parts, "9 | +2 | 35", may take up to half the row.
+  const tw = Math.max(100, Math.min(Math.floor(w / 2), Math.ceil(widthOf(n, 'button')) + 12));
   // Every kind at once is too wide with the spaces in.
   let f = formula(r);
   if (widthOf(f, 'tile') > w - (t.opts.total ? tw : 0)) f = f.replace(/ /g, '');
   const left = (at, top, bw, h, text, sizes) => { const face = fitFace(text, bw, sizes); oneLine(at, top, bw, h, text, face); };
   if (t.opts.total) {
-    left(x, y, tw - 8, 54, n, ['display', 'ui', 'button']);
+    left(x, y, tw - 8, 54, n, ['display', 'ui', 'button', 'tile']);
     left(x + tw, y + 2, w - tw, 24, f, ['button', 'tile']);
     left(x + tw, y + 27, w - tw, 26, faces, ['button', 'tile']);
   } else {
@@ -1604,6 +1688,7 @@ function tablesFix() {
   if (!t.opts) t.opts = { hidden: [], mine: false, total: true };
   delete t.opts.rolls;  // Dice's earlier rolls, before it had a log
   if (!t.diceLog) t.diceLog = [];
+  if (!t.dieSize) t.dieSize = FIRST_SIZE;
   if (!t.tables) t.tables = { files: [{ name: EXAMPLE_TABLES_NAME, text: EXAMPLE_TABLES }], file: '', table: '', log: [] };
   if (!t.mythic) t.mythic = { chaos: 5, lists: [Array(25).fill(''), Array(25).fill('')], log: [] };
   // Without its text there is no Mythic to use.
@@ -2012,7 +2097,7 @@ function drawMap() {
 function render() {
   hits = [];
   fill(0, 0, W, H, '#fff');
-  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, diceLog: drawDiceLog, oracle: drawOracle, oracleLog: drawOracleLog, oracles: drawOracles, mythicWords: drawMythicWords, mythicLists: drawMythicLists, checkFiles: drawCheckFiles, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
+  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, diceMore: drawDiceMore, diceLog: drawDiceLog, oracle: drawOracle, oracleLog: drawOracleLog, oracles: drawOracles, mythicWords: drawMythicWords, mythicLists: drawMythicLists, checkFiles: drawCheckFiles, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
   const im = ctx.getImageData(0, 0, W, H), p = im.data;
   for (let i = 0; i < p.length; i += 4) {
     const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
