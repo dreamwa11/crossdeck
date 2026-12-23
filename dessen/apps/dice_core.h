@@ -157,32 +157,62 @@ full:
   return n;
 }
 
-// Whether the dice are added up, and the rolls before, by kind: kept in a file
-// of their own, so the pool's save stays the one older versions read.
 #define DICE_GROUP_BYTES 56
-typedef struct {
-  uint8_t apart;  // 1: each kind by itself, no total
-  uint8_t len;
-  char past[DICE_HISTORY][DICE_GROUP_BYTES];  // newest last
-} dice_apart;
 
-static inline void dice_keep(dice_apart* a, const dice_pool* d) {
-  if (!d->rolled) return;
-  if (a->len == DICE_HISTORY) {
-    for (int i = 1; i < DICE_HISTORY; ++i)
-      for (int j = 0; j < DICE_GROUP_BYTES; ++j) a->past[i - 1][j] = a->past[i][j];
-    --a->len;
+// The log: every die of the last fifty rolls and its face. In a file of its
+// own, so the pool's save stays the one older versions read.
+#define DICE_LOG 50
+typedef struct {
+  uint8_t count;
+  uint8_t pick[DICE_MAX];
+  uint8_t value[DICE_MAX];
+} dice_entry;
+typedef struct {
+  uint8_t len;
+  dice_entry roll[DICE_LOG];  // newest last
+} dice_log;
+
+// Adds the dice in the pool, once they have been rolled.
+static inline void dice_keep(dice_log* l, const dice_pool* d) {
+  if (!d->rolled || !d->count) return;
+  if (l->len == DICE_LOG) {
+    for (int i = 1; i < DICE_LOG; ++i) l->roll[i - 1] = l->roll[i];
+    --l->len;
   }
-  dice_grouped(d, a->past[a->len++], DICE_GROUP_BYTES);
+  dice_entry* e = &l->roll[l->len++];
+  e->count = d->count;
+  for (int i = 0; i < DICE_MAX; ++i) {
+    e->pick[i] = i < d->count ? d->pick[i] : 0;
+    e->value[i] = i < d->count ? d->value[i] : 0;
+  }
+}
+
+// Whether the newest roll is the one in the pool.
+static inline int dice_shown(const dice_log* l, const dice_pool* d) {
+  if (!l->len || !d->rolled || l->roll[l->len - 1].count != d->count) return 0;
+  const dice_entry* e = &l->roll[l->len - 1];
+  for (int i = 0; i < d->count; ++i)
+    if (e->pick[i] != d->pick[i] || e->value[i] != d->value[i]) return 0;
+  return 1;
+}
+
+// A roll as a pool, for its total, formula and faces.
+static inline void dice_of(const dice_entry* e, dice_pool* d) {
+  d->rng = 1;
+  d->count = e->count;
+  d->rolled = 1;
+  d->totals_len = 0;
+  for (int i = 0; i < DICE_MAX; ++i) d->pick[i] = e->pick[i], d->value[i] = e->value[i];
 }
 
 // Whether what was read back is one.
-static inline int dice_apart_ok(const dice_apart* a) {
-  if (a->apart > 1 || a->len > DICE_HISTORY) return 0;
-  for (int i = 0; i < a->len; ++i) {
-    int end = 0;
-    for (int j = 0; j < DICE_GROUP_BYTES; ++j) end |= !a->past[i][j];
-    if (!end) return 0;
+static inline int dice_log_ok(const dice_log* l) {
+  if (l->len > DICE_LOG) return 0;
+  for (int i = 0; i < l->len; ++i) {
+    const dice_entry* e = &l->roll[i];
+    if (!e->count || e->count > DICE_MAX) return 0;
+    for (int j = 0; j < e->count; ++j)
+      if (e->pick[j] >= DICE_KINDS || !e->value[j] || e->value[j] > dice_sides(e->pick[j])) return 0;
   }
   return 1;
 }

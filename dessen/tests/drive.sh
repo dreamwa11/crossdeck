@@ -193,7 +193,7 @@ dice() {
     out=$(run "$size" touch "t$(centre "$(grep 'die face=.* | d6' <<< "$(frame "$out")" | head -1)" 'd6');")
     check "$size: a tap on a die takes it away" has "$(frame "$out")" "button count=1 \| Add d6"
     out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');t$(centre "$out" 'style=prominent \| Roll');")
-    check "$size: a second roll shows the first under it" has "$(frame "$out")" "^text .*Earlier: [0-9]+$"
+    check "$size: a second roll shows the first under it" has "$(frame "$out")" "roll faces=[^ ]+ total=[0-9]+ \| 1d6 \+ 1d20$"
 
     # The total off: the dice by kind, and the rolls before the same way.
     local sw rolled
@@ -204,13 +204,24 @@ dice() {
     rolled=$(last ' dice \| ' <<< "$f" | sed 's/.* dice | //')
     out=$(run "$size" touch "t$(centre "$out" 'style=prominent \| Roll');")
     check "$size: it stays off" has "$(frame "$out")" "button \| Total Off$"
-    check "$size: the roll before reads by kind too" bash -c "grep -qF 'Earlier: $rolled' <<< \"\$1\"" _ "$(frame "$out")"
+    check "$size: the roll before reads by kind too" bash -c "sed 's/%20/ /g; s/%7C/|/g' <<< \"\$1\" | grep -qF 'roll faces=$rolled |'" _ "$(frame "$out")"
     out=$(run "$size" touch "t$sw;")
     check "$size: Total On adds them up again" has "$(frame "$out")" "total \| [0-9]+$"
+
+    # The log: every roll so far, saved, and back.
+    local log wipe
+    log=$(centre "$out" 'button \| Log')
+    f=$(frame "$(run "$size" touch "t$log;")")
+    check "$size: the log has all four rolls, the first two d6" test "$(grep -c '^describe .* roll ' <<< "$f")" -eq 4
+    check "$size: newest first, with the total on the table" has "$(grep '^describe .* roll ' <<< "$f" | head -1)" "total=$(last 'total \|' <<< "$out" | sed 's/.*| //') "
+    check "$size: the oldest last" has "$(last ' roll ' <<< "$f")" "total=$total \| 2d6$"
+    check "$size: Back from the log is the dice again" has "$(frame "$(run "$size" touch "t$log;b")")" "style=prominent \| Roll"
+    check "$size: and so is Done" has "$(frame "$(run "$size" touch "t$log;t$(centre "$f" '\| Done');")")" "style=prominent \| Roll"
 
     # Clear, and an empty pool's Roll does nothing.
     out=$(run "$size" touch "t$(centre "$out" 'button \| Clear');")
     check "$size: Clear empties the pool" has "$(frame "$out")" "^text .*Pick Some Dice$"
+    check "$size: and leaves the rolls before" has "$(frame "$out")" "^describe .* roll faces="
     check "$size: and Roll is greyed" has "$(frame "$out")" "button style=prominent state=disabled \| Roll"
     out=$(run "$size" touch "t$(centre "$out" 'button .*\| Roll');")
     check "$size: a tap on it does nothing" has "$(frame "$out")" "^text .*Pick Some Dice$"
@@ -221,6 +232,21 @@ dice() {
     for i in $(seq 1 14); do taps="${taps}t$d4;"; done
     out=$(run "$size" touch "$taps")
     check "$size: twelve dice at most" has "$(frame "$out")" "button count=12 \| Add d4"
+
+    # Fifty at most, a page at a time; then the log's own Clear.
+    out=$(run "$size" buttons "$(printf 'c%.0s' $(seq 1 60))")
+    out=$(run "$size" touch "t$log;$(for i in $(seq 1 20); do printf 'c'; done)")
+    out=$(run "$size" buttons "pppc")
+    check "$size: Prev three times from Roll is Log, and it has pages" has "$(frame "$out")" "^text .* 1/[0-9]+$"
+    wipe=$(centre "$(frame "$out")" 'button \| Clear')
+    check "$size: fifty rolls at most" test "$(run "$size" buttons "pppc$(printf 'c%.0s' $(seq 1 30))" | grep -oE '^describe .* roll .*' | wc -l)" -ge 50
+    out=$(run "$size" touch "t$log;t$wipe;")
+    check "$size: the log's Clear empties it" has "$(frame "$out")" "^text .*Nothing rolled yet\.$"
+    out=$(run "$size" touch "b")
+    check "$size: and leaves the dice in the tray" has "$out" "button count=12 \| Add d4"
+    head -c 1251 /dev/urandom > "$FS/app/log.bin"
+    out=$(run "$size" buttons "")
+    check "$size: a damaged log starts again" has "$out" "state=disabled \| Log"
   done
 
   for board in buttons touch both; do

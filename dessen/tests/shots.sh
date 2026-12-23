@@ -37,15 +37,17 @@ case $APP in
     ) ;;
   dice)
     # Focus starts on Roll; before it come the kinds, then the dice in the
-    # tray, then Clear.
+    # tray, then Log (once there is a roll), Total and Clear.
     STATES=(
       "fresh 4 "
       "rolled 4 cc"
-      "pool 4 ppppppppppcpcppcpppcpppppc"
+      "pool 4 nnnnncnccnnnnnnc"
       "empty 4 pc"
-      "full 4 ppppppppppccccccccccpc"
-      "apart 4 nnnnccppppccppc"
-      "apartfull 4 ncncncncncncnccccpppppppccppc"
+      "full 4 nnccccccccccpppc"
+      "apart 4 nnnnccpppppppppcnnc"
+      "log 4 ccccccccpppc"
+      "seven 4 ccccccccc"
+      "apartfull 4 cnncncncncncncnccccppppppppcppc"
     ) ;;
   oracle)
     # Focus starts on the 50/50 question; before it come Genre (which opens the

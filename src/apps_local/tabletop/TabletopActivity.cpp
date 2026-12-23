@@ -29,6 +29,7 @@ constexpr char kSavePath[] = "/.crosspoint/tabletop.sav";
 // from before it.
 constexpr char kOptionsPath[] = "/.crosspoint/tabletop.cfg";
 constexpr char kRollsPath[] = "/.crosspoint/mytables.sav";
+constexpr char kDiceLogPath[] = "/.crosspoint/dicelog.sav";
 constexpr char kMythicPath[] = "/.crosspoint/mythic.sav";
 constexpr char kTablesDir[] = "/tables";
 #endif
@@ -273,6 +274,15 @@ void TabletopActivity::load() {
       if (Storage.readFileToBuffer(kRollsPath, rolls.get(), mt::kLogBytes - 1)) mt::parse(rolls.get(), cards->log);
     }
   }
+  if (Storage.exists(kDiceLogPath)) {
+    auto saved = makeUniqueNoThrow<char[]>(dicelog::kBytes);
+    if (saved) {
+      std::memset(saved.get(), 0, dicelog::kBytes);
+      if (Storage.readFileToBuffer(kDiceLogPath, saved.get(), dicelog::kBytes - 1)) {
+        dicelog::parse(saved.get(), diceLog);
+      }
+    }
+  }
   if (Storage.exists(kMythicPath)) {
     auto saved = makeUniqueNoThrow<char[]>(my::kSaveBytes);
     if (saved) {
@@ -315,13 +325,15 @@ void TabletopActivity::save() {
 #endif
 }
 
-// The log goes back to the oracle; the screen it opened on leaves the app;
+// A log goes back to its oracle or dice; the screen it opened on leaves the app;
 // anything else goes back to the menu.
 void TabletopActivity::back() {
   save();
   if (screen == ui::Screen::OracleLog || screen == ui::Screen::Oracles || screen == ui::Screen::CheckFiles ||
       screen == ui::Screen::MythicWords || screen == ui::Screen::MythicLists) {
     goTo(ui::Screen::Oracle);
+  } else if (screen == ui::Screen::DiceLog) {
+    goTo(ui::Screen::Dice);
   } else if (screen == home) {
     shelf::leave(renderer, mappedInput);
   } else {
@@ -347,6 +359,17 @@ void TabletopActivity::renameCounter(const int which) {
     }
     requestUpdate();
   });
+}
+
+void TabletopActivity::saveDiceLog() {
+#if defined(ARDUINO_ARCH_ESP32) || defined(SIMULATOR)
+  auto buffer = makeUniqueNoThrow<char[]>(dicelog::kBytes);
+  if (!buffer || dicelog::serialize(diceLog, buffer.get(), dicelog::kBytes) < 0) {
+    LOG_ERR("TABLETOP", "Dice log not saved");
+    return;
+  }
+  Storage.writeFile(kDiceLogPath, String(buffer.get()));
+#endif
 }
 
 void TabletopActivity::saveMythic() {
@@ -621,6 +644,10 @@ void TabletopActivity::loop() {
       logPage = 0;
       goTo(ui::Screen::OracleLog);
       return;
+    case ui::ActionDiceLog:
+      logPage = 0;
+      goTo(ui::Screen::DiceLog);
+      return;
     case ui::ActionLogPage:
       ++logPage;
       requestUpdate();
@@ -674,20 +701,18 @@ void TabletopActivity::loop() {
           mythicState.len = 0;
           saveMythic();
         }
+      } else if (screen == ui::Screen::DiceLog) {
+        diceLog.len = 0;
+        logPage = 0;
+        saveDiceLog();
       } else {
         tt::clearDice(table.dice);
-        options.rollsLen = 0;
-        saveOptions();
       }
       break;
     case ui::ActionRoll:
-      if (table.dice.rolled) {
-        char dice[mt::kDiceTextBytes];
-        tt::grouped(table.dice, dice, sizeof(dice));
-        mt::keepRoll(options, dice);
-        saveOptions();
-      }
       tt::roll(table);
+      dicelog::add(diceLog, table.dice);
+      saveDiceLog();
       break;
     case ui::ActionHp:
       tt::hpAdd(table.hp, event.value / ui::kHpCode, event.value % ui::kHpCode - 1000);
@@ -779,7 +804,10 @@ void TabletopActivity::render(RenderLock&&) {
       ui::buildTarot(surface, table);
       break;
     case ui::Screen::Dice:
-      ui::buildDice(surface, table, options);
+      ui::buildDice(surface, table, options, diceLog);
+      break;
+    case ui::Screen::DiceLog:
+      ui::buildDiceLog(surface, diceLog, options.total, logPage);
       break;
     case ui::Screen::Oracle:
       if (options.mine) {

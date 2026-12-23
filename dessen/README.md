@@ -9,7 +9,7 @@ firmware. One `app.bin` runs on every board.
 | --- | --- |
 | Cards | A deck of playing cards: draw, the last five draws in a strip, shuffle, jokers in or out. Saved between launches. |
 | Hit Points | One counter, two or three (you and two foes): -1, -5, +1, +5, a name to rename, a start to cycle, its own Reset, the latest changes. In CrossDeck's number faces. Saved. |
-| Dice | A pool of up to twelve dice of seven kinds, rolled together: the total, the formula, each die's face, the six totals before. Total Off shows each kind of die by itself instead of adding them up. Saved. |
+| Dice | A pool of up to twelve dice of seven kinds, rolled together: the total, the formula, each die's face, the rolls before under them, and a log of the last fifty with every die. Total Off shows each kind of die by itself instead of adding them up. Saved. |
 | Tarot | The Rider-Waite-Smith deck in Pamela Colman Smith's drawings, all 78: one card or three (past, present, future), all, majors or minors, reversals on or off, the earlier draws in a strip. Saved. The drawings are in `tarot.dat` beside it. |
 | Oracle | Yes-or-no questions at five odds and nine random tables, in Fantasy, Sci-Fi and Mystery (Ironsworn's tables), plus the One Page Solo Engine and Recluse; choose which one is in use and which show at all; Again, and a log of the last fifty. Saved. Its tables' text is in `oracle.dat` beside it. |
 | Clocks | Up to four clocks (4, 6 or 8 slices) and progress tracks (ten boxes, marked by rank, settled with a progress roll), named from short lists. Saved. |

@@ -199,8 +199,6 @@ void parse(const char* in, Log& out);
 // from older and newer versions both read.
 enum class Oracle : uint8_t { Fantasy = 0, SciFi, Mystery, OnePage, Recluse, Mythic, Mine, Count };
 constexpr int kOracles = static_cast<int>(Oracle::Count);
-constexpr int kRollsKept = 6;
-constexpr int kDiceTextBytes = 72;
 struct Options {
   uint8_t hidden = 0;              // a bit per Oracle
   bool mine = false;               // My tables is the one in use
@@ -208,10 +206,6 @@ struct Options {
   bool total = true;               // Dice adds its dice up
   char file[kFileNameBytes] = {};  // the table rolled last
   char table[kNameBytes] = {};
-  // The earlier dice, grouped by kind ("4 | 3 8"), newest last: what Dice
-  // shows in place of its earlier totals.
-  char rolls[kRollsKept][kDiceTextBytes] = {};
-  uint8_t rollsLen = 0;
 };
 // The one in use: `genre` of the Tabletop save, unless one with its own files is.
 inline Oracle inUse(const Options& o, int genre) {
@@ -222,8 +216,7 @@ inline bool shows(const Options& o, Oracle k) { return !(o.hidden >> static_cast
 bool toggle(Options& o, Oracle k);
 // `now`, or when it is hidden the next one that shows.
 Oracle visible(const Options& o, Oracle now);
-void keepRoll(Options& o, const char* dice);
-constexpr int kOptionsBytes = 160 + kFileNameBytes + kNameBytes + kRollsKept * (kDiceTextBytes + 8);
+constexpr int kOptionsBytes = 160 + kFileNameBytes + kNameBytes;
 int serialize(const Options& o, char* out, int size);
 void parse(const char* in, Options& out);
 

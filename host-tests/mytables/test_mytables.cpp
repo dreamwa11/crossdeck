@@ -378,15 +378,17 @@ static void testOptions() {
   o.total = false;
   std::strcpy(o.file, "My valley.txt");
   std::strcpy(o.table, "Who is on the road?");
-  for (int i = 0; i < 8; ++i) mt::keepRoll(o, ("4 | " + std::to_string(i) + " 8").c_str());
   char buffer[mt::kOptionsBytes];
   CHECK(mt::serialize(o, buffer, sizeof(buffer)) > 0);
   mt::Options b;
   mt::parse(buffer, b);
-  CHECK(b.hidden == o.hidden && b.mine && !b.total && b.rollsLen == mt::kRollsKept);
+  CHECK(b.hidden == o.hidden && b.mine && !b.total);
   SAME(b.file, o.file);
   SAME(b.table, o.table);
-  SAME(b.rolls[5], "4 | 7 8");
+  // Settings from 1.20 and before end with Dice's earlier rolls; those are skipped.
+  mt::parse("hidden\nmine on\ntotal off\nfile a.txt\ntable b\nroll 4 | 3 8\nroll 6\n", b);
+  CHECK(b.mine && !b.total);
+  SAME(b.table, "b");
   // From a newer version, with an oracle and a setting this one has not got.
   mt::parse("hidden someday recluse\nsparkle on\ntotal off\n", b);
   CHECK(!mt::shows(b, mt::Oracle::Recluse) && mt::shows(b, mt::Oracle::Fantasy) && !b.total);
@@ -402,7 +404,6 @@ static void testOptions() {
   // The fullest settings fit.
   std::memset(o.file, 'W', mt::kFileNameBytes - 1);
   std::memset(o.table, 'W', mt::kNameBytes - 1);
-  for (int i = 0; i < 6; ++i) mt::keepRoll(o, std::string(200, '9').c_str());
   CHECK(mt::serialize(o, buffer, sizeof(buffer)) > 0);
 }
 
@@ -470,7 +471,7 @@ static void testGrouped() {
   d.value[0] = 3;
   d.value[1] = 4;
   d.value[2] = 8;
-  char out[mt::kDiceTextBytes];
+  char out[72];
   tt::grouped(d, out, sizeof(out));
   SAME(out, "4 | 3 8");
   while (tt::addDie(d, tt::Die::D100)) {

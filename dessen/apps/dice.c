@@ -1,21 +1,22 @@
 // Dice: a pool of up to twelve dice rolled together. Tap a kind to add one,
-// tap a die in the tray to take it away, Roll for the total; the six totals
-// before it read underneath. With the total off each kind is shown by itself,
-// for games that set one kind against another. A port of CrossDeck's Tabletop Dice, in its
+// tap a die in the tray to take it away, Roll for the total; the rolls before it
+// read underneath, and Log has the last fifty, each die and its face. With the
+// total off each kind is shown by itself, for games that set one kind against
+// another. A port of CrossDeck's Tabletop Dice, in its
 // artwork and its number faces.
 //
 // Touch: tap. Buttons: Prev/Next move between the kinds, the dice in the
-// tray, Total, Clear and Roll; Confirm presses; Back leaves. Saved in the app's own
-// folder.
+// tray, Log, Total, Clear and Roll; Confirm presses; Back leaves, from the log
+// back to the dice first. Saved in the app's own folder.
 #include "dessen.h"
 #include "dice_art.h"
 #include "dice_core.h"
 
 #define GUTTER 16
 #define GAP 8
-#define MAX_TARGETS (DICE_KINDS + DICE_MAX + 3)
+#define MAX_TARGETS (DICE_KINDS + DICE_MAX + 4)
 
-enum { T_KIND, T_DIE, T_CLEAR, T_ROLL, T_TOTAL };
+enum { T_KIND, T_DIE, T_CLEAR, T_ROLL, T_TOTAL, T_LOG, T_BACK, T_WIPE, T_TURN };
 
 typedef struct {
   int16_t x, y, w, h;
@@ -23,16 +24,20 @@ typedef struct {
 } target;
 
 static dice_pool pool;
-static dice_apart apart;
+static uint8_t apart;  // 1: each kind by itself, no total
+static dice_log past;
+static int in_log, page, pages;
 static int w, h, hint_h, has_buttons;
 static int lh_small, lh_body, lh_title, bar_h;
 static target targets[MAX_TARGETS];
-static int ntargets, focus = -1;  // -1: on Roll, wherever it lands
+static int ntargets, focus = -1;  // -1: on Roll, or the log's one key
 
 static char save_path[160];
 static int save_len;
 static char apart_path[160];
 static int apart_len;
+static char log_path[160];
+static int log_len;
 
 // ---- small helpers (no libc) ---------------------------------------------------
 
@@ -75,9 +80,12 @@ static void add_target(int x, int y, int bw, int bh, int kind, int index) {
   t->kind = (uint8_t)kind, t->index = (uint8_t)index;
 }
 
+// The control in focus, by what it does: keys come and go before it.
+static int on_kind = T_ROLL, on_index;
+
 static void ring_if_focused(int radius) {
   const target* t = &targets[ntargets - 1];
-  if (has_buttons && (ntargets - 1 == focus || (focus < 0 && t->kind == T_ROLL)))
+  if (has_buttons && t->kind == on_kind && t->index == on_index)
     dsn_stroke(t->x - 4, t->y - 4, t->w + 8, t->h + 8, DSN_BLACK, 2, radius + 4, DSN_CORNERS_ALL);
 }
 
@@ -146,17 +154,24 @@ static void save_apart(void) {
   if (apart_len) dsn_fs_write(apart_path, apart_len, &apart, sizeof apart);
 }
 
-static void load_apart(int dir_len) {
-  for (int i = 0; i < dir_len; ++i) apart_path[i] = save_path[i];
+static void save_log(void) {
+  if (log_len) dsn_fs_write(log_path, log_len, &past, sizeof past);
+}
+
+static void load_rest(int dir_len) {
+  for (int i = 0; i < dir_len; ++i) apart_path[i] = log_path[i] = save_path[i];
   apart_len = (int)(put_str(apart_path + dir_len, "/apart.bin") - apart_path);
-  static dice_apart got;
-  if (dsn_fs_read(apart_path, apart_len, &got, sizeof got) == (int)sizeof got && dice_apart_ok(&got)) apart = got;
+  log_len = (int)(put_str(log_path + dir_len, "/log.bin") - log_path);
+  // Its first byte: before the log, the earlier rolls followed it.
+  uint8_t on;
+  if (dsn_fs_read_at(apart_path, apart_len, 0, &on, 1) == 1 && on == 1) apart = 1;
+  if (dsn_fs_read(log_path, log_len, &past, sizeof past) != (int)sizeof past || !dice_log_ok(&past)) past.len = 0;
 }
 
 static void load_or_start(void) {
   int n = dsn_fs_app_dir(save_path, sizeof save_path - 12);
   if (n > 0 && n < (int)sizeof save_path - 12) {
-    load_apart(n);
+    load_rest(n);
     char* p = save_path + n;
     p = put_str(p, "/dice.bin");
     save_len = (int)(p - save_path);
@@ -275,23 +290,70 @@ static void draw_groups(int x, int y, int bw, int bh) {
   }
 }
 
-static void draw(void) {
-  dsn_clear();
-  ntargets = 0;
+// One roll of the log: its total large, then the dice it was over what each one
+// came up, or beside it on a wide screen. Without totals the faces lead.
+static int row_h(void) {
+  const int two = lh_body + lh_small, one = w > h ? lh_body : two > lh_title ? two : lh_title;
+  return one + GAP;
+}
+
+static void left_text(int x, int y, int bw, const char* s, int bold) {
+  const int small = text_w(s, DSN_FONT_BODY, bold ? DSN_TEXT_BOLD : 0) > bw;
+  text(x, y + (small ? (lh_body - lh_small) / 2 : 0), bw, small ? lh_small : lh_body, s,
+       small ? DSN_FONT_SMALL : DSN_FONT_BODY, DSN_ALIGN_LEFT, bold ? DSN_TEXT_BOLD : 0);
+}
+
+static void roll_row(const dice_entry* e, int x, int y, int bw, int rule) {
+  static dice_pool d;
+  char f[56], faces[DICE_GROUP_BYTES], total[8];
+  dice_of(e, &d);
+  dice_formula(&d, f, sizeof f);
+  dice_grouped(&d, faces, sizeof faces);
+  *put_num(total, (unsigned)dice_total(&d)) = 0;
+  const int rh = row_h() - GAP, wide = w > h;
+  int tx = x;
+  if (!apart) {
+    const int font = wide ? DSN_FONT_BODY : DSN_FONT_TITLE, lh = wide ? lh_body : lh_title;
+    const int tw = text_w("1200", font, DSN_TEXT_BOLD) + GAP;
+    text(x, y + (rh - lh) / 2, tw, lh, total, font, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
+    tx += tw;
+  }
+  const int room = x + bw - tx;
+  if (wide) {
+    // Side by side: the faces, then the dice they are.
+    const int half = room / 2;
+    left_text(tx, y, half - GAP, faces, 1);
+    left_text(tx + half, y, room - half, f, 0);
+  } else {
+    left_text(tx, y, room, faces, 1);
+    text(tx, y + lh_body, room, lh_small, f, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+  }
+  if (rule) dsn_line(x, y + rh + GAP / 2, x + bw - 1, y + rh + GAP / 2, 1, DSN_LIGHT_GRAY);
+  char report[160], *p = put_str(put_str(report, "roll\n"), f);
+  p = put_str(put_str(p, "\nfaces="), faces);
+  if (!apart) p = put_str(put_str(p, "\ntotal="), total);
+  *p = 0;
+  describe(x, y, bw, rh, report);
+}
+
+static void draw_dice(void) {
   const int left = GUTTER, right = w - GUTTER, top = 8;
 
   // The bar.
   const int cw = capsule_w("Clear");
   const int cx = right - cw;
-  const char* total_label = apart.apart ? "Total Off" : "Total On";
-  const int tw = capsule_w(total_label), tx = cx - GAP - tw;
+  const int gw = capsule_w("Log");
+  const char* total_label = apart ? "Total Off" : "Total On";
+  const int tw = capsule_w(total_label), tx = cx - GAP - tw, gx = tx - GAP - gw;
   const int label_w = text_w("Dice", DSN_FONT_BODY, DSN_TEXT_BOLD);
   text(left, top + (bar_h - lh_body) / 2, label_w, lh_body, "Dice", DSN_FONT_BODY, DSN_ALIGN_LEFT, DSN_TEXT_BOLD);
   char detail[16], *p = put_num(detail, pool.count);
   p = put_str(p, pool.count == 1 ? " die" : " dice");
   *p = 0;
-  text(left + label_w + GAP, top + (bar_h - lh_body) / 2, tx - GAP - left - label_w - GAP, lh_body, detail,
-       DSN_FONT_BODY, DSN_ALIGN_LEFT, 0);
+  // The badges count them too, so it goes when the bar is narrow.
+  const int room = gx - GAP - left - label_w - GAP;
+  if (text_w(detail, DSN_FONT_BODY, 0) <= room)
+    text(left + label_w + GAP, top + (bar_h - lh_body) / 2, room, lh_body, detail, DSN_FONT_BODY, DSN_ALIGN_LEFT, 0);
   const int rule_y = top + bar_h + GAP;
   dsn_line(0, rule_y, w - 1, rule_y, 2, DSN_BLACK);
 
@@ -334,46 +396,23 @@ static void draw(void) {
   const int roll_y = bottom - bar_h;
   const int pw = right - left > 360 ? 360 : right - left;
 
-  // The earlier totals, newest first, over the line.
-  const int earlier_y = roll_y - GAP - lh_body;
-  const int before = apart.apart ? apart.len : pool.totals_len;
-  if (before && apart.apart) {
-    // As many as fit on a line, the newest first.
-    char line[8 + DICE_HISTORY * (DICE_GROUP_BYTES + 4)];
-    char* end = put_str(line, "Earlier:");
-    for (int i = apart.len - 1; i >= 0; --i) {
-      p = put_str(put_str(end, i == apart.len - 1 ? " " : "    "), apart.past[i]);
-      *p = 0;
-      if (i < apart.len - 1 && text_w(line, DSN_FONT_BODY, 0) > right - left) {
-        *end = 0;
-        break;
-      }
-      end = p;
-    }
-    const int small = text_w(line, DSN_FONT_BODY, 0) > right - left;
-    text(left, earlier_y, right - left, lh_body, line, small ? DSN_FONT_SMALL : DSN_FONT_BODY, DSN_ALIGN_CENTER, 0);
-  } else if (before) {
-    char line[64];
-    p = put_str(line, "Earlier:");
-    for (int i = pool.totals_len - 1; i >= 0; --i) {
-      p = put_str(p, " ");
-      p = put_num(p, pool.totals[i]);
-    }
-    *p = 0;
-    text(left, earlier_y, right - left, lh_body, line, DSN_FONT_BODY, DSN_ALIGN_CENTER, 0);
-  }
+  // The rolls before, newest first, over the line: the tray leaves room for one,
+  // and more go in what it does not use.
+  const int newest = past.len - 1 - dice_shown(&past, &pool);
+  const int row = row_h();
+  const int earlier_y = roll_y - GAP - row;
 
   // The total and what made it.
   const int result_y = kinds_y + kind_h + GUTTER;
   const art_glyph* zero = glyph(art_toybox_44, ART_TOYBOX_44_GLYPHS, '0');
   const int total_h = (zero ? zero->top : lh_title) + 16;
-  char f[40];
+  char f[56];
   dice_formula(&pool, f, sizeof f);
   if (pool.count == 0) {
     text(left, result_y, right - left, lh_title, "Pick Some Dice", DSN_FONT_TITLE, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
     text(left, result_y + lh_title, right - left, lh_body, "Tap a die above to add it.", DSN_FONT_BODY,
          DSN_ALIGN_CENTER, 0);
-  } else if (pool.rolled && apart.apart) {
+  } else if (pool.rolled && apart) {
     draw_groups(left, result_y, right - left, total_h);
     char report[16 + DICE_GROUP_BYTES];
     p = put_str(report, "dice\n");
@@ -394,14 +433,15 @@ static void draw(void) {
          DSN_TEXT_BOLD);
   }
   const int sub_y = result_y + total_h;
-  if (pool.count && !(pool.rolled && apart.apart)) {
+  if (pool.count && !(pool.rolled && apart)) {
     text(left, sub_y, right - left, lh_body, pool.rolled ? f : "Tap Roll.", DSN_FONT_BODY, DSN_ALIGN_CENTER, 0);
   }
 
   // The tray: each die in CrossDeck's large art with its face; tap one to
   // take it away. Four to a row, as large as the room allows, up to 96px.
   const int tray_top = sub_y + lh_body + GUTTER;
-  const int tray_bottom = (before ? earlier_y : roll_y) - GAP;
+  const int tray_bottom = (newest >= 0 ? earlier_y : roll_y) - GAP;
+  int tray_end = tray_top - GUTTER;
   if (pool.count) {
     const int per_row = pool.count < 4 ? pool.count : (w > h ? 6 : 4);
     const int rows = (pool.count + per_row - 1) / per_row;
@@ -409,6 +449,7 @@ static void draw(void) {
     const int across = (right - left - (per_row - 1) * GAP) / per_row;
     if (s > across) s = across;
     if (s > 96) s = 96;
+    tray_end = tray_top + rows * (s + GAP) - GAP;
     for (int i = 0; i < pool.count; ++i) {
       const int row = i / per_row, col = i % per_row;
       const int in_row = pool.count - row * per_row < per_row ? pool.count - row * per_row : per_row;
@@ -436,20 +477,86 @@ static void draw(void) {
     }
   }
 
+  if (newest >= 0) {
+    int n = (roll_y - GAP - tray_end - GAP) / row;
+    if (n < 1) n = 1;
+    if (n > newest + 1) n = newest + 1;
+    const int first = tray_end + GAP + n * row <= roll_y - GAP ? tray_end + GAP : earlier_y;
+    for (int i = 0; i < n; ++i) roll_row(&past.roll[newest - i], left, first + i * row, right - left, i + 1 < n);
+  }
+
+  capsule(gx, top, gw, bar_h, "Log", T_LOG, 0, past.len > 0);
   capsule(tx, top, tw, bar_h, total_label, T_TOTAL, 0, 1);
   capsule(cx, top, cw, bar_h, "Clear", T_CLEAR, 0, pool.count > 0);
   capsule((w - pw) / 2, roll_y, pw, bar_h, "Roll", T_ROLL, 1, pool.count > 0);
 
-  if (focus >= ntargets) focus = ntargets - 1;
-  if (focus < 0) {
-    for (int i = 0; i < ntargets; ++i)
-      if (targets[i].kind == T_ROLL) focus = i;
-    if (focus < 0) focus = ntargets - 1;  // no Roll to press: the last there is
+}
+
+// Every roll kept, a page at a time.
+static void draw_log(void) {
+  const int left = GUTTER, right = w - GUTTER, top = 8;
+  add_target(left - 4, top, bar_h, bar_h, T_BACK, 0);
+  const int ax = left + bar_h / 2 - 6, ay = top + bar_h / 2, a = bar_h / 5;
+  dsn_line(ax + a / 2, ay - a, ax - a / 2, ay, 3, DSN_BLACK);
+  dsn_line(ax - a / 2, ay, ax + a / 2, ay + a, 3, DSN_BLACK);
+  ring_if_focused(bar_h / 2);
+  describe(left - 4, top, bar_h, bar_h, "button\nBack");
+  const int cw = capsule_w("Clear"), rule_y = top + bar_h + GAP;
+  const int label_w = text_w("Dice Log", DSN_FONT_BODY, DSN_TEXT_BOLD);
+  text(left + bar_h, top + (bar_h - lh_body) / 2, label_w, lh_body, "Dice Log", DSN_FONT_BODY, DSN_ALIGN_LEFT,
+       DSN_TEXT_BOLD);
+  dsn_line(0, rule_y, w - 1, rule_y, 2, DSN_BLACK);
+
+  const int list_y = rule_y + GUTTER, turn_y = h - hint_h - GUTTER - bar_h;
+  int fit = (turn_y - GAP - list_y) / row_h();
+  if (fit < 1) fit = 1;
+  pages = (past.len + fit - 1) / fit;
+  if (page >= pages) page = 0;
+  char detail[16], *p = detail;
+  if (pages > 1) p = put_str(put_num(p, (unsigned)page + 1), "/"), p = put_num(p, (unsigned)pages);
+  else p = put_num(p, past.len);
+  *p = 0;
+  text(left + bar_h + label_w + GAP, top + (bar_h - lh_body) / 2, 80, lh_body, detail, DSN_FONT_BODY, DSN_ALIGN_LEFT,
+       0);
+  if (!past.len)
+    text(left, list_y + (turn_y - list_y) / 2 - lh_body, right - left, lh_body, "Nothing rolled yet.", DSN_FONT_BODY,
+         DSN_ALIGN_CENTER, 0);
+  for (int i = 0; i < fit; ++i) {
+    const int at = past.len - 1 - page * fit - i;
+    if (at < 0) break;
+    roll_row(&past.roll[at], left, list_y + i * row_h(), right - left, i + 1 < fit && at > 0);
   }
-  static const char* const say[5] = {"Add", "Remove", "Clear", "Roll", "Change"};
-  char hints[48];
-  p = put_str(hints, "Exit\n");
-  p = put_str(p, ntargets ? say[targets[focus].kind] : "");
+  capsule(right - cw, top, cw, bar_h, "Clear", T_WIPE, 0, past.len > 0);
+  const int pw = right - left > 360 ? 360 : right - left;
+  capsule((w - pw) / 2, turn_y, pw, bar_h, pages < 2 ? "Done" : page + 1 < pages ? "Next Page" : "First Page", T_TURN,
+          1, 1);
+}
+
+static void draw(void) {
+  // Focus stays on its control while that is there to press.
+  if (focus < 0) {
+    on_kind = in_log ? T_TURN : T_ROLL, on_index = 0;
+  } else if (focus < ntargets) {
+    on_kind = targets[focus].kind, on_index = targets[focus].index;
+  }
+  if (!in_log) {
+    if (on_kind == T_DIE && on_index >= pool.count) on_index = pool.count - 1;
+    if (!pool.count && (on_kind == T_DIE || on_kind == T_CLEAR || on_kind == T_ROLL)) on_kind = T_TOTAL, on_index = 0;
+  }
+  dsn_clear();
+  ntargets = 0;
+  if (in_log)
+    draw_log();
+  else
+    draw_dice();
+
+  focus = ntargets - 1;
+  for (int i = 0; i < ntargets; ++i)
+    if (targets[i].kind == on_kind && targets[i].index == on_index) focus = i;
+  static const char* const say[9] = {"Add", "Remove", "Clear", "Roll", "Change", "Log", "Back", "Clear", "Turn"};
+  char hints[48], *p = put_str(hints, in_log ? "Back\n" : "Exit\n");
+  const int kind = ntargets ? targets[focus].kind : T_ROLL;
+  p = put_str(p, !ntargets ? "" : kind == T_TURN && pages < 2 ? "Done" : say[kind]);
   p = put_str(p, "\nPrevious\nNext");
   dsn_button_hints(hints, (int)(p - hints));
   dsn_refresh();
@@ -461,11 +568,19 @@ static void press(const target* t) {
   else if (t->kind == T_DIE)
     dice_remove(&pool, t->index);
   else if (t->kind == T_TOTAL)
-    apart.apart = !apart.apart, save_apart();
+    apart = !apart, save_apart();
+  else if (t->kind == T_LOG)
+    in_log = 1, page = 0, focus = -1;
+  else if (t->kind == T_BACK || (t->kind == T_TURN && pages < 2))
+    in_log = 0, focus = -1;
+  else if (t->kind == T_TURN)
+    page = (page + 1) % pages;
+  else if (t->kind == T_WIPE)
+    past.len = 0, page = 0, focus = -1, save_log();
   else if (t->kind == T_CLEAR)
-    dice_clear(&pool), apart.len = 0, save_apart();
+    dice_clear(&pool);
   else
-    dice_keep(&apart, &pool), save_apart(), dice_roll(&pool);
+    dice_roll(&pool), dice_keep(&past, &pool), save_log();
   save();
 }
 
@@ -486,7 +601,12 @@ int main(void) {
   draw();
   for (;;) {
     const int e = dsn_wait_event(), type = DSN_EV_TYPE(e);
-    if (type == DSN_EV_BACK) return 0;
+    if (type == DSN_EV_BACK) {
+      if (!in_log) return 0;
+      in_log = 0, focus = -1;
+      draw();
+      continue;
+    }
     if (type == DSN_EV_PREV && ntargets) {
       focus = (focus + ntargets - 1) % ntargets;
     } else if (type == DSN_EV_NEXT && ntargets) {

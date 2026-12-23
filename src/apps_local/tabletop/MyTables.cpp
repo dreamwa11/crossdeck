@@ -718,14 +718,6 @@ Oracle visible(const Options& o, const Oracle now) {
   return now;
 }
 
-void keepRoll(Options& o, const char* dice) {
-  if (o.rollsLen == kRollsKept) {
-    std::memmove(o.rolls[0], o.rolls[1], sizeof(o.rolls[0]) * (kRollsKept - 1));
-    --o.rollsLen;
-  }
-  cut(o.rolls[o.rollsLen++], kDiceTextBytes, dice);
-}
-
 int serialize(const Options& o, char* out, const int size) {
   int used = 0;
   bool ok = put(out, size, used, "hidden");
@@ -738,7 +730,6 @@ int serialize(const Options& o, char* out, const int size) {
   ok = ok && put(out, size, used, o.total ? "\ntotal on" : "\ntotal off");
   ok = ok && put(out, size, used, "\nfile ") && put(out, size, used, o.file);
   ok = ok && put(out, size, used, "\ntable ") && put(out, size, used, o.table);
-  for (int i = 0; i < o.rollsLen; ++i) ok = ok && put(out, size, used, "\nroll ") && put(out, size, used, o.rolls[i]);
   ok = ok && put(out, size, used, "\n");
   return ok ? used : -1;
 }
@@ -774,8 +765,6 @@ void parse(const char* in, Options& out) {
       cut(out.file, sizeof(out.file), value);
     } else if (std::strcmp(row, "table") == 0) {
       cut(out.table, sizeof(out.table), value);
-    } else if (std::strcmp(row, "roll") == 0) {
-      keepRoll(out, value);
     }
   }
   if (out.mine) out.mythic = false;

@@ -13,6 +13,7 @@
 // +1 and +5 on the right; the menu shows them in a band under the four doors.
 
 #include "../ui/ToyboxScreen.h"
+#include "DiceLog.h"
 #include "MyTables.h"
 #include "Mythic.h"
 #include "TabletopCore.h"
@@ -60,7 +61,8 @@ enum : fui::ActionId {
   ActionTablePage = 35,   // value = the page
   ActionCheckFiles = 36,  // what needs a look in the table files
   ActionTotal = 37,       // the dice added up, or by kind
-  // Mythic's, from ActionMythicAsk on.
+  ActionDiceLog = 55,
+  // Mythic's, 38 to 54.
   ActionMythicAsk = 38,        // value = the odds
   ActionMythicChaos = 39,      // value 1 up, 0 down
   ActionMythicScene = 40,      // test the expected scene
@@ -93,7 +95,8 @@ enum class Screen : uint8_t {
   Oracles,
   CheckFiles,
   MythicWords,
-  MythicLists
+  MythicLists,
+  DiceLog
 };
 
 // The six Rubik cuts, smallest first; then what text with letters outside
@@ -131,7 +134,11 @@ void status(const tabletop::Table& table, const mytables::Options& options, Scre
             char* sub, size_t subSize);
 void buildCards(toybox::Screen& screen, const tabletop::Table& table);
 void buildTarot(toybox::Screen& screen, const tabletop::Table& table);
-void buildDice(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options);
+// The dice, and under them as many of the rolls before as there is room for.
+void buildDice(toybox::Screen& screen, const tabletop::Table& table, const mytables::Options& options,
+               const dicelog::Log& log);
+// Every roll kept, newest first; `page` wraps.
+void buildDiceLog(toybox::Screen& screen, const dicelog::Log& log, bool totals, int page);
 void buildOracle(toybox::Screen& screen, const tabletop::Table& table);
 // The oracle on My tables: the last roll, then every table by its file, a tap
 // away. A page below 0 is the one with the table rolled last. Returns the page

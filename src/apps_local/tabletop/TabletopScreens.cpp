@@ -752,9 +752,43 @@ void diceGroups(toybox::Screen& screen, const tt::Dice& d) {
   }
 }
 
+// One roll of the log: its total large, then the dice it was over what each
+// came up. Without totals the faces are what is large.
+constexpr int kRollH = 62;
+void diceRow(toybox::Screen& screen, const dicelog::Roll& r, const int x, const int y, const int width,
+             const bool totals) {
+  constexpr int kTotalW = 100;
+  const tt::Dice d = dicelog::dice(r);
+  char f[56];
+  char faces[72];
+  formula(d, f, sizeof(f));
+  tt::grouped(d, faces, sizeof(faces));
+  // Every kind at once is too wide with the spaces in.
+  if (widthOf(screen, f, Face::Tile) > width - (totals ? kTotalW : 0)) {
+    char* to = f;
+    for (const char* c = f; *c; ++c)
+      if (*c != ' ') *to++ = *c;
+    *to = '\0';
+  }
+  const auto left = [&](const int at, const int top, const int w, const int h, const char* text,
+                        std::initializer_list<Face> sizes) {
+    say(screen, rect(at, top, w, h), text, fit(screen, text, w, sizes), fui::TextAlign::Left);
+  };
+  if (totals) {
+    char total[12];
+    std::snprintf(total, sizeof(total), "%d", tt::total(d));
+    left(x, y, kTotalW - 8, 54, total, {Face::Display, Face::Ui, Face::Button});
+    left(x + kTotalW, y + 2, width - kTotalW, 24, f, {Face::Button, Face::Tile});
+    left(x + kTotalW, y + 27, width - kTotalW, 26, faces, {Face::Button, Face::Tile});
+  } else {
+    left(x, y, width, 34, faces, {Face::Ui, Face::Button, Face::Tile});
+    left(x, y + 33, width, 22, f, {Face::Tile});
+  }
+}
+
 }  // namespace
 
-void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& options) {
+void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& options, const dicelog::Log& log) {
   const tt::Dice& d = t.dice;
   header(screen, "DICE", nullptr);
   headerChip(screen, options.total ? "TOTAL ON" : "TOTAL OFF", ActionTotal);
@@ -785,7 +819,7 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
 
   // The total and what made it.
   char line[48];
-  char f[40];
+  char f[56];
   formula(d, f, sizeof(f));
   if (d.count == 0) {
     say(screen, rect(0, 204, w, 60), "Pick some dice", Face::Display);
@@ -795,9 +829,10 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
   } else if (d.rolled) {
     std::snprintf(line, sizeof(line), "%d", tt::total(d));
     say(screen, rect(0, 196, w, 70), line, Face::Large);
-    say(screen, rect(0, 266, w, 26), f, Face::Button);
+    say(screen, rect(0, 266, w, 26), f, fit(screen, f, w - 2 * m, {Face::Button, Face::Tile}));
   } else {
-    say(screen, rect(0, 204, w, 60), f, Face::Display);
+    say(screen, rect(0, 204, w, 60), f,
+        fit(screen, f, w - 2 * m, {Face::Display, Face::Ui, Face::Button, Face::Tile}));
     say(screen, rect(0, 266, w, 26), "Tap ROLL", Face::Button);
   }
 
@@ -822,33 +857,53 @@ void buildDice(toybox::Screen& screen, const tt::Table& t, const mt::Options& op
     die(screen, x, y, d.pick[i], v);
   }
 
-  if (!options.total) {
-    // As many of the earlier rolls as fit on a line, the newest first.
-    char earlier[112] = "EARLIER ";
-    int used = static_cast<int>(std::strlen(earlier));
-    int shown = 0;
-    for (int i = options.rollsLen - 1; i >= 0; --i) {
-      const int n = std::snprintf(earlier + used, sizeof(earlier) - used, shown ? "    %s" : " %s", options.rolls[i]);
-      if (n < 0 || n >= static_cast<int>(sizeof(earlier)) - used ||
-          (shown && widthOf(screen, earlier, Face::Button) > w - 2 * m)) {
-        earlier[used] = '\0';
-        break;
-      }
-      used += n;
-      ++shown;
+  // The rolls before this one, as many as the tray leaves room for, and the way
+  // to all of them. A full tray leaves one, without the word over it.
+  if (log.len) {
+    constexpr int kLogW = 72;
+    const int rows = (d.count + 3) / 4;
+    int y = 306 + rows * (kDie + kStep);
+    int i = log.len - 1 - (dicelog::onTable(log, d) ? 1 : 0);
+    if (rows < 3) {
+      if (i >= 0) sayGrey(screen, rect(m, y, widthOf(screen, "EARLIER", Face::Tile) + 2, 22), "EARLIER", Face::Tile);
+      y += 26;
     }
-    if (shown)
-      say(screen, rect(m, 650, w - 2 * m, 30), earlier, fit(screen, earlier, w - 2 * m, {Face::Button, Face::Tile}));
-  } else if (d.totalsLen) {
-    int used = std::snprintf(line, sizeof(line), "EARLIER ");
-    for (int i = d.totalsLen - 1; i >= 0 && used > 0 && used < static_cast<int>(sizeof(line)); --i) {
-      const int n = std::snprintf(line + used, sizeof(line) - used, " %d", d.totals[i]);
-      if (n < 0) break;
-      used += n;
+    chip(screen, rect(w - m - kLogW, y + 3, kLogW, 48), "LOG", false, ActionDiceLog);
+    for (int width = w - 2 * m - kLogW - 12; i >= 0 && y + kRollH - 6 <= kButtonsY - 8;
+         --i, y += kRollH, width = w - 2 * m) {
+      diceRow(screen, log.roll[i], m, y, width, options.total);
+      if (i > 0 && y + 2 * kRollH - 6 <= kButtonsY - 8) screen.target().fill(rect(m, y + 57, width, 1), kGrey);
     }
-    say(screen, rect(m, 650, w - 2 * m, 30), line, Face::Button);
   }
   bottomBar(screen, "CLEAR", ActionClear, "ROLL", ActionRoll, d.count > 0);
+}
+
+void buildDiceLog(toybox::Screen& screen, const dicelog::Log& log, const bool totals, const int page) {
+  constexpr int kTop = 96;
+  constexpr int kAPage = (kButtonsY - 8 - kTop) / kRollH;
+  const int pages = (log.len + kAPage - 1) / kAPage;
+  const int shown = pages ? page % pages : 0;
+  char right[24];
+  if (pages > 1)
+    std::snprintf(right, sizeof(right), "%d/%d", shown + 1, pages);
+  else
+    std::snprintf(right, sizeof(right), "%d", log.len);
+  header(screen, "DICE LOG", log.len ? right : nullptr);
+  const int m = toybox::kMargin;
+  const int width = screen.device().width - 2 * m;
+  if (!log.len) prose(screen, rect(m, 300, width, 80), "Nothing rolled yet.", Face::Ui, 1);
+  for (int i = 0; i < kAPage; ++i) {
+    const int at = log.len - 1 - shown * kAPage - i;
+    if (at < 0) break;
+    diceRow(screen, log.roll[at], m, kTop + i * kRollH, width, totals);
+    screen.target().fill(rect(m, kTop + i * kRollH + 57, width, 1), kGrey);
+  }
+  if (pages > 1) {
+    // The loud key turns the page; from the last it goes back to the first.
+    bottomBar(screen, "CLEAR", ActionClear, shown + 1 < pages ? "NEXT" : "FIRST", ActionLogPage, true);
+  } else {
+    bottomBar(screen, "CLEAR", ActionClear, "DONE", ActionBack, true);
+  }
 }
 
 // ---- oracle --------------------------------------------------------------------------

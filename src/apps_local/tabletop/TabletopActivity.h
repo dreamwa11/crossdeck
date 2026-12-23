@@ -8,6 +8,7 @@
 
 #include "../../activities/Activity.h"
 #include "../ui/ToyboxScreen.h"
+#include "DiceLog.h"
 #include "MyTables.h"
 #include "Mythic.h"
 #include "TabletopCore.h"
@@ -53,6 +54,7 @@ class TabletopActivity final : public Activity {
   void readTables();
   void rollOn(int index);
   void useOracle(mytables::Oracle which);
+  void saveDiceLog();
   void saveMythic();
   // Mythic's own actions; false when `action` is not one.
   bool mythicAction(int action, int value);
@@ -77,6 +79,8 @@ class TabletopActivity final : public Activity {
   };
   mytables::Options options;
   std::unique_ptr<Cards> cards;
+
+  dicelog::Log diceLog;
 
   // Mythic, and where its screens are.
   mythic::State mythicState;

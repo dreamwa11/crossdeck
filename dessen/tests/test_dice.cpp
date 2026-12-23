@@ -87,14 +87,22 @@ int main() {
   CHECK(grouped_same, "and read the same by kind");
   CHECK(all_same, "20000 mixed operations roll the same faces and keep the same totals");
 
-  // The rolls before, by kind: six of them, and nothing odd read back.
-  static dice_apart a;
+  // The log: fifty rolls, every die and its face, and nothing odd read back.
+  static dice_log l;
   dice_start(&d, 5);
-  for (int i = 0; i < 20; ++i) dice_add(&d, 6);
-  for (int i = 0; i < 9; ++i) dice_keep(&a, &d), dice_roll(&d);
-  CHECK(a.len == DICE_HISTORY && dice_apart_ok(&a), "six earlier rolls by kind");
-  std::memset(a.past[2], '9', sizeof a.past[2]);
-  CHECK(!dice_apart_ok(&a), "a text without an end is refused");
+  dice_keep(&l, &d);
+  CHECK(l.len == 0, "nothing is logged before a roll");
+  for (int i = 0; i < 60; ++i) dice_roll(&d), dice_keep(&l, &d);
+  CHECK(l.len == DICE_LOG && dice_log_ok(&l) && dice_shown(&l, &d), "the last fifty rolls, the newest on the table");
+  static dice_pool was;
+  dice_of(&l.roll[DICE_LOG - 1], &was);
+  CHECK(dice_total(&was) == dice_total(&d), "a logged roll adds up to the same");
+  dice_remove(&d, 0);
+  CHECK(!dice_shown(&l, &d), "a die taken away is no longer that roll");
+  l.roll[3].value[1] = 7;
+  CHECK(!dice_log_ok(&l), "a face the die has not got is refused");
+  l.roll[3].value[1] = 1, l.roll[4].count = 13;
+  CHECK(!dice_log_ok(&l), "and more dice than a pool holds");
 
   // The pool's own rules.
   dice_start(&d, 5);

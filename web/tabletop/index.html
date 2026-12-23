@@ -576,26 +576,61 @@ function drawDice() {
   const f = formula(d);
   if (!d.pick.length) { say(0, 204, W, 60, 'Pick some dice', 'display'); say(0, 266, W, 26, 'Tap a die above to add it', 'button'); }
   else if (d.rolled && !t.opts.total) drawDiceGroups(d);
-  else if (d.rolled) { say(0, 196, W, 70, String(total(d)), 'large'); say(0, 266, W, 26, f, 'button'); }
-  else { say(0, 204, W, 60, f, 'display'); say(0, 266, W, 26, 'Tap ROLL', 'button'); }
+  else if (d.rolled) { say(0, 196, W, 70, String(total(d)), 'large'); say(0, 266, W, 26, f, fitFace(f, W - 2 * M, ['button', 'tile'])); }
+  else { say(0, 204, W, 60, f, fitFace(f, W - 2 * M, ['display', 'ui', 'button', 'tile'])); say(0, 266, W, 26, 'Tap ROLL', 'button'); }
   d.pick.forEach((k, i) => {
     const row = Math.floor(i / 4), col = i % 4, inRow = Math.min(4, d.pick.length - row * 4);
     const x = (W - (inRow * 96 + (inRow - 1) * 16)) / 2 + col * 112, y = 306 + row * 112;
     die(x, y, k, d.rolled ? String(d.value[i]) : '?');
     hit(x, y, 96, 96, act(() => { d.pick.splice(i, 1); d.value.splice(i, 1); if (!d.pick.length) d.rolled = false; }));
   });
-  if (!t.opts.total) {
-    // As many of the earlier rolls as fit on a line, the newest first.
-    let line = '';
-    for (const r of t.opts.rolls.slice().reverse()) {
-      const next = line ? `${line}    ${r}` : `EARLIER  ${r}`;
-      if (line && widthOf(next, 'button') > W - 2 * M) break;
-      line = next;
+  // The rolls before this one, as many as the tray leaves room for, and the way
+  // to all of them. A full tray leaves one, without the word over it.
+  const log = t.diceLog;
+  if (log.length) {
+    const rows = Math.ceil(d.pick.length / 4), logW = 72;
+    let y = 306 + rows * 112, i = log.length - 1 - (diceOnTable() ? 1 : 0), w = W - 2 * M - logW - 12;
+    if (rows < 3) { if (i >= 0) say(M, y, W - 2 * M, 22, 'EARLIER', 'tile', 'left', false, true); y += 26; }
+    key(W - M - logW, y + 3, logW, 48, 'LOG', false, () => { logPage = 0; go('diceLog'); });
+    for (; i >= 0 && y + ROLL_H - 6 <= BUTTONS_Y - 8; --i, y += ROLL_H, w = W - 2 * M) {
+      diceRow(log[i], M, y, w);
+      if (i > 0 && y + 2 * ROLL_H - 6 <= BUTTONS_Y - 8) fill(M, y + 57, w, 1, grey());
     }
-    if (line) say(M, 650, W - 2 * M, 30, line, fitFace(line, W - 2 * M, ['button', 'tile']));
-  } else if (d.totals.length) say(M, 650, W - 2 * M, 30, 'EARLIER  ' + d.totals.slice().reverse().join('  '), 'button');
-  bottomBar('CLEAR', act(() => { d.pick = []; d.value = []; d.rolled = false; t.opts.rolls = []; }), 'ROLL',
-    act(() => { if (d.rolled) { t.opts.rolls.push(grouped(d)); if (t.opts.rolls.length > 6) t.opts.rolls.shift(); } roll(); }), d.pick.length > 0);
+  }
+  bottomBar('CLEAR', act(() => { d.pick = []; d.value = []; d.rolled = false; }), 'ROLL',
+    act(() => { roll(); log.push({ pick: d.pick.slice(), value: d.value.slice() }); if (log.length > DICE_LOG) log.shift(); }), d.pick.length > 0);
+}
+// The log: every die of the last fifty rolls and its face.
+const DICE_LOG = 50, ROLL_H = 62;
+function diceOnTable() {
+  const d = t.dice, r = t.diceLog[t.diceLog.length - 1];
+  return !!r && d.rolled && String(r.pick) === String(d.pick) && String(r.value) === String(d.value);
+}
+// One roll: its total large, then the dice it was over what each one came up.
+// Without totals the faces are what is large.
+function diceRow(r, x, y, w) {
+  const faces = grouped(r), n = String(total(r)), tw = 100;
+  // Every kind at once is too wide with the spaces in.
+  let f = formula(r);
+  if (widthOf(f, 'tile') > w - (t.opts.total ? tw : 0)) f = f.replace(/ /g, '');
+  const left = (at, top, bw, h, text, sizes) => { const face = fitFace(text, bw, sizes); oneLine(at, top, bw, h, text, face); };
+  if (t.opts.total) {
+    left(x, y, tw - 8, 54, n, ['display', 'ui', 'button']);
+    left(x + tw, y + 2, w - tw, 24, f, ['button', 'tile']);
+    left(x + tw, y + 27, w - tw, 26, faces, ['button', 'tile']);
+  } else {
+    left(x, y, w, 34, faces, ['ui', 'button', 'tile']);
+    left(x, y + 33, w, 22, f, ['tile']);
+  }
+}
+function drawDiceLog() {
+  const log = t.diceLog, per = Math.floor((BUTTONS_Y - 8 - 96) / ROLL_H), pages = Math.ceil(log.length / per), shown = pages ? logPage % pages : 0;
+  header('DICE LOG', pages > 1 ? `${shown + 1}/${pages}` : log.length ? String(log.length) : undefined);
+  if (!log.length) prose(M, 300, W - 2 * M, 80, 'Nothing rolled yet.', 'ui');
+  log.slice().reverse().slice(shown * per, shown * per + per).forEach((r, i) => { diceRow(r, M, 96 + i * ROLL_H, W - 2 * M); fill(M, 96 + i * ROLL_H + 57, W - 2 * M, 1, grey()); });
+  const clear = act(() => { t.diceLog = []; logPage = 0; }), back = () => go('dice');
+  if (pages > 1) bottomBarBack(back, 'CLEAR', clear, shown + 1 < pages ? 'NEXT' : 'FIRST', () => { logPage++; render(); }, true);
+  else bottomBarBack(back, 'CLEAR', clear, 'DONE', back, true);
 }
 
 /* ---------------- oracle ----------------
@@ -1538,7 +1573,9 @@ function drawCheckFiles() {
   hits[0].fn = back;
 }
 function tablesFix() {
-  if (!t.opts) t.opts = { hidden: [], mine: false, total: true, rolls: [] };
+  if (!t.opts) t.opts = { hidden: [], mine: false, total: true };
+  delete t.opts.rolls;  // Dice's earlier rolls, before it had a log
+  if (!t.diceLog) t.diceLog = [];
   if (!t.tables) t.tables = { files: [{ name: EXAMPLE_TABLES_NAME, text: EXAMPLE_TABLES }], file: '', table: '', log: [] };
   if (!t.mythic) t.mythic = { chaos: 5, lists: [Array(25).fill(''), Array(25).fill('')], log: [] };
   // Without its text there is no Mythic to use.
@@ -1947,7 +1984,7 @@ function drawMap() {
 function render() {
   hits = [];
   fill(0, 0, W, H, '#fff');
-  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, oracle: drawOracle, oracleLog: drawOracleLog, oracles: drawOracles, mythicWords: drawMythicWords, mythicLists: drawMythicLists, checkFiles: drawCheckFiles, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
+  ({ menu: drawMenu, cards: drawCards, tarot: drawTarot, dice: drawDice, diceLog: drawDiceLog, oracle: drawOracle, oracleLog: drawOracleLog, oracles: drawOracles, mythicWords: drawMythicWords, mythicLists: drawMythicLists, checkFiles: drawCheckFiles, hp: drawHp, clocks: drawClocks, prompts: drawPrompts, deck: drawDeck, turns: drawTurns, map: drawMap })[screen]();
   const im = ctx.getImageData(0, 0, W, H), p = im.data;
   for (let i = 0; i < p.length; i += 4) {
     const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
