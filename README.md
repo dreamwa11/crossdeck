@@ -122,6 +122,12 @@ The device's own fonts have Latin and Cyrillic letters but no Greek.
 | **Pyramid** | The classic patience: pair cards that add up to 13 until the pyramid is gone. |
 | **Solitaire** | Klondike, turned sideways. |
 
+### For two
+
+| | |
+| --- | --- |
+| **Pair Pressure** | A dice game made up for this project by Dreamwall. Six dice, first to 30, on one device you pass across the table. In Classic you keep, reroll and score your best hand; in Pass Roll one of you locks a hand and the other gets one reroll to beat it. The computer can play too. |
+
 CrossPlay's other games stay on too (Hearts, D&Diagrams, Jaipur, Sea Salt,
 Murdle, Yahtzee, Knucklebones and Underhand), along with its apps: Instapaper,
 Wikipedia, Notes, a calculator and wallpapers. The games and apps you don't
@@ -278,6 +284,7 @@ both MIT, and keeps their licence. CrossPlay's own README is kept at
 - *Severance: The Card Game* is by u/DREAMWALL, CC BY-NC-SA 4.0. It is an
   unofficial fan game, not affiliated with Apple TV+ or the makers of
   *Severance*.
+- Pair Pressure is by Dreamwall (2026).
 - Pyramid and Klondike are traditional, public domain.
 
 ### Mythic is not MIT

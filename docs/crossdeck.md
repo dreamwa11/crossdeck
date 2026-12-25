@@ -1,6 +1,6 @@
 # Working on CrossDeck
 
-CrossDeck is Fotis's fork of [CrossPlay](https://github.com/ma-r-s/crossplay),
+CrossDeck is Dreamwall's fork of [CrossPlay](https://github.com/ma-r-s/crossplay),
 which is itself a fork of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader).
 Much of `CLAUDE.md`, `LOCAL_SCOPE.md` and `docs/` came over from CrossPlay
 unchanged, so they describe how CrossPlay is built and shipped on its

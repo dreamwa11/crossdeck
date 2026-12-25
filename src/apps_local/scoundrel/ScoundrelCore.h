@@ -2,7 +2,7 @@
 
 // Scoundrel's rules. Freestanding C++17: no renderer, no storage, no clock.
 //
-// A port of the house rules of Fotis's own web version (engine.js), kept
+// A port of the house rules of Dreamwall's own web version (engine.js), kept
 // behaviour-for-behaviour so a game plays the same on the panel as on the phone:
 //
 //  - 44 cards. Clubs and spades 2..A are monsters (J=11 Q=12 K=13 A=14),
@@ -71,8 +71,8 @@ enum class Note : uint8_t {
   TooDull,         // asked for the weapon, it could not hit: bare hands, amount = damage
   BareHands,       // amount = damage
   Equipped,
-  Drank,       // amount = HP healed (0 = already full)
-  Wasted,      // a second potion in one room
+  Drank,   // amount = HP healed (0 = already full)
+  Wasted,  // a second potion in one room
   Fled,
   CannotFlee,  // twice in a row
 };

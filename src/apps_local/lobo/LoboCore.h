@@ -2,7 +2,7 @@
 
 // Lobo's rules. Freestanding C++17: no renderer, no storage, no clock.
 //
-// A port of Fotis's phone version, which follows James Ernest's solitaire
+// A port of Dreamwall's phone version, which follows James Ernest's solitaire
 // (Crab Fragment Labs, 2022):
 //
 //  - 50 cards, 1 to 10 in five suits; suits do not matter in play. Medium
@@ -65,8 +65,8 @@ struct Match {
   int16_t youScore;
   int16_t wolfScore;
   int16_t target;
-  uint16_t hand;   // hands dealt so far, the current one included
-  uint8_t since;   // hands dealt from the deck since its last full reshuffle
+  uint16_t hand;  // hands dealt so far, the current one included
+  uint8_t since;  // hands dealt from the deck since its last full reshuffle
   Level level;
   Phase phase;
   uint32_t rng;

@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pair Pressure">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-pairpressure-180.png">
+<title>Pair Pressure for CrossDeck</title>
+<style>
+@font-face { font-family: 'Rubik'; src: url(data:font/woff2;base64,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) format('woff2'); }
+html, body { margin: 0; height: 100%; background: #2b2b2e; }
+body { display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; overflow: hidden; }
+.device { background: #e8e6e1; border-radius: 26px; padding: 16px 16px 30px; box-shadow: 0 20px 50px #0008, inset 0 0 0 2px #fff6; position: relative; }
+.device::after { content: 'M5Stack PaperMono · CrossDeck'; position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; letter-spacing: .08em; color: #8a877f; }
+canvas { display: block; image-rendering: pixelated; background: #fff; border-radius: 4px; touch-action: manipulation; cursor: pointer; }
+/* On a phone the phone is the device: the panel fills the screen, no frame. */
+@media (max-width: 600px), (display-mode: standalone) {
+  html, body { background: #fff; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .device { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+  .device::after { display: none; }
+  canvas { border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<div class="device"><canvas id="screen" width="480" height="800"></canvas></div>
+<script>
+'use strict';
+/* ---------------- the rules: src/apps_local/pairpressure/PairPressureCore.cpp ----------------
+   Pair Pressure, a dice game for two by Dreamwall. Six dice, first to
+   30. In Classic you roll, keep and reroll up to twice, and score the hand you
+   end with. In Pass Roll one player rolls once and locks a hand, and the other
+   rerolls the rest once to beat it: they score their hand if it is a stronger
+   type, and if not the first scores double. */
+const TARGET = 30, ALL = 63, CLASSIC = 0, PASS_ROLL = 1, NOBODY = 2;
+// Weakest first: name, points, odds on one roll of all six.
+const HANDS = [['', 0, ''], ['ONE PAIR', 1, '23%'], ['TWO PAIRS', 2, '35%'], ['THREE OF A KIND', 3, '15%'], ['FULL HOUSE', 4, '15%'], ['THREE PAIRS', 5, '4%'],
+  ['FOUR OF A KIND', 6, '5%'], ['TWO TRIPLES', 7, '0.6%'], ['STRAIGHT 1-6', 8, '1.5%'], ['FIVE OF A KIND', 10, '0.4%'], ['SIX OF A KIND', 15, '0.01%']];
+const NONE = 0, ONE_PAIR = 1, TWO_PAIRS = 2, THREE = 3, FULL_HOUSE = 4, THREE_PAIRS = 5, FOUR = 6, TWO_TRIPLES = 7, STRAIGHT = 8, FIVE = 9, SIX = 10;
+const points = h => HANDS[h][1], handName = h => HANDS[h][0];
+const ST = { None: 0, Ready: 1, Play: 2, Lock: 3, Pass: 4, Beat: 5, Result: 6, Over: 7 };
+function countFaces(die, mask) {
+  const c = { of: [0, 0, 0, 0, 0, 0, 0], kinds: 0, dice: 0, most: 0, groups: 0, threes: 0 };
+  for (let i = 0; i < 6; ++i) if (mask >> i & 1) { ++c.of[die[i]]; ++c.dice; }
+  for (const n of c.of) { if (n) ++c.kinds; c.most = Math.max(c.most, n); if (n >= 2) ++c.groups; if (n >= 3) ++c.threes; }
+  return c;
+}
+function best(die) {
+  const c = countFaces(die, ALL);
+  if (c.most === 6) return SIX;
+  if (c.most === 5) return FIVE;
+  if (c.kinds === 6) return STRAIGHT;
+  if (c.threes === 2) return TWO_TRIPLES;
+  if (c.most === 4) return FOUR;
+  if (c.groups === 3) return THREE_PAIRS;
+  if (c.most === 3) return c.groups === 2 ? FULL_HOUSE : THREE;
+  return c.groups === 2 ? TWO_PAIRS : ONE_PAIR;
+}
+// Which dice make it. Four of a kind plus a pair is only the four.
+function bestDice(die) {
+  const h = best(die);
+  if (h === STRAIGHT) return ALL;
+  const c = countFaces(die, ALL), least = h === FOUR ? 4 : 2;
+  return die.reduce((m, f, i) => c.of[f] >= least ? m | 1 << i : m, 0);
+}
+// The hand these dice make with none left over, or none.
+function exact(die, mask) {
+  const c = countFaces(die, mask);
+  if (c.dice === 6 && c.kinds === 6) return STRAIGHT;
+  if (c.dice < 2 || c.groups !== c.kinds) return NONE;
+  if (c.kinds === 1) return [ONE_PAIR, THREE, FOUR, FIVE, SIX][c.dice - 2];
+  if (c.kinds === 3) return THREE_PAIRS;
+  if (c.dice === 4) return TWO_PAIRS;
+  if (c.dice === 5) return FULL_HOUSE;
+  return c.threes === 2 ? TWO_TRIPLES : NONE;
+}
+const freshGame = () => ({ mode: CLASSIC, stage: ST.None, cpu: false, first: 0, turn: 0, roller: 0, rerolls: 0, score: [0, 0], die: [1, 1, 1, 1, 1, 1], kept: 0, locked: 0, target: NONE,
+  round: 1, scorer: NOBODY, scored: NONE, gained: 0, endHand: NONE });
+const freshTable = () => ({ game: freshGame(), name: ['Player 1', 'Player 2'], cpu: false, nextFirst: 0, rng: 1 });
+function next(t) {
+  let s = t.rng || 0x9E3779B9;
+  s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+  return t.rng = s >>> 0;
+}
+function throwDice(t, mask) { for (let i = 0; i < 6; ++i) if (mask >> i & 1) t.game.die[i] = next(t) % 6 + 1; }
+function setName(t, who, name) { t.name[who] = [...name.replace(/[\x00-\x1f\x7f]/g, ' ').trim()].slice(0, 12).join('').trim() || `Player ${who + 1}`; }
+const nameOf = (t, who) => who === 1 && (t.game.stage === ST.None ? t.cpu : t.game.cpu) ? 'Computer' : t.name[who];
+function startGame(t, mode) {
+  t.game = { ...freshGame(), mode, stage: ST.Ready, cpu: t.cpu, first: t.nextFirst, turn: t.nextFirst, roller: t.nextFirst };
+  t.nextFirst = 1 - t.nextFirst;
+}
+const live = g => g.stage !== ST.None && g.stage !== ST.Over;
+function give(g, who, hand, gained) { g.scorer = who; g.scored = hand; g.gained = gained; g.score[who] += gained; }
+function settle(g) {
+  g.endHand = best(g.die);
+  if (g.endHand > g.target) give(g, 1 - g.roller, g.endHand, points(g.endHand)); else give(g, g.roller, g.target, 2 * points(g.target));
+  g.stage = g.score[g.scorer] >= TARGET ? ST.Over : ST.Result;
+}
+function roll(t) {
+  const g = t.game;
+  if (g.stage !== ST.Ready) return false;
+  throwDice(t, ALL);
+  g.kept = g.locked = 0; g.target = NONE;
+  if (g.mode === CLASSIC) { g.rerolls = 2; g.stage = ST.Play; } else { g.roller = g.turn; g.rerolls = 0; g.stage = ST.Lock; }
+  return true;
+}
+function toggle(g, i) {
+  if (g.locked >> i & 1 || !(g.stage === ST.Lock || ((g.stage === ST.Play || g.stage === ST.Beat) && g.rerolls > 0))) return false;
+  g.kept ^= 1 << i;
+  return true;
+}
+const rerollCount = g => [0, 1, 2, 3, 4, 5].filter(i => !(g.kept >> i & 1)).length;
+const canReroll = g => (g.stage === ST.Play || g.stage === ST.Beat) && g.rerolls > 0 && g.kept !== ALL;
+function reroll(t) {
+  if (!canReroll(t.game)) return false;
+  throwDice(t, ALL & ~t.game.kept);
+  --t.game.rerolls;
+  return true;
+}
+// With a reroll in hand there is nothing to stop for until the hand is beaten.
+const canScore = g => g.stage === ST.Play || (g.stage === ST.Beat && (g.rerolls === 0 || best(g.die) > g.target));
+function finish(g) {
+  if (!canScore(g)) return false;
+  if (g.stage === ST.Beat) { settle(g); return true; }
+  const h = best(g.die);
+  give(g, g.turn, h, points(h));
+  g.rerolls = 0;
+  // The second player always has as many turns as the first.
+  if (g.turn === g.first) { g.turn = 1 - g.turn; g.stage = ST.Ready; }
+  else if ((g.score[0] >= TARGET || g.score[1] >= TARGET) && g.score[0] !== g.score[1]) g.stage = ST.Over;
+  else { g.turn = g.first; ++g.round; g.stage = ST.Ready; }
+  return true;
+}
+function pickBest(g) { if (g.stage === ST.Lock) g.kept = bestDice(g.die); }
+function lock(g) {
+  const h = g.stage === ST.Lock ? exact(g.die, g.kept) : NONE;
+  if (h === NONE) return false;
+  g.target = h; g.locked = g.kept; g.turn = 1 - g.roller; g.rerolls = 1;
+  // Every die locked: there is nothing to try it with.
+  if (g.locked === ALL) { g.rerolls = 0; settle(g); } else g.stage = ST.Pass;
+  return true;
+}
+function takeOver(g) { if (g.stage !== ST.Pass) return false; g.stage = ST.Beat; return true; }
+function nextRound(t) {
+  const g = t.game;
+  if (g.stage !== ST.Result) return false;
+  g.turn = 1 - g.roller; ++g.round; g.stage = ST.Ready;
+  roll(t);
+  if (cpuToMove(g)) pickBest(g);
+  return true;
+}
+const lastTurn = g => g.mode === CLASSIC && g.stage !== ST.Over && g.turn !== g.first && g.score[g.first] >= TARGET;
+const winner = g => g.score[1] > g.score[0] ? 1 : 0;
+
+// The computer: what to keep for the best result on average, over every way the
+// dice can fall. `worth` has every set of six where any may still be unrolled
+// (0), keyed by its sorted digits, scaled by 6^12 so averages stay whole.
+const SCALE = 6 ** 12;
+const sortedKey = (die, mask) => die.map((f, i) => mask >> i & 1 ? f : 0).sort().join('');
+const SETS = (() => {
+  const by = [[], [], [], [], [], [], []];
+  (function grow(s, from) {
+    if (s.length === 6) { by[s.lastIndexOf('0') + 1].push(s); return; }
+    for (let f = from; f <= 6; ++f) grow(s + f, f);
+  })('', 0);
+  return by;
+})();
+function payoff(g, die) {
+  const h = best(die), p = points(h), mine = g.score[g.turn], theirs = g.score[1 - g.turn];
+  if (g.mode === PASS_ROLL) {
+    if (h > g.target) return p + (mine + p >= TARGET ? 100 : 0);
+    const lost = 2 * points(g.target);
+    return -lost - (theirs + lost >= TARGET ? 100 : 0);
+  }
+  if (g.turn !== g.first && (mine + p >= TARGET || theirs >= TARGET)) return p + Math.sign(mine + p - theirs) * 100;
+  return p;
+}
+function average(worth) {
+  for (let empty = 1; empty <= 6; ++empty) for (const s of SETS[empty]) {
+    let sum = 0;
+    for (let f = 1; f <= 6; ++f) sum += worth[[...s.slice(1), f].sort().join('')];
+    worth[s] = Math.trunc(sum / 6);
+  }
+}
+function plan(g) {
+  const worth = {}, locked = countFaces(g.die, g.locked).of;
+  for (const s of SETS[0]) worth[s] = payoff(g, [...s].map(Number)) * SCALE;
+  average(worth);
+  for (let left = 1; left < g.rerolls; ++left) {
+    // With a reroll after this one, six dice are worth their best keep.
+    for (const s of SETS[0]) {
+      const die = [...s].map(Number);
+      let most = worth[s];
+      for (let mask = 0; mask < ALL; ++mask) {
+        const of = countFaces(die, mask).of;
+        if (locked.every((n, f) => of[f] >= n)) most = Math.max(most, worth[sortedKey(die, mask)]);
+      }
+      worth[s] = most;
+    }
+    average(worth);
+  }
+  let choice = ALL, most = payoff(g, g.die) * SCALE;
+  for (let mask = 0; mask < ALL; ++mask) {
+    if ((mask & g.locked) !== g.locked) continue;
+    const w = worth[sortedKey(g.die, mask)];
+    if (w > most) { most = w; choice = mask; }
+  }
+  // Nothing to stop for while the hand is not beaten.
+  return choice === ALL && g.stage === ST.Beat && best(g.die) <= g.target ? g.locked : choice;
+}
+const cpuToMove = g => g.cpu && g.turn === 1 && live(g) && g.stage !== ST.Result;
+// One thing the player would tap for: a roll, a reroll, a score.
+function cpuStep(t) {
+  const g = t.game;
+  if (!cpuToMove(g)) return false;
+  const think = () => { if (g.rerolls) g.kept = plan(g); };
+  if (g.stage === ST.Ready) { roll(t); if (g.stage === ST.Lock) pickBest(g); else think(); return true; }
+  if (g.stage === ST.Lock) { pickBest(g); return lock(g); }
+  if (g.stage === ST.Pass) { takeOver(g); think(); return true; }
+  if (!canReroll(g)) return finish(g);
+  reroll(t); think();
+  return true;
+}
+/* ---------------- end of the rules ---------------- */
+
+/* ---------------- drawing: the 480x800 panel, 1-bit ---------------- */
+const W = 480, H = 800;
+const cv = document.getElementById('screen');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+// The firmware's Rubik cuts; fontconvert sizes are points at 150 dpi.
+const FACES = { tile: 8, button: 12, ui: 17, display: 25, large: 37, huge: 53 };
+const fontOf = (f, k = 1) => `${(FACES[f] * 150 / 72 * k).toFixed(2)}px Rubik, "Helvetica Neue", Arial, sans-serif`;
+const capCache = {};
+function capH(f) {
+  if (capCache[f] == null) { ctx.font = fontOf(f); capCache[f] = ctx.measureText('H').actualBoundingBoxAscent; }
+  return capCache[f];
+}
+function widthOf(text, f) { ctx.font = fontOf(f); return ctx.measureText(text).width; }
+function fitFace(text, w, faces) { for (const f of faces) if (widthOf(text, f) <= w) return f; return faces[faces.length - 1]; }
+function say(x, y, w, h, text, f, align = 'center', white = false, greyInk = false) {
+  let k = 1;
+  ctx.font = fontOf(f);
+  const tw = ctx.measureText(text).width;
+  if (tw > w && w > 0) { k = w / tw; ctx.font = fontOf(f, k); }
+  ctx.fillStyle = white ? '#fff' : greyInk ? grey() : '#000';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  const tx = align === 'center' ? x + w / 2 : align === 'right' ? x + w : x;
+  ctx.fillText(text, Math.round(tx), Math.round(y + (h + capH(f) * k) / 2));
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function fill(x, y, w, h, color, r = 0) { ctx.fillStyle = color; if (r) { rr(x, y, w, h, r); ctx.fill(); } else ctx.fillRect(x, y, w, h); }
+function stroke(x, y, w, h, color, t, r = 0) {
+  ctx.strokeStyle = color; ctx.lineWidth = t;
+  rr(x + t / 2, y + t / 2, w - t, h - t, Math.max(0, r - t / 2)); ctx.stroke();
+}
+let greyPat = null;
+function grey() {
+  if (!greyPat) {
+    const p = document.createElement('canvas'); p.width = p.height = 2;
+    const pc = p.getContext('2d'); pc.fillStyle = '#000'; pc.fillRect(0, 0, 2, 2); pc.fillStyle = '#fff'; pc.fillRect(0, 0, 1, 1);
+    greyPat = ctx.createPattern(p, 'repeat');
+  }
+  return greyPat;
+}
+function fit() {
+  const bare = matchMedia('(max-width: 600px), (display-mode: standalone)').matches;
+  const scale = bare ? Math.min(window.innerWidth / W, (window.innerHeight - 8) / H)
+                     : Math.min((window.innerWidth - 40) / W, (window.innerHeight - 60) / H, 1.25);
+  cv.style.width = Math.floor(W * scale) + 'px'; cv.style.height = Math.floor(H * scale) + 'px';
+  cv.style.imageRendering = scale >= 1 ? 'pixelated' : 'auto';
+}
+
+/* ---------------- the screens: PairPressureScreens.cpp ---------------- */
+const M = 16, BUTTONS_Y = 732, PILL_H = 52, SAVE = 'crossdeck-pairpressure';
+let t = freshTable(), screen = 'menu', before = 'menu', wanted = CLASSIC, hits = [];
+const hit = (x, y, w, h, fn) => hits.push({ x, y, w, h, fn });
+function persist() { try { localStorage.setItem(SAVE, JSON.stringify(t)); } catch (e) {} }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE)), g = s && s.game;
+    if (g && Array.isArray(g.die) && g.die.length === 6 && g.die.every(f => f >= 1 && f <= 6) && Array.isArray(g.score) && Array.isArray(s.name))
+      t = { ...freshTable(), ...s, game: { ...freshGame(), ...g } };
+  } catch (e) {}
+  // A saved number would roll the same dice again; stirred, it cannot.
+  t.rng = (t.rng ^ crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0;
+}
+const go = s => { screen = s; render(); };
+const act = fn => () => { fn(); persist(); render(); };
+const begin = mode => { startGame(t, mode); persist(); go('game'); };
+const askNew = mode => () => { wanted = mode; if (live(t.game)) go('confirm'); else begin(mode); };
+const openPage = s => () => { if (screen !== 'hands' && screen !== 'rules') before = screen; go(s); };
+const goBack = () => { if (screen === 'menu') location.href = '../'; else go(screen === 'hands' || screen === 'rules' ? before : 'menu'); };
+
+const put = (x, y, w, h, text, faces, align = 'center', white = false) => say(x, y, w, h, text, fitFace(text, w, faces), align, white);
+const line = (y, h, text, ...faces) => put(M, y, W - 2 * M, h, text, faces);
+// A key: black, outlined, or grey when it can do nothing now.
+function key(x, y, w, h, label, fn, solid = false, enabled = true, faces = ['ui', 'button']) {
+  const black = solid && enabled;
+  fill(x, y, w, h, black ? '#000' : '#fff', 10); stroke(x, y, w, h, enabled ? '#000' : grey(), 2, 10);
+  say(x + 6, y, w - 12, h, label, fitFace(label, w - 12, faces), 'center', black, !enabled);
+  if (enabled) hit(x, y, w, h, fn);
+}
+const HANDS_KEY = ['HANDS', openPage('hands')], NEXT_KEY = ['NEXT', act(() => cpuStep(t))];
+// Back, then two keys sharing the rest of the row; the last is the loud one.
+function bar([label, fn, on = true], [last, lastFn, lastOn = true], loud = true) {
+  fill(M, BUTTONS_Y, 64, PILL_H, '#fff', 10); stroke(M, BUTTONS_Y, 64, PILL_H, '#000', 2, 10);
+  const cx = M + 32, cy = BUTTONS_Y + PILL_H / 2;
+  for (let i = 0; i < 12; ++i) { fill(cx - 6 + i, cy - i - 1, 4, 3, '#000'); fill(cx - 6 + i, cy + i - 1, 4, 3, '#000'); }
+  hit(M, BUTTONS_Y, 64, PILL_H, goBack);
+  const x = M + 64 + 12, half = Math.floor((W - M - x - 12) / 2);
+  key(x, BUTTONS_Y, half, PILL_H, label, fn, false, on);
+  key(W - M - half, BUTTONS_Y, half, PILL_H, last, lastFn, loud, lastOn);
+}
+function header(title, hands = false) {
+  fill(0, 0, W, 76, '#000'); say(M, 0, W - 2 * M, 80, title, 'display', 'left', true); fill(0, 80, W, 3, '#000');
+  if (!hands) return;
+  const w = widthOf('HANDS', 'button') + 36;
+  fill(W - M - w, 16, w, 44, '#fff', 10); say(W - M - w, 16, w, 44, 'HANDS', 'button'); hit(W - M - w, 16, w, 44, HANDS_KEY[1]);
+}
+// Words over as many lines as they take, from the left; returns the row under them.
+function paragraph(x, y, w, text, f, h) {
+  const lines = [''];
+  for (const word of text.split(' ')) {
+    const last = lines.length - 1, with_ = lines[last] ? `${lines[last]} ${word}` : word;
+    if (lines[last] && widthOf(with_, f) > w) lines.push(word); else lines[last] = with_;
+  }
+  lines.forEach((l, i) => say(x, y + i * h, w, h, l, f, 'left'));
+  return y + lines.length * h;
+}
+const PIPS = [0, 0b000010000, 0b100000001, 0b100010001, 0b101000101, 0b101010101, 0b101101101];
+function drawDie(x, y, size, value, black) {
+  const r = Math.floor(size * 16 / 100), pip = Math.floor(size * 17 / 100);
+  fill(x, y, size, size, black ? '#000' : '#fff', r); stroke(x, y, size, size, '#000', size > 90 ? 4 : 3, r);
+  for (let i = 0; i < 9; ++i) if (PIPS[value] >> (8 - i) & 1)
+    fill(x + Math.floor(size * (i % 3 + 1) / 4) - (pip >> 1), y + Math.floor(size * (Math.floor(i / 3) + 1) / 4) - (pip >> 1), pip, pip, black ? '#fff' : '#000', pip >> 1);
+}
+function diceRow(die, show, black, y, most) {
+  const some = die.map((f, i) => [f, i]).filter(([, i]) => show >> i & 1), n = some.length;
+  if (!n) return;
+  const size = Math.min(most, Math.floor((W - 2 * M - (n - 1) * 12) / n));
+  let x = Math.floor((W - n * size - (n - 1) * 12) / 2);
+  for (const [f, i] of some) { drawDie(x, y, size, f, black >> i & 1); x += size + 12; }
+}
+function bigDice(g, tappable) {
+  const size = 122, gap = Math.floor((W - 2 * M - 3 * size) / 2);
+  g.die.forEach((f, i) => {
+    const x = M + i % 3 * (size + gap), y = 204 + Math.floor(i / 3) * (size + 34), locked = g.locked >> i & 1, kept = g.kept >> i & 1;
+    drawDie(x, y, size, f, kept);
+    if (tappable && !locked) hit(x, y, size, size, act(() => toggle(g, i)));
+    if (kept) say(x, y + size + 4, size, 20, locked || g.stage === ST.Lock ? 'LOCKED' : 'KEPT', 'tile');
+  });
+}
+function scores(black) {
+  const pw = (W - 2 * M - 10) / 2;
+  for (let i = 0; i < 2; ++i) {
+    const x = M + i * (pw + 10), on = i === black;
+    fill(x, 92, pw, 64, on ? '#000' : '#fff', 10); stroke(x, 92, pw, 64, '#000', 2, 10);
+    const n = String(t.game.score[i]), nw = Math.ceil(widthOf(n, 'display'));
+    put(x + 14, 92, pw - nw - 38, 64, nameOf(t, i), ['button', 'tile'], 'left', on);
+    say(x + pw - 16 - nw, 92, nw + 4, 64, n, 'display', 'right', on);
+  }
+}
+// "3 3 3 + 5 5": the dice that make the hand, the largest group first.
+function spell(die, hand) {
+  const c = countFaces(die, bestDice(die)).of, out = [];
+  for (let n = 6; n > 0; --n) for (let f = 1; f <= 6; ++f) if (c[f] === n) out.push(Array(n).fill(f).join(' '));
+  return out.join(hand === STRAIGHT ? ' ' : ' + ');
+}
+function handPanel(name, sub, pts) {
+  const w = W - 2 * M;
+  stroke(M, 530, w, 72, '#000', 2, 10);
+  put(M + 16, 536, w - 100, 38, name, ['ui', 'button'], 'left'); say(M + 16, 574, w - 92, 20, sub, 'tile', 'left');
+  if (pts > 0) say(M + w - 86, 530, 72, 72, String(pts), 'display', 'right');
+}
+function drawDice() {
+  const g = t.game, cpu = cpuToMove(g), hand = best(g.die), again = canReroll(g);
+  line(166, 30, cpu ? (g.stage === ST.Lock ? `Computer locks ${handName(exact(g.die, g.kept))}` : again ? `Computer rerolls ${rerollCount(g)}` : 'Computer stops here')
+    : g.stage === ST.Lock ? 'Tap the dice of a hand to lock' : g.stage === ST.Beat ? `Beat ${handName(g.target)}` : g.rerolls ? 'Tap the dice you want to keep' : 'This is your hand', 'button', 'tile');
+  bigDice(g, !cpu && (g.stage === ST.Lock || g.rerolls > 0));
+  if (g.stage === ST.Lock) {
+    const chosen = exact(g.die, g.kept);
+    if (chosen !== NONE) handPanel(handName(chosen), `Scores ${2 * points(chosen)} if it is not beaten`, points(chosen));
+    else handPanel(g.kept ? 'NOT A HAND' : 'NO DICE CHOSEN', g.kept ? 'Only the dice that make the hand' : 'BEST picks your best hand for you', 0);
+    line(612, 30, g.kept === ALL && chosen !== NONE ? 'All six: there is nothing to beat it with' : `${nameOf(t, 1 - g.turn)} gets 1 reroll to beat it`, 'button', 'tile');
+    if (cpu) bar(HANDS_KEY, NEXT_KEY); else bar(['BEST', act(() => pickBest(g))], ['LOCK', act(() => lock(g)), chosen !== NONE]);
+    return;
+  }
+  handPanel(handName(hand), g.stage === ST.Beat ? `${hand > g.target ? 'Beats' : again ? 'Not yet better than' : 'Does not beat'} ${handName(g.target)}` : spell(g.die, hand), points(hand));
+  line(612, 30, `${lastTurn(g) ? 'Last turn.  ' : ''}${g.rerolls === 0 ? 'No rerolls left' : g.rerolls === 1 ? '1 reroll left' : '2 rerolls left'}`, 'button', 'tile');
+  const counts = g.stage === ST.Play || hand > g.target, score = `SCORE ${counts ? points(hand) : 0}`, end = act(() => finish(g));
+  if (cpu) bar(HANDS_KEY, NEXT_KEY);
+  else if (g.rerolls > 0) bar([score, end, canScore(g)], [`REROLL ${rerollCount(g)}`, act(() => reroll(t)), again]);
+  else bar(HANDS_KEY, [counts ? score : 'DONE', end]);
+}
+// Whose the device is now.
+function handOver(g, cpu) {
+  if (g.cpu) return line(210, 60, cpu ? "Computer's turn" : 'Your turn', 'display');
+  line(190, 56, 'Pass the device', 'display'); line(246, 42, `to ${nameOf(t, g.turn)}`, 'ui', 'button');
+}
+function drawReady() {
+  const g = t.game, cpu = cpuToMove(g);
+  if (g.scorer === NOBODY) {
+    line(260, 60, `${nameOf(t, g.turn)} starts`, 'display', 'ui', 'button'); line(330, 34, 'First to 30 wins', 'ui');
+    line(376, 30, g.mode === PASS_ROLL ? 'Roll once, then lock a hand' : 'Roll, then keep and reroll twice', 'button');
+  } else {
+    handOver(g, cpu);
+    diceRow(g.die, ALL, bestDice(g.die), 330, 60);
+    line(404, 36, handName(g.scored), 'ui'); line(446, 54, `${nameOf(t, g.scorer)} +${g.gained}`, 'display', 'ui', 'button');
+    if (lastTurn(g)) line(540, 40, `Last turn: ${g.score[g.first]} to beat`, 'ui', 'button');
+  }
+  bar(HANDS_KEY, cpu ? NEXT_KEY : ['ROLL', act(() => roll(t))]);
+}
+function drawPass() {
+  const g = t.game, cpu = cpuToMove(g), who = nameOf(t, g.roller), rest = rerollCount(g);
+  handOver(g, cpu);
+  diceRow(g.die, g.locked, g.locked, 320, 84);
+  line(424, 40, `${who} locked ${handName(g.target)}`, 'ui', 'button', 'tile');
+  line(480, 28, cpu ? 'If it wins, it scores its own hand.' : 'Beat it and you score your hand.', 'button');
+  line(510, 28, `If not, ${who} scores ${2 * points(g.target)}.`, 'button', 'tile');
+  line(562, 26, rest === 1 ? '1 reroll, for the last die.' : `1 reroll, for the other ${rest} dice.`, 'button');
+  bar(HANDS_KEY, cpu ? NEXT_KEY : ['READY', act(() => takeOver(g))]);
+}
+function drawResult() {
+  const g = t.game, beaten = g.scorer !== g.roller, all = g.locked === ALL, after = 1 - g.roller;
+  line(190, 60, beaten ? 'Beaten!' : all ? 'All six dice!' : 'Not beaten', 'display');
+  diceRow(g.die, ALL, g.locked, 280, 60);
+  line(356, 34, all ? `${handName(g.target)}: nothing left to reroll` : `${nameOf(t, after)} ends with ${handName(g.endHand)}`, 'button', 'tile');
+  line(420, 60, `${nameOf(t, g.scorer)} +${g.gained}`, 'display', 'ui', 'button');
+  line(482, 30, beaten ? `It was ${handName(g.target)}` : `${handName(g.target)}, ${points(g.target)} doubled`, 'button', 'tile');
+  line(560, 34, all && !g.cpu ? `Pass the device to ${nameOf(t, after)}` : `Next, ${nameOf(t, after)} rolls and locks`, 'button', 'tile');
+  bar(HANDS_KEY, [g.cpu && after === 1 ? 'NEXT' : 'ROLL', act(() => nextRound(t))]);
+}
+function drawOver() {
+  const g = t.game, w = winner(g);
+  line(210, 70, `${nameOf(t, w)} wins!`, 'large', 'display', 'ui', 'button'); line(286, 40, `${g.score[w]} to ${g.score[1 - w]}`, 'ui');
+  diceRow(g.die, ALL, g.mode === PASS_ROLL ? g.locked : bestDice(g.die), 380, 60);
+  line(456, 30, `The last hand: ${handName(g.scored)}`, 'button', 'tile'); line(488, 30, `${nameOf(t, g.scorer)} +${g.gained}`, 'button', 'tile');
+  bar(['MENU', goBack], ['AGAIN', () => begin(g.mode)]);
+}
+const modeName = m => m === CLASSIC ? 'Classic' : 'Pass Roll';
+const scoreLine = g => `${nameOf(t, 0)} ${g.score[0]} - ${g.score[1]} ${nameOf(t, 1)}`;
+function drawMenu() {
+  header('PAIR PRESSURE');
+  const w = W - 2 * M, g = t.game, half = (w - 10) / 2;
+  say(M, 92, w, 30, '6 dice, 2 players, first to 30', 'button', 'left');
+  let y = 136;
+  const row = (title, sub, fn, black) => {
+    fill(M, y, w, 92, black ? '#000' : '#fff', 10); stroke(M, y, w, 92, '#000', 2, 10); hit(M, y, w, 92, fn);
+    say(M + 18, y + 8, w - 36, 40, title, 'ui', 'left', black); say(M + 18, y + 50, w - 36, 28, sub, 'tile', 'left', black);
+    y += 102;
+  };
+  if (live(g)) row('CONTINUE', `${modeName(g.mode)}, round ${g.round}.  ${scoreLine(g)}`, () => go('game'), true);
+  row('CLASSIC', 'Roll, keep, reroll. Score your own hand.', askNew(CLASSIC), false);
+  row('PASS ROLL', 'One locks a hand, the other tries to beat it.', askNew(PASS_ROLL), false);
+  y += 10; say(M, y, w, 24, 'PLAYERS', 'tile', 'left'); y += 28;
+  const rename = who => () => {
+    if (who === 1 && t.cpu) t.cpu = false;
+    else { const n = prompt('Who is playing?', t.name[who]); if (n === null) return; setName(t, who, n); }
+    persist(); render();
+  };
+  key(M, y, half, 54, t.name[0], rename(0), false, true, ['button', 'tile']);
+  key(M + half + 10, y, half, 54, t.cpu ? 'Computer' : t.name[1], rename(1), false, true, ['button', 'tile']);
+  y += 64; key(M, y, w, 50, t.cpu ? 'Playing the computer' : 'Play the computer', act(() => { t.cpu = !t.cpu; }), t.cpu, true, ['button']);
+  y += 58; say(M, y, w, 24, 'Tap a name to change it. The computer is player 2.', 'tile', 'left');
+  bar(['RULES', openPage('rules')], HANDS_KEY, false);
+}
+function drawConfirm() {
+  const g = t.game;
+  header(modeName(wanted).toUpperCase());
+  line(220, 60, 'Start a new game?', 'display', 'ui'); line(310, 32, 'The game you have going will be lost:', 'button', 'tile');
+  line(370, 36, `${modeName(g.mode)}, round ${g.round}`, 'ui'); line(408, 36, scoreLine(g), 'ui', 'button', 'tile');
+  bar(['KEEP IT', goBack], ['START', () => begin(wanted)]);
+}
+function drawRules() {
+  header('RULES');
+  const w = W - 2 * M;
+  let y = 92;
+  const title = s => { say(M, y, w, 36, s, 'ui', 'left'); fill(M, y + 38, w, 2, '#000'); y += 46; };
+  title('CLASSIC');
+  y = paragraph(M, y, w, 'Roll all 6 dice. Keep any and reroll the rest, up to 2 times. Kept dice can go back into play. Score your best hand.', 'button', 25);
+  y = paragraph(M, y + 6, w, 'First to 30 wins. If the player who started gets there, the other has one last turn.', 'button', 25) + 12;
+  title('PASS ROLL');
+  for (const s of ['1. Roll once and lock the dice of a hand. BEST picks your best one.', '2. The other player keeps those and gets 1 reroll on the rest.',
+    '3. A stronger type of hand beats it, and scores.', '4. If not, a tie included, the locked hand scores double.', '5. Swap every round. First to 30 wins.'])
+    y = paragraph(M, y, w, s, 'button', 25) + 4;
+  bar(HANDS_KEY, ['DONE', goBack]);
+}
+function drawHands() {
+  header('HANDS');
+  const cells = (y, h, name, pts, odds, f) => { say(M + 14, y, 270, h, name, f, 'left'); say(W - M - 178, y, 80, h, pts, f, 'right'); say(W - M - 94, y, 84, h, odds, f, 'right'); };
+  cells(92, 26, 'Strongest first', 'Points', 'Odds', 'tile');
+  let y = 122;
+  for (let i = HANDS.length - 1; i > 0; --i, y += 46) { fill(M, y, W - 2 * M, 1, '#000'); cells(y, 46, HANDS[i][0], String(HANDS[i][1]), HANDS[i][2], 'button'); }
+  fill(M, y, W - 2 * M, 2, '#000');
+  say(M, y + 10, W - 2 * M, 24, 'Odds: one roll of all 6 dice, before rerolls.', 'tile', 'left');
+  say(M, y + 34, W - 2 * M, 24, 'Four of a kind plus a pair is four of a kind.', 'tile', 'left');
+  bar(['RULES', openPage('rules')], ['DONE', goBack]);
+}
+function drawGame() {
+  const g = t.game, dice = g.stage === ST.Play || g.stage === ST.Lock || g.stage === ST.Beat;
+  header(modeName(g.mode).toUpperCase(), dice);
+  scores(g.stage === ST.Over ? winner(g) : g.stage === ST.Result ? g.scorer : g.turn);
+  ({ [ST.Ready]: drawReady, [ST.Pass]: drawPass, [ST.Result]: drawResult, [ST.Over]: drawOver }[g.stage] || drawDice)();
+}
+function render() {
+  hits = [];
+  fill(0, 0, W, H, '#fff');
+  ({ menu: drawMenu, confirm: drawConfirm, rules: drawRules, hands: drawHands, game: drawGame }[screen])();
+  const im = ctx.getImageData(0, 0, W, H), p = im.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+  }
+  ctx.putImageData(im, 0, 0);
+}
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  for (let i = hits.length - 1; i >= 0; --i) {
+    const h = hits[i];
+    if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) { h.fn(); return; }
+  }
+});
+window.addEventListener('resize', fit);
+
+load();
+document.fonts.load('20px Rubik', 'PAIR PRESSURE 0123456789').catch(() => {}).then(() => {
+  fit();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    const hadCopy = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCopy || reloaded) return;
+      reloaded = true; persist(); location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+  render();
+});
+</script>
+</body>
+</html>

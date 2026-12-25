@@ -30,6 +30,8 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "player/PlayerActivity.h"
+#include "pairpressure/PairPressureActivity.h"
+#include "pairpressure/PairPressureShelfIcon.h"
 #include "pyramid/PyramidActivity.h"
 #include "pyramid/PyramidShelfIcon.h"
 #include "readingstats/ReadingStatsActivity.h"
@@ -69,6 +71,7 @@ constexpr shelf::Item kGames[] = {
     {"JAIPUR", &icon_jaipur_32, &JaipurActivity::create},
     {"SEA SALT", &icon_seasalt_32, &SeaSaltActivity::create},
     {"MURDLE", &icon_murdle_32, &MurdleActivity::create},
+    {"PAIR PRESSURE", &icon_pairpressure_32, &PairPressureActivity::create},
     {"YAHTZEE", &icon_yahtzee_32, &YahtzeeActivity::create},
     {"KNUCKLEBONES", &icon_knucklebones_32, &KnucklebonesActivity::create},
     {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},

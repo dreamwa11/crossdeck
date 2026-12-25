@@ -34,6 +34,7 @@ them. These are the ones worth a stranger's time.
 | [`checkers.md`](checkers.md) | English draughts, and the compulsory capture the board has to say out loud. |
 | [`connectfour.md`](connectfour.md) | Seven columns, one tap each. |
 | [`yahtzee.md`](yahtzee.md) | The Joker rules are three rules, and conflating them is the bug. |
+| [`pairpressure.md`](pairpressure.md) | Dreamwall's dice game for two: the rules, what they left open, and the odds. |
 | [`knucklebones.md`](knucklebones.md) | The dice duel, and what the critic agents found after "finished". |
 | [`minesweeper.md`](minesweeper.md) | Flagging without a right button. |
 | [`sudoku.md`](sudoku.md) | Difficulty proved by a grader rather than estimated. |
