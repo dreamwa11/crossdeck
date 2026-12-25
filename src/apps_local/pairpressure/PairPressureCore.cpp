@@ -34,7 +34,7 @@ const HandInfo& info(const Hand hand) {
 
 struct Counts {
   uint8_t of[kFaces + 1] = {};
-  uint8_t kinds = 0;   // how many faces show
+  uint8_t kinds = 0;  // how many faces show
   uint8_t dice = 0;
   uint8_t most = 0;    // the largest group
   uint8_t groups = 0;  // how many faces show twice or more
@@ -75,14 +75,24 @@ void give(Game& g, const int who, const Hand hand, const int gained) {
   g.score[who] = static_cast<uint8_t>(g.score[who] + gained);
 }
 
-// Pass Roll: nothing left to throw, or the player is content.
+// Classic and Mixed: whether these scores end the game after a turn of `who`.
+// The second player always has as many turns as the first, unless they are there
+// and ahead without it.
+bool decided(const Game& g, const int who, const int first, const int second) {
+  if (who == g.first) return second >= kTarget && second > first;
+  return (first >= kTarget || second >= kTarget) && first != second;
+}
+bool decided(const Game& g, const int who) { return decided(g, who, g.score[g.first], g.score[otherOf(g.first)]); }
+
+// Nothing left to throw at a locked hand, or the player is content.
 void settle(Game& g) {
   g.endHand = best(g.die);
   if (g.endHand > g.target)
-    give(g, otherOf(g.roller), g.endHand, points(g.endHand));
+    give(g, otherOf(g.roller), g.endHand, prize(g, g.endHand));
   else
     give(g, g.roller, g.target, 2 * points(g.target));
-  g.stage = g.score[g.scorer] >= kTarget ? Stage::Over : Stage::Result;
+  const bool over = g.mode == Mode::Mixed ? decided(g, g.roller) : g.score[g.scorer] >= kTarget;
+  g.stage = over ? Stage::Over : Stage::Result;
 }
 
 }  // namespace
@@ -178,7 +188,7 @@ bool roll(Table& t) {
   g.kept = 0;
   g.locked = 0;
   g.target = Hand::None;
-  if (g.mode == Mode::Classic) {
+  if (g.mode != Mode::PassRoll) {
     g.rerolls = kClassicRerolls;
     g.stage = Stage::Play;
   } else {
@@ -230,17 +240,13 @@ bool finish(Game& g) {
   const Hand hand = best(g.die);
   give(g, g.turn, hand, points(hand));
   g.rerolls = 0;
-  if (g.turn == g.first) {
-    // The second player always has as many turns as the first.
-    g.turn = static_cast<uint8_t>(otherOf(g.turn));
-    g.stage = Stage::Ready;
-  } else if ((g.score[0] >= kTarget || g.score[1] >= kTarget) && g.score[0] != g.score[1]) {
+  if (decided(g, g.turn)) {
     g.stage = Stage::Over;
-  } else {
-    g.turn = g.first;
-    ++g.round;
-    g.stage = Stage::Ready;
+    return true;
   }
+  if (g.turn != g.first) ++g.round;
+  g.turn = static_cast<uint8_t>(otherOf(g.turn));
+  g.stage = Stage::Ready;
   return true;
 }
 
@@ -251,7 +257,7 @@ void pickBest(Game& g) {
 bool lock(Game& g) {
   if (g.stage != Stage::Lock) return false;
   const Hand hand = exact(g.die, g.kept);
-  if (hand == Hand::None) return false;
+  if (hand == Hand::None || (g.mode == Mode::Mixed && g.kept == kAll)) return false;
   g.target = hand;
   g.locked = g.kept;
   g.turn = static_cast<uint8_t>(otherOf(g.roller));
@@ -266,6 +272,23 @@ bool lock(Game& g) {
   return true;
 }
 
+bool canPass(const Game& g) { return g.mode == Mode::Mixed && g.stage == Stage::Play && bestDice(g.die) != kAll; }
+
+bool passOn(Game& g) {
+  if (!canPass(g)) return false;
+  g.roller = g.turn;
+  g.stage = Stage::Lock;
+  return true;
+}
+
+bool keepPlaying(Game& g) {
+  if (g.mode != Mode::Mixed || g.stage != Stage::Lock) return false;
+  g.stage = Stage::Play;
+  return true;
+}
+
+int prize(const Game& g, const Hand hand) { return points(g.mode == Mode::Mixed ? g.target : hand); }
+
 bool takeOver(Game& g) {
   if (g.stage != Stage::Pass) return false;
   g.stage = Stage::Beat;
@@ -276,15 +299,18 @@ bool nextRound(Table& t) {
   Game& g = t.game;
   if (g.stage != Stage::Result) return false;
   g.turn = static_cast<uint8_t>(otherOf(g.roller));
-  ++g.round;
+  if (g.mode == Mode::PassRoll || g.roller != g.first) ++g.round;
   g.stage = Stage::Ready;
+  // Mixed's computer has some thinking to do after its roll: that is a step.
+  if (g.mode == Mode::Mixed && cpuToMove(g)) return true;
   roll(t);
   if (cpuToMove(g)) pickBest(g);
   return true;
 }
 
 bool lastTurn(const Game& g) {
-  return g.mode == Mode::Classic && g.stage != Stage::Over && g.turn != g.first && g.score[g.first] >= kTarget;
+  const bool own = g.stage == Stage::Ready || g.stage == Stage::Play || g.stage == Stage::Lock;
+  return g.mode != Mode::PassRoll && own && g.turn != g.first && g.score[g.first] >= kTarget;
 }
 
 int winner(const Game& g) { return g.score[1] > g.score[0] ? 1 : 0; }
@@ -297,10 +323,10 @@ namespace {
 using Dice = uint8_t[kDice];
 int rankOf(const Dice& sorted) {
   static constexpr uint16_t kChoose[12][7] = {
-      {1, 0, 0, 0, 0, 0, 0},      {1, 1, 0, 0, 0, 0, 0},       {1, 2, 1, 0, 0, 0, 0},      {1, 3, 3, 1, 0, 0, 0},
-      {1, 4, 6, 4, 1, 0, 0},      {1, 5, 10, 10, 5, 1, 0},     {1, 6, 15, 20, 15, 6, 1},   {1, 7, 21, 35, 35, 21, 7},
-      {1, 8, 28, 56, 70, 56, 28}, {1, 9, 36, 84, 126, 126, 84}, {1, 10, 45, 120, 210, 252, 210},
-      {1, 11, 55, 165, 330, 462, 462}};
+      {1, 0, 0, 0, 0, 0, 0},        {1, 1, 0, 0, 0, 0, 0},           {1, 2, 1, 0, 0, 0, 0},
+      {1, 3, 3, 1, 0, 0, 0},        {1, 4, 6, 4, 1, 0, 0},           {1, 5, 10, 10, 5, 1, 0},
+      {1, 6, 15, 20, 15, 6, 1},     {1, 7, 21, 35, 35, 21, 7},       {1, 8, 28, 56, 70, 56, 28},
+      {1, 9, 36, 84, 126, 126, 84}, {1, 10, 45, 120, 210, 252, 210}, {1, 11, 55, 165, 330, 462, 462}};
   int rank = 0;
   for (int i = 0; i < kDice; ++i) rank += kChoose[sorted[i] + i][i + 1];
   return rank;
@@ -324,27 +350,44 @@ bool following(Dice& d) {
   return true;
 }
 
-// What ending with these six is worth to the player at the dice. Winning or
-// losing the game outweighs any points.
-constexpr int kWin = 100;
-int payoff(const Game& g, const Dice& d) {
-  const Hand hand = best(d);
-  const int mine = g.score[g.turn];
-  const int theirs = g.score[otherOf(g.turn)];
-  if (g.mode == Mode::PassRoll) {
-    if (hand > g.target) return points(hand) + (mine + points(hand) >= kTarget ? kWin : 0);
-    const int lost = 2 * points(g.target);
-    return -lost - (theirs + lost >= kTarget ? kWin : 0);
-  }
-  const int end = mine + points(hand);
-  // Going second, this turn decides it once either is there.
-  if (g.turn != g.first && (end >= kTarget || theirs >= kTarget))
-    return points(hand) + (end > theirs ? kWin : end == theirs ? 0 : -kWin);
-  return points(hand);
-}
-
 // Everything is scaled by 6^12, so two rerolls' averages stay whole numbers.
 constexpr int64_t kScale = 2176782336LL;
+// Winning or losing the game outweighs any points.
+constexpr int kWin = 100;
+
+// Points gained, less points given, and the game if that decides it. Classic and
+// Mixed: the turn is `who`'s, and the player at the dice is `me`.
+int outcome(const Game& g, const int who, const int me, const int mine, const int theirs) {
+  const int have = g.score[me] + mine;
+  const int they = g.score[otherOf(me)] + theirs;
+  const bool over = me == g.first ? decided(g, who, have, they) : decided(g, who, they, have);
+  return mine - theirs + (!over ? 0 : have > they ? kWin : -kWin);
+}
+
+// Out of 1,296: passing these six on, at their best, on average.
+int64_t passWorth(const Game& g, const Hand hand) {
+  const int p = points(hand);
+  const int beaten = beatenBy(hand);
+  return static_cast<int64_t>(1296 - beaten) * outcome(g, g.turn, g.turn, 2 * p, 0) +
+         static_cast<int64_t>(beaten) * outcome(g, g.turn, g.turn, 0, p);
+}
+
+// What ending with these six is worth to the player at the dice.
+int64_t payoff(const Game& g, const uint8_t* d) {
+  const Hand hand = best(d);
+  if (g.stage == Stage::Beat) {
+    const bool beats = hand > g.target;
+    const int won = prize(g, hand);
+    const int lost = 2 * points(g.target);
+    if (g.mode == Mode::Mixed) return outcome(g, g.roller, g.turn, beats ? won : 0, beats ? 0 : lost) * kScale;
+    if (beats) return (won + (g.score[g.turn] + won >= kTarget ? kWin : 0)) * kScale;
+    return (-lost - (g.score[g.roller] + lost >= kTarget ? kWin : 0)) * kScale;
+  }
+  const int64_t score = outcome(g, g.turn, g.turn, points(hand), 0) * kScale;
+  if (g.mode != Mode::Mixed || bestDice(d) == kAll) return score;
+  const int64_t pass = passWorth(g, hand) * (kScale / 1296);
+  return pass > score ? pass : score;
+}
 
 // From the worth of six rolled dice to that of any set still to be thrown: each
 // is the average over its next die.
@@ -386,7 +429,7 @@ uint8_t plan(const Game& g, Brain& b) {
   sorted(g.die, g.locked, locked);
   Dice d = {1, 1, 1, 1, 1, 1};
   do {
-    b.worth[rankOf(d)] = payoff(g, d) * kScale;
+    b.worth[rankOf(d)] = payoff(g, d);
   } while (following(d));
   average(b);
   for (int left = 1; left < g.rerolls; ++left) {
@@ -408,7 +451,7 @@ uint8_t plan(const Game& g, Brain& b) {
   }
   // Keeping all six ends the turn: that is worth what they score now.
   uint8_t choice = kAll;
-  int64_t most = payoff(g, g.die) * kScale;
+  int64_t most = payoff(g, g.die);
   for (int mask = 0; mask < kAll; ++mask) {
     if ((mask & g.locked) != g.locked) continue;
     Dice keep;
@@ -419,6 +462,19 @@ uint8_t plan(const Game& g, Brain& b) {
   // Nothing to stop for while the hand is not beaten.
   if (choice == kAll && g.stage == Stage::Beat && best(g.die) <= g.target) choice = g.locked;
   return choice;
+}
+
+int beatenBy(const Hand hand) {
+  // Counted by the host test over every reroll. Six dice are never tried.
+  constexpr uint16_t kBeaten[kHands] = {0, 1176, 864, 936, 432, 0, 396, 0, 0, 216, 0};
+  const int i = static_cast<int>(hand);
+  return i < kHands ? kBeaten[i] : 0;
+}
+
+bool cpuPasses(const Game& g) {
+  if (!canPass(g)) return false;
+  const Hand hand = best(g.die);
+  return passWorth(g, hand) > static_cast<int64_t>(1296) * outcome(g, g.turn, g.turn, points(hand), 0);
 }
 
 bool cpuToMove(const Game& g) { return g.cpu && g.turn == 1 && live(g) && g.stage != Stage::Result; }
@@ -446,6 +502,11 @@ bool cpuStep(Table& t, Brain& brain) {
       return true;
     case Stage::Play:
     case Stage::Beat:
+      if (!canReroll(g) && cpuPasses(g)) {
+        passOn(g);
+        pickBest(g);
+        return true;
+      }
       if (!canReroll(g)) return finish(g);
       reroll(t);
       think();
@@ -503,8 +564,9 @@ bool parse(const char* in, Table& t) {
     if (!line(p, name, sizeof(name))) return false;
     setName(r, i, name);
   }
-  constexpr uint16_t kMax[23] = {1, 7, 1, 1, 1, 1, kClassicRerolls, 99, 99, 6, 6, 6, 6, 6, 6, kAll, kAll,
-                                 kHands - 1, 65535, kNobody, kHands - 1, 30, kHands - 1};
+  constexpr uint16_t kMax[23] = {kModes - 1, 7, 1, 1, 1,    1,    kClassicRerolls, 99,    99,      6,          6,
+                                 6,          6, 6, 6, kAll, kAll, kHands - 1,      65535, kNobody, kHands - 1, 30,
+                                 kHands - 1};
   uint16_t n[23];
   for (int i = 0; i < 23; ++i) {
     if (!number(p, kMax[i], v)) return false;
@@ -533,8 +595,8 @@ bool parse(const char* in, Table& t) {
   g.endHand = static_cast<Hand>(n[22]);
   // What the stage says has to be true of the rest.
   const bool passing = g.stage == Stage::Pass || g.stage == Stage::Beat || g.stage == Stage::Result;
-  if (passing || g.stage == Stage::Lock ? g.mode != Mode::PassRoll : g.stage == Stage::Play && g.mode != Mode::Classic)
-    return false;
+  if ((passing || g.stage == Stage::Lock) && g.mode == Mode::Classic) return false;
+  if (g.stage == Stage::Play && g.mode == Mode::PassRoll) return false;
   if ((g.locked & ~g.kept) != 0) return false;
   if (passing && (exact(g.die, g.locked) != g.target || g.target == Hand::None || g.turn == g.roller)) return false;
   if ((g.stage == Stage::Result || g.stage == Stage::Over) && g.scorer == kNobody) return false;

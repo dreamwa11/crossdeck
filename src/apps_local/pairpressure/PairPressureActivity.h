@@ -38,7 +38,8 @@ class PairPressureActivity final : public Activity {
   std::unique_ptr<pairpressure::Brain> brain;
   pairpressureui::Screen screen = pairpressureui::Screen::Menu;
   pairpressureui::Screen before = pairpressureui::Screen::Menu;  // where Rules and Hands go back to
-  pairpressure::Mode wanted = pairpressure::Mode::Classic;       // what Confirm asks about
+  int rulesPage = 0;
+  pairpressure::Mode wanted = pairpressure::Mode::Classic;  // what Confirm asks about
 
   toybox::Interactions interactions;
   bool interactionsReady = false;

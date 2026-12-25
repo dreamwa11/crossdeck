@@ -32,6 +32,10 @@ keeps those and rerolls the rest once. A stronger type of hand beats it and
 scores its own points; if not, a tie included, the locked hand scores double.
 Roles swap every round.
 
+**Mixed.** A turn as in Classic, which can also end by passing a hand on: after
+any roll, lock a hand and the other player gets one reroll to beat it, as in Pass
+Roll. Then they have a turn of their own.
+
 ## What the printed rules left open
 
 Dreamwall's answers, 2026-12-25:
@@ -47,9 +51,18 @@ Dreamwall's answers, 2026-12-25:
 - The players take turns starting a new game. You can stop before using every
   reroll, but in Pass Roll only once the hand is beaten.
 
+- **Mixed came later,** from wanting to choose when to pass. Two things differ
+  from Pass Roll there. A hand of all six dice cannot be passed, or it would be a
+  free double every time. And beating a hand scores the points of the hand that
+  was locked, not the stronger one's: otherwise passing is a bad deal with
+  anything short of five of a kind. As it is, a full house is an even choice and
+  four of a kind slightly better passed.
+- In Mixed the second player also has a last turn, unless they are already there
+  and ahead by beating the first's hand.
+
 ## The computer
 
-It plays as player 2, in both modes. Each choice is worked out over every way the
+It plays as player 2, in every mode. Each choice is worked out over every way the
 dice can fall (`plan`), so it keeps what scores best on average; near the end it
 plays to win rather than for points. It moves one step per press of NEXT, so you
 can see what it keeps.

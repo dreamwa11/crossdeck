@@ -218,6 +218,100 @@ void passRoll() {
   CHECK(g.first == 1 && g.turn == 1 && g.score[0] == 0 && g.round == 1);
 }
 
+void mixed() {
+  pp::Table t = game(pp::Mode::Mixed);
+  pp::Game& g = t.game;
+  const auto have = [&](const char* faces) {
+    if (g.stage == Stage::Ready) CHECK(pp::roll(t));
+    CHECK(g.stage == Stage::Play);
+    dice(g, faces);
+  };
+  // `faces` passed on at their best, and what the other player ends with.
+  const auto pass = [&](const char* faces, const char* ends) {
+    have(faces);
+    CHECK(pp::passOn(g));
+    pp::pickBest(g);
+    CHECK(pp::lock(g) && g.stage == Stage::Pass && g.rerolls == 1 && g.turn != g.roller && pp::takeOver(g));
+    pp::reroll(t);
+    dice(g, ends);
+    CHECK(pp::finish(g));
+  };
+  // A turn scores as in Classic.
+  have("333316");
+  CHECK(pp::finish(g) && g.score[0] == 6 && g.turn == 1 && g.stage == Stage::Ready);
+  // After a reroll, thinking better of it, and passing after all.
+  have("333551");
+  CHECK(pp::toggle(g, 0) && pp::reroll(t) && g.rerolls == 1);
+  dice(g, "333551");
+  CHECK(pp::passOn(g) && !pp::canPass(g) && pp::keepPlaying(g) && g.stage == Stage::Play && g.rerolls == 1);
+  CHECK(!pp::keepPlaying(g));
+  // Beaten, for the points of what was locked: 4, not four of a kind's 6.
+  pass("333551", "333553");
+  CHECK(g.endHand == Hand::FourOfAKind);
+  CHECK(g.scorer == 0 && g.gained == 4 && g.score[0] == 10 && g.score[1] == 0 && g.stage == Stage::Result);
+  // The second player's turn is over, so a new round, and the device is with
+  // the first, who rolls.
+  CHECK(pp::nextRound(t) && g.round == 2 && g.turn == 0 && g.stage == Stage::Play && g.rerolls == 2 && !g.locked);
+  // Not beaten: double. The other player still has a turn of their own.
+  pass("333551", "333552");
+  CHECK(g.scorer == 0 && g.gained == 8 && g.score[0] == 18);
+  CHECK(pp::nextRound(t) && g.round == 2 && g.turn == 1);
+  // All six dice are not to be passed, whole; nor locked by way of a weaker hand.
+  for (const char* six : {"123456", "112233", "111222", "555555"}) {
+    have(six);
+    CHECK(!pp::canPass(g) && !pp::passOn(g) && pp::canScore(g));
+  }
+  // The first player there by passing: the second has a last turn, and can pass.
+  g = pp::Game{};
+  pp::start(t, pp::Mode::Mixed);
+  g.first = g.turn = 0;
+  g.score[0] = 24, g.score[1] = 20;
+  pass("333551", "333552");
+  CHECK(g.score[0] == 32 && g.stage == Stage::Result && pp::nextRound(t) && pp::lastTurn(g));
+  pass("444416", "444412");
+  // 20 + 12 is 32 each: another turn each.
+  CHECK(g.score[1] == 32 && g.stage == Stage::Result && pp::nextRound(t) && g.turn == 0 && !pp::lastTurn(g));
+  // The second there and ahead by beating the first's hand: they need no turn.
+  pass("333551", "333553");
+  CHECK(g.score[1] == 36 && g.stage == Stage::Over && pp::winner(g) == 1);
+  // Classic and Pass Roll have none of it.
+  t = game(pp::Mode::Classic);
+  have("333551");
+  CHECK(!pp::canPass(g) && !pp::passOn(g));
+}
+
+// How often a hand locked at its best is beaten, over all 1,296 throws of four
+// dice, for the best choice of which to throw.
+void beaten() {
+  for (int r = 0; r < pp::kRolls; r += 7) {
+    pp::Game g;
+    for (int i = 0, n = r; i < 6; ++i, n /= 6) g.die[i] = static_cast<uint8_t>(n % 6 + 1);
+    const Hand hand = pp::best(g.die);
+    const uint8_t locked = pp::bestDice(g.die);
+    if (locked == pp::kAll) continue;
+    int most = 0;
+    for (int keep = 0; keep < pp::kAll; ++keep) {
+      if ((keep & locked) != locked) continue;
+      int wins = 0;
+      for (int n = 0; n < 1296; ++n) {
+        uint8_t die[6];
+        int left = n;
+        for (int i = 0; i < 6; ++i) {
+          die[i] = g.die[i];
+          if (!(keep >> i & 1)) die[i] = static_cast<uint8_t>(left % 6 + 1), left /= 6;
+        }
+        wins += pp::best(die) > hand;
+      }
+      most = std::max(most, wins);
+    }
+    if (most != pp::beatenBy(hand)) {
+      std::printf("%s: %d\n", pp::handName(hand), most);
+      CHECK(!"beatenBy");
+      return;
+    }
+  }
+}
+
 // The computer's sums against ones worked out another way.
 void brain() {
   static pp::Brain b;
@@ -241,6 +335,28 @@ void brain() {
   g.rerolls = 2;
   dice(g, "333316");
   CHECK(pp::plan(g, b) == 0b001111);
+
+  // In Mixed a full house is an even choice, and five of a kind is passed on.
+  t = game(pp::Mode::Mixed);
+  g.cpu = true;
+  g.first = g.turn = 1;
+  g.stage = Stage::Play;
+  const struct {
+    const char* faces;
+    bool passes;
+  } kStops[] = {{"333126", false}, {"335516", false}, {"333551", false},
+                {"333316", true},  {"333331", true},  {"333333", false}};
+  for (const auto& k : kStops) {
+    dice(g, k.faces);
+    CHECK(pp::cpuPasses(g) == k.passes);
+  }
+  // Behind on the last turn, a hand that is not enough by itself is passed.
+  g.first = 0;
+  g.score[0] = 31, g.score[1] = 24;
+  dice(g, "333551");
+  CHECK(pp::cpuPasses(g));
+  g.score[1] = 28;
+  CHECK(!pp::cpuPasses(g));
 
   // Trying a locked hand: how often it is beaten, over every throw of the rest.
   const struct {
@@ -286,7 +402,7 @@ void games() {
     static pp::Table t;
     t.cpu = true;
     t.rng = 1000u + static_cast<uint32_t>(i);
-    pp::start(t, i / 2 % 2 ? pp::Mode::PassRoll : pp::Mode::Classic);
+    pp::start(t, static_cast<pp::Mode>(i / 2 % 3));
     pp::Game& g = t.game;
     ++firsts[g.first];
     int steps = 0;
@@ -295,6 +411,8 @@ void games() {
         const pp::Game before = g;
         CHECK(pp::cpuStep(t, b));
         CHECK(std::memcmp(&before, &g, sizeof(g)) != 0);
+      } else if (g.mode == pp::Mode::Mixed && rnd(8) == 0) {
+        if (!pp::passOn(g)) pp::keepPlaying(g);
       } else {
         switch (rnd(8)) {
           case 0:
@@ -376,6 +494,8 @@ int main() {
   hands();
   classic();
   passRoll();
+  mixed();
+  beaten();
   brain();
   games();
   saves();

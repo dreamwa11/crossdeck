@@ -7,7 +7,8 @@
 // Six dice, first to 30. In Classic you roll, keep and reroll up to twice, and
 // score the hand you end with. In Pass Roll one player rolls once and locks a
 // hand, and the other rerolls the rest once to beat it: they score their hand if
-// it is a stronger type, and if not the first scores double.
+// it is a stronger type, and if not the first scores double. Mixed is Classic
+// where a turn can also end by passing a hand on.
 
 #include <cstdint>
 
@@ -51,16 +52,17 @@ uint8_t bestDice(const uint8_t* die);
 // The hand these dice make with none left over, or None.
 Hand exact(const uint8_t* die, uint8_t mask);
 
-enum class Mode : uint8_t { Classic = 0, PassRoll };
+enum class Mode : uint8_t { Classic = 0, PassRoll, Mixed };
+constexpr int kModes = 3;
 
 enum class Stage : uint8_t {
   None = 0,  // no game
   Ready,     // `turn` has the device and has not rolled
-  Play,      // Classic: keep, reroll, score
-  Lock,      // Pass Roll: the roller picks the dice of a hand
-  Pass,      // Pass Roll: a hand is locked, and `turn` is about to try it
-  Beat,      // Pass Roll: keep, reroll, and see
-  Result,    // Pass Roll: who took the round
+  Play,      // Classic and Mixed: keep, reroll, score
+  Lock,      // Pass Roll and Mixed: the roller picks the dice of a hand
+  Pass,      // a hand is locked, and `turn` is about to try it
+  Beat,      // keep, reroll, and see
+  Result,    // whether it was beaten
   Over,
 };
 
@@ -72,7 +74,7 @@ struct Game {
   bool cpu = false;    // player 2 is the computer
   uint8_t first = 0;   // who started the game
   uint8_t turn = 0;    // who is playing now
-  uint8_t roller = 0;  // Pass Roll: who rolled and locked
+  uint8_t roller = 0;  // who rolled and locked
   uint8_t rerolls = 0;
   uint8_t score[2] = {0, 0};
   uint8_t die[kDice] = {1, 1, 1, 1, 1, 1};
@@ -113,10 +115,16 @@ bool canScore(const Game& g);
 bool finish(Game& g);    // Play and Beat: this is my hand
 void pickBest(Game& g);  // Lock: choose the best hand's dice
 bool lock(Game& g);
-bool takeOver(Game& g);        // Pass: the other player has the device
-bool nextRound(Table& t);      // Result: they roll at once, the device is theirs
-bool lastTurn(const Game& g);  // Classic: the first player is there already
-int winner(const Game& g);     // Over
+// Mixed: a hand of all six dice cannot be passed, as nothing is left to try it
+// with. What is locked is beaten for its own points, not the stronger hand's.
+bool canPass(const Game& g);
+bool passOn(Game& g);                 // Play: lock a hand instead
+bool keepPlaying(Game& g);            // Lock: or not, after all
+int prize(const Game& g, Hand hand);  // what beating the locked hand with this scores
+bool takeOver(Game& g);               // Pass: the other player has the device
+bool nextRound(Table& t);             // Result: they roll at once, the device is theirs
+bool lastTurn(const Game& g);         // not Pass Roll: the first player is there already
+int winner(const Game& g);            // Over
 
 // The computer: what to keep for the best result on average, worked out over
 // every way the dice can fall. The table is one entry per set of six dice where
@@ -126,6 +134,10 @@ struct Brain {
   int64_t worth[kStates];
 };
 bool cpuToMove(const Game& g);
+bool cpuPasses(const Game& g);  // Mixed, stopping here: pass it on rather than score
+// How many of the 1,296 ways four dice can fall beat this hand, locked at its
+// best, in one reroll.
+int beatenBy(Hand hand);
 // One thing the player would tap for: a roll, a reroll, a score.
 bool cpuStep(Table& t, Brain& brain);
 uint8_t plan(const Game& g, Brain& brain);  // the dice to keep

@@ -50,7 +50,9 @@ int faceId(const tabletopui::Face face) {
 struct TargetFonts final : tabletopui::FontBinder {
   freeink::ui::GfxRendererTarget& target;
   explicit TargetFonts(freeink::ui::GfxRendererTarget& t) : target(t) {}
-  void bind(const freeink::ui::FontId slot, const tabletopui::Face face) override { target.setFont(slot, faceId(face)); }
+  void bind(const freeink::ui::FontId slot, const tabletopui::Face face) override {
+    target.setFont(slot, faceId(face));
+  }
 };
 }  // namespace
 
@@ -148,6 +150,10 @@ bool PairPressureActivity::play(const freeink::ui::ActionId action, const int va
       return true;
     case ui::ActionLock:
       return pp::lock(g);
+    case ui::ActionPass:
+      return pp::passOn(g);
+    case ui::ActionKeepPlaying:
+      return pp::keepPlaying(g);
     case ui::ActionReady:
       return pp::takeOver(g);
     case ui::ActionNextRound:
@@ -188,7 +194,8 @@ void PairPressureActivity::loop() {
       goTo(ui::Screen::Game);
       return;
     case ui::ActionNew:
-      wanted = event.value == 1 ? pp::Mode::PassRoll : pp::Mode::Classic;
+      if (event.value < 0 || event.value >= pp::kModes) return;
+      wanted = static_cast<pp::Mode>(event.value);
       if (pp::live(table.game))
         goTo(ui::Screen::Confirm);
       else
@@ -210,6 +217,7 @@ void PairPressureActivity::loop() {
     case ui::ActionHands:
     case ui::ActionRules:
       if (screen != ui::Screen::Hands && screen != ui::Screen::Rules) before = screen;
+      rulesPage = event.value;
       goTo(event.action == ui::ActionHands ? ui::Screen::Hands : ui::Screen::Rules);
       return;
     default:
@@ -240,7 +248,7 @@ void PairPressureActivity::render(RenderLock&&) {
       ui::buildConfirm(surface, table, wanted);
       break;
     case ui::Screen::Rules:
-      ui::buildRules(surface);
+      ui::buildRules(surface, rulesPage);
       break;
     case ui::Screen::Hands:
       ui::buildHands(surface);
