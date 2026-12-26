@@ -242,12 +242,13 @@ inline void capsule(int x, int y, int bw, int bh, const char* label, int kind, i
   describe(x, y, bw, bh, report);
 }
 
-// A key on a grid: a rounded box, solid when `on`, with one line or two.
+// A key on a grid: a rounded box, solid when `on`, with one line or two, its
+// edge grey when it can do nothing.
 inline void key(int x, int y, int bw, int bh, const char* top, const char* bottom, int kind, int index, bool on,
-                const char* say) {
-  add_target(x, y, bw, bh, kind, index);
+                const char* say, bool enabled = true) {
+  if (enabled) add_target(x, y, bw, bh, kind, index);
   dsn_fill_round(x, y, bw, bh, on ? DSN_BLACK : DSN_WHITE, 10, DSN_CORNERS_ALL);
-  dsn_stroke(x, y, bw, bh, DSN_BLACK, 2, 10, DSN_CORNERS_ALL);
+  dsn_stroke(x, y, bw, bh, enabled ? DSN_BLACK : DSN_LIGHT_GRAY, 2, 10, DSN_CORNERS_ALL);
   const int inv = on ? DSN_TEXT_INVERTED : 0;
   if (bottom) {
     const int y0 = y + (bh - lh_small - lh_body) / 2;
@@ -258,9 +259,12 @@ inline void key(int x, int y, int bw, int bh, const char* top, const char* botto
     const int lh = font == DSN_FONT_BODY ? lh_body : lh_small;
     text(x + 2, y + (bh - lh) / 2, bw - 4, lh, top, font, DSN_ALIGN_CENTER, DSN_TEXT_BOLD | inv);
   }
-  ring_if_focused(10);
+  if (enabled) ring_if_focused(10);
   char report[96];
-  std::snprintf(report, sizeof report, "button\n%s%s", say, on ? "\nstate=selected" : "");
+  std::snprintf(report, sizeof report, "button\n%s%s", say,
+                !enabled ? "\nstate=disabled"
+                : on     ? "\nstate=selected"
+                         : "");
   describe(x, y, bw, bh, report);
 }
 

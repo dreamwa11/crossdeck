@@ -65,6 +65,7 @@ enum : fui::ActionId {
   ActionDiceMore = 57,
   ActionDieSize = 58,      // value = how much larger, or smaller
   ActionTrackAdjust = 56,  // value = tracker * 4 + (0 a box less, 1 more, 2 a tick less, 3 more)
+  ActionTrackLength = 59,  // value = tracker * 2 + (1 longer, 0 shorter)
   // Mythic's, 38 to 54.
   ActionMythicAsk = 38,        // value = the odds
   ActionMythicChaos = 39,      // value 1 up, 0 down

@@ -117,22 +117,25 @@ void hpStart(HitPoints& h, int which, int start);
 // Clocks and progress tracks: up to four, each named from a short list.
 //
 // A clock (Blades in the Dark) is a circle of 4, 6 or 8 slices; when the last
-// fills, its event happens. A track is ten boxes of four ticks. Ironsworn's (CC BY
+// fills, its event happens. A track is boxes of four ticks, ten unless its length
+// is changed. Ironsworn's (CC BY
 // 4.0) have a rank: each MARK adds what it gives (troublesome three boxes, epic
-// one tick), and a progress roll sets the filled boxes against two d10. A plain
+// one tick), and a progress roll sets the full boxes against two d10; that is a
+// rule about ten boxes, so a shorter track has no roll. A plain
 // one is no game's: a box a MARK, and no roll.
 constexpr int kTrackers = 4;
-constexpr int kTrackTicks = 40;
+constexpr int kTrackBoxes = 10;
 enum class TrackKind : uint8_t { Clock = 0, Track };
 enum class Rank : uint8_t { Troublesome = 0, Dangerous, Formidable, Extreme, Epic, Plain, Count };
 enum class Progress : uint8_t { None = 0, Miss, Weak, Strong };
 struct Tracker {
   TrackKind kind = TrackKind::Clock;
   uint8_t size = 4;                  // a clock's slices (4, 6, 8); a track's Rank
-  uint8_t filled = 0;                // slices, or ticks of 40
+  uint8_t filled = 0;                // slices, or ticks
   uint8_t name = 0;                  // into clockNames() or trackNames()
   Progress result = Progress::None;  // a track's last progress roll
   uint8_t dice[2] = {};
+  uint8_t length = kTrackBoxes;  // a track's boxes, 1 to 10
 };
 struct Trackers {
   Tracker item[kTrackers];
@@ -155,8 +158,20 @@ bool tickTracker(Trackers& t, int i, int dir);    // a slice or a MARK, either w
 bool adjustTrack(Trackers& t, int i, int ticks);  // a track by so many, whatever its rank
 void cycleSize(Trackers& t, int i);               // 4, 6, 8 slices; or the next rank
 void cycleName(Trackers& t, int i);
+// A track a box longer or shorter: round from ten to its shortest and back, which
+// is one box, or as many as have a tick in them.
+bool stretchTrack(Trackers& t, int i, int dir);
+bool canStretch(const Tracker& k);
 bool isFull(const Tracker& k);
+bool hasRoll(const Tracker& k);  // a rank and all ten boxes
+bool canRoll(const Tracker& k);  // and a full one: a roll with none always misses
 void progressRoll(Trackers& t, Rng& rng, int i);
+// What the trackers' own line in a save has no room for: lengths, and names newer
+// than it. A line of its own, only when there is something to say, that older
+// versions skip; oldName() is what they read. Bytes written, or -1.
+int oldName(const Tracker& k);
+int writeTrackExtras(const Trackers& t, char* out, int size);
+void readTrackExtras(const char* in, Trackers& t);
 
 struct Table {
   Rng rng;

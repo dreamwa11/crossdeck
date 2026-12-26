@@ -759,6 +759,9 @@ void TabletopActivity::loop() {
       tt::adjustTrack(table.trackers, event.value / 4, kBy[event.value % 4]);
       break;
     }
+    case ui::ActionTrackLength:
+      tt::stretchTrack(table.trackers, event.value / 2, event.value % 2 ? 1 : -1);
+      break;
     case ui::ActionTrackEdit:
       trackEditing = !trackEditing && table.trackers.n > 0;
       requestUpdate();

@@ -68,18 +68,16 @@ case $APP in
       "pages 5 $(printf 'c%.0s' $(seq 1 30))ppppcc"
     ) ;;
   clocks)
-    # Focus starts on the first clock's + Slice; before it come Edit and its
-    # - key, after it the plain track's - and Mark, then the three add keys. A
-    # vow, once added, has -, Mark and Roll before those.
+    # Every state but the first starts from four set up (PRELOAD): a vow of
+    # ten boxes, a quest of four, a journey not begun and a clock. Focus starts
+    # on the vow's Mark; Edit is three before it, Roll the one after.
+    PRELOAD_NAME=clocks.txt
+    PRELOAD=$'DSN-CLOCKS 1 7 4\n1 1 18 0 0 0 0\n1 5 6 4 0 0 0\n1 2 0 1 0 0 0\n0 6 2 1 0 0 0\nL 10 0 4 4 10 1 10 1\n'
     STATES=(
       "fresh 5 "
-      "filling 5 cc"
-      "full 5 cccc"
-      "marked 5 cnncc"
-      "vow 5 cnncnnncppppcc"
-      "rolled 5 cnncnnncppppccccnc"
-      "four 5 cnncnnncppppccnnc"
-      "editing 5 cnncnnncppppccppppppc"
+      "four 5 "
+      "rolled 5 nc"
+      "editing 5 pppc"
     ) ;;
   turns)
     # Every state but the first starts from a fight already set up (PRELOAD).

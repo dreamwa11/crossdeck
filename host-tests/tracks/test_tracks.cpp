@@ -64,9 +64,12 @@ void plain() {
   tt::addTracker(t, tt::TrackKind::Track);
   tt::addTracker(t, tt::TrackKind::Track, tt::Rank::Dangerous);
   CHECK(nameOf(t.item[0]) == "PROJECT" && nameOf(t.item[1]) == "TASK");
-  CHECK(nameOf(t.item[2]) == "VOW" && nameOf(t.item[3]) == "JOURNEY");
+  CHECK(nameOf(t.item[2]) == "PROMISE" && nameOf(t.item[3]) == "VOW");
   tt::progressRoll(t, rng, 0);
   CHECK(t.item[0].result == tt::Progress::None);
+  tt::progressRoll(t, rng, 3);
+  CHECK(t.item[3].result == tt::Progress::None);  // nothing full yet
+  t.item[3].filled = 4;
   tt::progressRoll(t, rng, 3);
   CHECK(t.item[3].result != tt::Progress::None);
   // Round the ranks: Plain drops the roll and keeps the progress.
@@ -110,6 +113,75 @@ void newSave() {
   CHECK(tt::isPlain(back.trackers.item[0]) && back.trackers.item[0].filled == 4);
   CHECK(nameOf(back.trackers.item[0]) == "PROJECT" && text(back) == text(t));
 }
+
+// Length: 1 to 10, round both ways, never shorter than what is in it.
+void length() {
+  tt::Trackers t;
+  tt::Rng rng;
+  rng.seed(5);
+  tt::addTracker(t, tt::TrackKind::Track, tt::Rank::Formidable);
+  tt::Tracker& k = t.item[0];
+  CHECK(k.length == 10 && tt::hasRoll(k) && !tt::canRoll(k) && tt::canStretch(k));
+  CHECK(tt::stretchTrack(t, 0, 1) && k.length == 1);
+  CHECK(tt::stretchTrack(t, 0, -1) && k.length == 10);
+  for (int i = 0; i < 4; ++i) CHECK(tt::stretchTrack(t, 0, 1));
+  CHECK(k.length == 4 && !tt::hasRoll(k));
+  // Marks stop at its own end, and there is no roll however full it is.
+  for (int i = 0; i < 6; ++i) tt::tickTracker(t, 0, 1);
+  CHECK(k.filled == 16 && tt::isFull(k) && !tt::adjustTrack(t, 0, 1));
+  tt::progressRoll(t, rng, 0);
+  CHECK(k.result == tt::Progress::None);
+  CHECK(tt::adjustTrack(t, 0, -1) && k.filled == 15);
+  CHECK(tt::stretchTrack(t, 0, -1) && k.length == 10 && k.filled == 15);
+  CHECK(tt::stretchTrack(t, 0, 1) && k.length == 4 && k.filled == 15);
+  // Back at ten it rolls; changing the length takes the result away.
+  tt::stretchTrack(t, 0, -1);
+  tt::progressRoll(t, rng, 0);
+  CHECK(k.result != tt::Progress::None);
+  CHECK(tt::stretchTrack(t, 0, -1) && k.length == 9 && k.result == tt::Progress::None);
+  k.length = 10;
+  k.filled = 37;
+  CHECK(!tt::canStretch(k) && !tt::stretchTrack(t, 0, -1) && !tt::stretchTrack(t, 0, 1) && k.length == 10);
+  tt::addTracker(t, tt::TrackKind::Clock);
+  CHECK(!tt::stretchTrack(t, 1, 1) && !tt::stretchTrack(t, 2, 1) && !tt::stretchTrack(t, -1, 1));
+}
+
+// Lengths and PROMISE are a line of their own. Without it, as an older version
+// reads the file, every track is there: ten boxes, and TASK for PROMISE.
+void lengthSave() {
+  static tt::Table t, back;
+  tt::start(t, 7);
+  tt::addTracker(t.trackers, tt::TrackKind::Clock);
+  tt::addTracker(t.trackers, tt::TrackKind::Track);
+  tt::addTracker(t.trackers, tt::TrackKind::Track, tt::Rank::Epic);
+  CHECK(text(t).find("\nL ") == std::string::npos);
+  t.trackers.item[1].length = 3;
+  t.trackers.item[1].filled = 11;
+  t.trackers.item[1].name = 10;
+  CHECK(nameOf(t.trackers.item[1]) == "PROMISE");
+  for (const bool dice : {false, true}) {
+    if (dice) t.dieSize = 30;  // and the dice's line after it
+    const std::string s = text(t);
+    tt::start(back, 8);
+    CHECK(tt::parse(s.c_str(), back) && text(back) == s);
+    CHECK(back.trackers.item[1].length == 3 && back.trackers.item[1].filled == 11);
+    CHECK(nameOf(back.trackers.item[1]) == "PROMISE" && back.trackers.item[2].length == 10);
+    CHECK(back.dieSize == t.dieSize);
+    const size_t at = s.find("\nL ");
+    CHECK(at != std::string::npos);
+    if (at == std::string::npos) return;
+    const size_t end = s.find('\n', at + 1);
+    std::string old = s.substr(0, at) + s.substr(end);
+    CHECK(tt::parse(old.c_str(), back) && back.trackers.n == 3 && back.trackers.item[1].length == 10);
+    CHECK(nameOf(back.trackers.item[1]) == "TASK" && back.trackers.item[1].filled == 11);
+    // A bad line changes nothing.
+    for (const char* bad :
+         {"\nL 10 0 2 10 10 0", "\nL 10 0 11 10 10 0", "\nL 10 0 3 11 10 0", "\nL 10 0 3", "\nL 10 0 3 10 0 0"}) {
+      old = s.substr(0, at) + bad + s.substr(end);
+      CHECK(tt::parse(old.c_str(), back) && back.trackers.n == 3 && back.trackers.item[1].length == 10);
+    }
+  }
+}
 }  // namespace
 
 int main() {
@@ -117,6 +189,8 @@ int main() {
   plain();
   olderSave();
   newSave();
+  length();
+  lengthSave();
   std::printf(failures ? "%d failed\n" : "tracks: ok\n", failures);
   return failures != 0;
 }

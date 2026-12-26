@@ -96,6 +96,16 @@ function grey() {
   }
   return greyPat;
 }
+// White on every other pixel: over black words, grey ones.
+let veilPat = null;
+function veil() {
+  if (!veilPat) {
+    const p = document.createElement('canvas'); p.width = p.height = 2;
+    const pc = p.getContext('2d'); pc.fillStyle = '#fff'; pc.fillRect(0, 0, 1, 1); pc.fillRect(1, 1, 1, 1);
+    veilPat = ctx.createPattern(p, 'repeat');
+  }
+  return veilPat;
+}
 function icon(name, x, y) { const im = img[name]; if (im) ctx.drawImage(im, Math.round(x), Math.round(y)); }
 function iconAt(name, cx, y) { const im = img[name]; if (im) ctx.drawImage(im, Math.round(cx - im.width / 2), Math.round(y)); }
 let hits = [];
@@ -145,26 +155,38 @@ function load() {
 // Hit points: one counter, two or three (you and up to two foes), each from its own start.
 // The first keeps its last eight changes.
 // Clocks and progress tracks: up to four. A clock is 4, 6 or 8 slices; a
-// track ten boxes of four ticks. Ironsworn's (CC BY 4.0) have a rank: each MARK
-// adds what it gives, and a progress roll sets the filled boxes against two
-// d10. A plain one is no game's: a box a MARK, and no roll.
+// track boxes of four ticks, ten unless its length is changed. Ironsworn's (CC BY
+// 4.0) have a rank: each MARK adds what it gives, and a progress roll sets the full
+// boxes against two d10; that is a rule about ten boxes, so a shorter track has no
+// roll. A plain one is no game's: a box a MARK, and no roll.
 const CLOCK_NAMES = ['DANGER', 'ALARM', 'PURSUIT', 'RITUAL', 'DEADLINE', 'RIVAL', 'STORM', 'PROJECT', 'SIEGE', 'PLAGUE', 'ESCAPE', 'SECRET'];
-const TRACK_NAMES = ['VOW', 'JOURNEY', 'FIGHT', 'BOND', 'QUEST', 'DISCOVERY', 'EXPEDITION', 'DEBT', 'PROJECT', 'TASK'];
+const TRACK_NAMES = ['VOW', 'JOURNEY', 'FIGHT', 'BOND', 'QUEST', 'DISCOVERY', 'EXPEDITION', 'DEBT', 'PROJECT', 'TASK', 'PROMISE'];
 const RANKS_IS = ['TROUBLESOME', 'DANGEROUS', 'FORMIDABLE', 'EXTREME', 'EPIC', 'PLAIN'], RANK_TICKS = [12, 8, 4, 2, 1, 4], PLAIN = 5;
 const isPlain = k => k.kind === 1 && k.size === PLAIN;
 // What one MARK adds, in words: 2 and BOXES, or 1 and TICK.
 const stepCount = r => RANK_TICKS[r] >= 4 ? RANK_TICKS[r] / 4 : RANK_TICKS[r];
 const stepUnit = r => (RANK_TICKS[r] >= 4 ? ['BOX', 'BOXES'] : ['TICK', 'TICKS'])[stepCount(r) === 1 ? 0 : 1];
 let trackEditing = false;
-const isFull = k => k.filled >= (k.kind === 0 ? k.size : 40);
+// Tracks saved before they had a length are ten boxes.
+const lengthOf = k => k.length || 10, roomIn = k => k.kind === 0 ? k.size : lengthOf(k) * 4;
+const isFull = k => k.filled >= roomIn(k);
+const hasRoll = k => k.kind === 1 && !isPlain(k) && lengthOf(k) === 10;  // a rank and all ten boxes
+const canRoll = k => hasRoll(k) && k.filled >= 4;                        // a roll with none full always misses
+// A box longer or shorter: round from ten to its shortest and back, which is one
+// box, or as many as have a tick in them.
+const shortest = k => Math.max(1, Math.ceil(k.filled / 4)), canStretch = k => shortest(k) < 10;
+function stretchTrack(k, by) {
+  const to = lengthOf(k) + by;
+  k.length = to > 10 ? shortest(k) : to < shortest(k) ? 10 : to; k.result = 0;
+}
 function addTracker(kind, rank = PLAIN) {
   const k = t.trackers;
   if (k.length >= 4) return;
   const names = kind === 0 ? CLOCK_NAMES : TRACK_NAMES;
   // A plain track looks from PROJECT on first, past Ironsworn's names.
-  const first = kind === 1 && rank === PLAIN ? names.length - 2 : 0, order = names.map((_, i) => (first + i) % names.length);
+  const first = kind === 1 && rank === PLAIN ? names.indexOf('PROJECT') : 0, order = names.map((_, i) => (first + i) % names.length);
   const name = order.find(i => !k.some(x => x.kind === kind && x.name === i));
-  k.push({ kind, size: kind === 0 ? 4 : rank, filled: 0, name: name || 0, result: 0, dice: [0, 0] });
+  k.push({ kind, size: kind === 0 ? 4 : rank, filled: 0, name: name || 0, result: 0, dice: [0, 0], length: 10 });
 }
 function tickTracker(i, dir) {
   const k = t.trackers[i];
@@ -172,7 +194,7 @@ function tickTracker(i, dir) {
 }
 // So many slices or ticks more, or less, within what there is room for.
 function moveTracker(k, by) {
-  const v = Math.max(0, Math.min(k.kind === 0 ? k.size : 40, k.filled + by));
+  const v = Math.max(0, Math.min(roomIn(k), k.filled + by));
   if (v !== k.filled) { k.filled = v; k.result = 0; }
 }
 function progressRoll(i) {
@@ -425,10 +447,10 @@ function clockFace(cx, cy, r, slices, filled) {
   }
   ctx.beginPath(); ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
 }
-// A track: ten boxes; one tick a stroke, two a cross, three a cross and a bar, four filled.
-function trackBoxes(x, y, w, h, ticks) {
+// A track: its boxes, the same size whatever its length; one tick a stroke, two a cross, three a cross and a bar, four filled.
+function trackBoxes(x, y, w, h, ticks, length) {
   const bw = (w - 9 * 4) / 10;
-  for (let b = 0; b < 10; ++b) {
+  for (let b = 0; b < length; ++b) {
     const bx = x + b * (bw + 4), k = ticks - b * 4;
     if (k >= 4) { fill(bx, y, bw, h, '#000', 4); continue; }
     stroke(bx, y, bw, h, '#000', 2, 4);
@@ -440,10 +462,18 @@ function trackBoxes(x, y, w, h, ticks) {
 }
 function trackerStatus(k) {
   if (k.kind === 0) return isFull(k) ? 'FULL: IT HAPPENS' : `${k.filled} OF ${k.size}`;
-  if (k.result) return `${['', 'MISS', 'WEAK HIT', 'STRONG HIT'][k.result]}: ${Math.floor(k.filled / 4)} vs ${k.dice[0]}, ${k.dice[1]}`;
+  if (k.result) return ['', 'MISS', 'WEAK HIT', 'STRONG HIT'][k.result];
   const b = Math.floor(k.filled / 4), n = k.filled % 4;
   return `${b} BOX${b === 1 ? '' : 'ES'}${n ? `, ${n} TICK${n === 1 ? '' : 'S'}` : ''}`;
 }
+// Under a track's name: what a roll set against what, or what it needs, or what a MARK adds.
+function trackerNote(k) {
+  const b = Math.floor(k.filled / 4);
+  if (k.result) return `${b} box${b === 1 ? '' : 'es'} vs ${k.dice[0]} and ${k.dice[1]}`;
+  if (hasRoll(k) && !canRoll(k)) return 'ROLL needs a full box';
+  return `${RANKS_IS[k.size]}: ${stepCount(k.size)} ${stepUnit(k.size)} A MARK`;
+}
+function chipOff(x, y, w, h, label) { fill(x, y, w, h, '#fff', 10); stroke(x, y, w, h, grey(), 2, 10); say(x, y, w, h, label, 'button'); fill(x + 4, y + 4, w - 8, h - 8, veil()); }
 // Up to four, a band each: the picture, the name and state, then the moves
 // (or, editing, the name, size and remove).
 function drawClocks() {
@@ -459,17 +489,20 @@ function drawClocks() {
     if (clock || !trackEditing) say(left, by + (clock ? 8 : 5), rw, 34, name, 'ui', 'left');
     if (clock) { clockFace(bx + 14 + 62, by + BAND / 2, 62, c.size, c.filled); say(left, by + 42, rw, 28, status, 'button', 'left'); }
     else if (trackEditing) {
-      // By a box or a tick, whatever the rank. A plain track has no use for
-      // ticks, unless it came by some under another rank.
-      const moves = [['- BOX', -4], ['+ BOX', 4], ['- TICK', -1], ['+ TICK', 1]].slice(0, isPlain(c) && c.filled % 4 === 0 ? 2 : 4);
-      const kw = Math.floor((bw - 28 - (moves.length - 1) * 8) / moves.length);
-      moves.forEach(([label, ticks], n) => chip(bx + 14 + n * (kw + 8), by + 8, kw, 42, label, false, act(() => moveTracker(c, ticks))));
-      trackBoxes(bx + 14, by + 57, bw - 28, 28, c.filled);
+      // By a box, whatever the rank, and the length.
+      const x = bx + 14, y = by + 8, end = bx + bw - 14, step = canStretch(c) ? (sx, label, d) => chip(sx, y, 44, 42, label, false, act(() => stretchTrack(c, d))) : (sx, label) => chipOff(sx, y, 44, 42, label);
+      chip(x, y, 82, 42, '- BOX', false, act(() => moveTracker(c, -4)));
+      chip(x + 90, y, 82, 42, '+ BOX', false, act(() => moveTracker(c, 4)));
+      step(x + 180, '-', -1); step(end - 44, '+', 1);
+      say(x + 224, y, end - 44 - x - 224, 42, `LENGTH ${lengthOf(c)}`, 'button');
+      trackBoxes(bx + 14, by + 57, bw - 28, 28, c.filled, lengthOf(c));
     } else {
       const room = bw - 28 - widthOf(name, 'ui') - 12;
       say(bx + bw - 14 - room, by + 5, room, 34, status, fitFace(status, room, ['button', 'tile']), 'right');
-      say(left, by + 38, rw, 20, `${RANKS_IS[c.size]}: ${stepCount(c.size)} ${stepUnit(c.size)} A MARK`, 'tile', 'left');
-      trackBoxes(bx + 14, by + 61, bw - 28, 26, c.filled);
+      say(left, by + 38, rw, 20, trackerNote(c), 'tile', c.result ? 'right' : 'left');
+      // A shorter track with a rank says where its ROLL went.
+      if (!isPlain(c) && !hasRoll(c)) say(left, by + 38, rw, 20, 'no ROLL under 10', 'tile', 'right');
+      trackBoxes(bx + 14, by + 61, bw - 28, 26, c.filled, lengthOf(c));
     }
     const ry = by + BAND - 58, rx = clock ? left : bx + 14, rwid = clock ? rw : bw - 28;
     if (trackEditing) {
@@ -480,13 +513,17 @@ function drawClocks() {
            act(() => { if (clock) { c.size = c.size === 4 ? 6 : c.size === 6 ? 8 : 4; c.filled = Math.min(c.filled, c.size); } else { c.size = (c.size + 1) % RANKS_IS.length; if (isPlain(c)) c.result = 0; } }));
       chip(rx + rwid - 52, ry, 52, 46, 'X', true, act(() => { k.splice(i, 1); if (!k.length) trackEditing = false; }));
     } else {
-      chip(rx, ry, 64, 46, clock ? '-' : `-${stepCount(c.size)}`, false, act(() => tickTracker(i, -1)));
-      if (clock) chip(rx + 72, ry, rwid - 72, 46, isFull(c) ? 'FULL' : '+ SLICE', true, act(() => tickTracker(i, 1)));
-      else if (isPlain(c)) chip(rx + 72, ry, rwid - 72, 46, `MARK +${stepCount(c.size)}`, true, act(() => tickTracker(i, 1)));
-      else {
-        const half = Math.floor((rwid - 64 - 16) / 2);
-        chip(rx + 72, ry, half, 46, `MARK +${stepCount(c.size)}`, true, act(() => tickTracker(i, 1)));
-        chip(rx + rwid - half, ry, half, 46, 'ROLL', false, act(() => progressRoll(i)));
+      if (clock) {
+        chip(rx, ry, 64, 46, '-', false, act(() => tickTracker(i, -1)));
+        chip(rx + 72, ry, rwid - 72, 46, isFull(c) ? 'FULL' : '+ SLICE', true, act(() => tickTracker(i, 1)));
+      } else {
+        // A tick either way, MARK and, with a rank and all ten boxes, ROLL.
+        chip(rx, ry, 90, 46, '- TICK', false, act(() => moveTracker(c, -1)));
+        chip(rx + 98, ry, 90, 46, '+ TICK', false, act(() => moveTracker(c, 1)));
+        const roll = rx + rwid - 90, end = hasRoll(c) ? roll - 8 : rx + rwid;
+        chip(rx + 196, ry, end - rx - 196, 46, `MARK +${stepCount(c.size)}`, true, act(() => tickTracker(i, 1)));
+        if (canRoll(c)) chip(roll, ry, 90, 46, 'ROLL', false, act(() => progressRoll(i)));
+        else if (hasRoll(c)) chipOff(roll, ry, 90, 46, 'ROLL');
       }
     }
   });

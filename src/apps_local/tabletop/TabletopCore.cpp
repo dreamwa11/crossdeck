@@ -453,8 +453,8 @@ const char* const* clockNames(int& n) {
 }
 
 const char* const* trackNames(int& n) {
-  static const char* const kNames[] = {"VOW",       "JOURNEY",    "FIGHT", "BOND",    "QUEST",
-                                       "DISCOVERY", "EXPEDITION", "DEBT",  "PROJECT", "TASK"};
+  static const char* const kNames[] = {"VOW",        "JOURNEY", "FIGHT",   "BOND", "QUEST",  "DISCOVERY",
+                                       "EXPEDITION", "DEBT",    "PROJECT", "TASK", "PROMISE"};
   n = static_cast<int>(sizeof(kNames) / sizeof(kNames[0]));
   return kNames;
 }
@@ -503,6 +503,13 @@ const char* stepUnit(const Rank rank) {
   return ticks == 1 ? "TICK" : "TICKS";
 }
 
+namespace {
+constexpr int kFirstPlainName = 8;    // PROJECT
+constexpr int kFirstTrackNames = 10;  // as many as every version knows
+int roomIn(const Tracker& k) { return k.kind == TrackKind::Clock ? k.size : k.length * 4; }
+int shortest(const Tracker& k) { return k.filled ? (k.filled + 3) / 4 : 1; }
+}  // namespace
+
 bool addTracker(Trackers& t, const TrackKind kind, const Rank rank) {
   if (t.n >= kTrackers) return false;
   Tracker k;
@@ -512,7 +519,7 @@ bool addTracker(Trackers& t, const TrackKind kind, const Rank rank) {
   // PROJECT on first, past Ironsworn's.
   int names = 0;
   kind == TrackKind::Clock ? clockNames(names) : trackNames(names);
-  const int first = isPlain(k) ? names - 2 : 0;
+  const int first = isPlain(k) ? kFirstPlainName : 0;
   for (int at = 0; at < names; ++at) {
     const int c = (first + at) % names;
     bool used = false;
@@ -533,12 +540,25 @@ bool removeTracker(Trackers& t, const int i) {
   return true;
 }
 
-bool isFull(const Tracker& k) { return k.filled >= (k.kind == TrackKind::Clock ? k.size : kTrackTicks); }
+bool isFull(const Tracker& k) { return k.filled >= roomIn(k); }
+bool hasRoll(const Tracker& k) { return k.kind == TrackKind::Track && !isPlain(k) && k.length == kTrackBoxes; }
+bool canRoll(const Tracker& k) { return hasRoll(k) && k.filled >= 4; }
+bool canStretch(const Tracker& k) { return k.kind == TrackKind::Track && shortest(k) < kTrackBoxes; }
+
+bool stretchTrack(Trackers& t, const int i, const int dir) {
+  if (i < 0 || i >= t.n || dir == 0 || !canStretch(t.item[i])) return false;
+  Tracker& k = t.item[i];
+  const int least = shortest(k);
+  const int to = k.length + (dir > 0 ? 1 : -1);
+  k.length = static_cast<uint8_t>(to > kTrackBoxes ? least : to < least ? kTrackBoxes : to);
+  k.result = Progress::None;
+  return true;
+}
 
 namespace {
 // So many slices or ticks more, or less, within what there is room for.
 bool move(Tracker& k, const int by) {
-  const int max = k.kind == TrackKind::Clock ? k.size : kTrackTicks;
+  const int max = roomIn(k);
   int v = k.filled + by;
   v = v < 0 ? 0 : v > max ? max : v;
   if (v == k.filled) return false;
@@ -579,9 +599,9 @@ void cycleName(Trackers& t, const int i) {
   t.item[i].name = static_cast<uint8_t>((t.item[i].name + 1) % n);
 }
 
-// Ironsworn's progress move: the filled boxes against two challenge dice.
+// Ironsworn's progress move: the full boxes against two challenge dice.
 void progressRoll(Trackers& t, Rng& rng, const int i) {
-  if (i < 0 || i >= t.n || t.item[i].kind != TrackKind::Track || isPlain(t.item[i])) return;
+  if (i < 0 || i >= t.n || !canRoll(t.item[i])) return;
   Tracker& k = t.item[i];
   k.dice[0] = static_cast<uint8_t>(rng.below(10) + 1);
   k.dice[1] = static_cast<uint8_t>(rng.below(10) + 1);
@@ -664,7 +684,7 @@ int serialize(const Table& t, char* out, const int size) {
   for (int i = 0; i < k.n; ++i) {
     const Tracker& c = k.item[i];
     n = std::snprintf(out + used, size - used, " %d %d %d %d %d %d %d", static_cast<int>(c.kind), c.size, c.filled,
-                      c.name, static_cast<int>(c.result), c.dice[0], c.dice[1]);
+                      oldName(c), static_cast<int>(c.result), c.dice[0], c.dice[1]);
     if (n < 0 || n >= size - used) return -1;
     used += n;
   }
@@ -683,6 +703,10 @@ int serialize(const Table& t, char* out, const int size) {
   }
   n = std::snprintf(out + used, size - used, "\n");
   if (n < 0 || n >= size - used) return -1;
+  used += n;
+  // What the trackers' line had no room for, if anything.
+  n = writeTrackExtras(t.trackers, out + used, size - used);
+  if (n < 0) return -1;
   used += n;
   // Last, and only when the row's dice are not all there is to say: every die,
   // and More dice's size.
@@ -764,7 +788,7 @@ void parseTrackers(const char*& p, Trackers& out) {
     c.kind = static_cast<TrackKind>(v[0]);
     const bool clock = c.kind == TrackKind::Clock;
     if (clock ? (v[1] != 4 && v[1] != 6 && v[1] != 8) : (v[1] < 0 || v[1] >= static_cast<long>(Rank::Count))) return;
-    if (v[2] < 0 || v[2] > (clock ? v[1] : kTrackTicks)) return;
+    if (v[2] < 0 || v[2] > (clock ? v[1] : kTrackBoxes * 4)) return;
     if (v[3] < 0 || v[3] >= (clock ? clocks : tracks) || v[4] < 0 || v[4] > 3) return;
     if (v[5] < 0 || v[5] > 10 || v[6] < 0 || v[6] > 10) return;
     c.size = static_cast<uint8_t>(v[1]);
@@ -811,6 +835,41 @@ void parseHp(const char*& p, HitPoints& out) {
     h.change[i] = static_cast<int16_t>(c);
   }
   out = h;
+}
+
+int oldName(const Tracker& k) {
+  return k.kind == TrackKind::Track && k.name >= kFirstTrackNames ? kFirstTrackNames - 1 : k.name;
+}
+
+int writeTrackExtras(const Trackers& t, char* out, const int size) {
+  bool any = false;
+  for (int i = 0; i < t.n; ++i) any = any || t.item[i].length != kTrackBoxes || oldName(t.item[i]) != t.item[i].name;
+  if (!any) return 0;
+  int used = std::snprintf(out, size, "L");
+  for (int i = 0; i < t.n && used < size; ++i)
+    used += std::snprintf(out + used, size - used, " %d %d", t.item[i].length, t.item[i].name);
+  if (used < size) used += std::snprintf(out + used, size - used, "\n");
+  return used < size ? used : -1;
+}
+
+void readTrackExtras(const char* in, Trackers& t) {
+  const char* p = std::strchr(in, '\n');
+  while (p && std::strncmp(p, "\nL ", 3) != 0) p = std::strchr(p + 1, '\n');
+  if (!p) return;
+  p += 3;
+  int names = 0;
+  trackNames(names);
+  Trackers to = t;
+  for (int i = 0; i < t.n; ++i) {
+    Tracker& k = to.item[i];
+    long length, name;
+    if (!num(p, length) || !num(p, name)) return;
+    if (k.kind == TrackKind::Clock) continue;
+    if (length < 1 || length > kTrackBoxes || k.filled > length * 4 || name < 0 || name >= names) return;
+    k.length = static_cast<uint8_t>(length);
+    k.name = static_cast<uint8_t>(name);
+  }
+  t = to;
 }
 
 bool parse(const char* in, Table& out) {
@@ -870,6 +929,7 @@ bool parse(const char* in, Table& out) {
   if (hasOracle) parseHp(p, t.hp);
   if (hasOracle) parseTrackers(p, t.trackers);
   if (hasOracle) parseNames(p, t.hp);
+  if (hasOracle) readTrackExtras(p, t.trackers);
   if (hasOracle) parseDice(p, t);
   out = t;
   return true;
