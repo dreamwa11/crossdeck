@@ -20,8 +20,8 @@ enum : fui::ActionId {
   ActionName = 5,     // value = player
   ActionComputer = 6,
   ActionHands = 7,
-  ActionRules = 8,  // value = page
-  ActionDie = 9,    // value = which
+  ActionRules = 8,
+  ActionDie = 9,  // value = which
   ActionRoll = 10,
   ActionReroll = 11,
   ActionScore = 12,
@@ -40,8 +40,7 @@ void useFonts(tabletopui::FontBinder* binder);
 
 void buildMenu(toybox::Screen& screen, const pairpressure::Table& table);
 void buildConfirm(toybox::Screen& screen, const pairpressure::Table& table, pairpressure::Mode mode);
-// Two pages: Classic and Pass Roll, then Mixed.
-void buildRules(toybox::Screen& screen, int page);
+void buildRules(toybox::Screen& screen);
 void buildHands(toybox::Screen& screen);
 void buildGame(toybox::Screen& screen, const pairpressure::Table& table);
 

@@ -126,7 +126,7 @@ The device's own fonts have Latin and Cyrillic letters but no Greek.
 
 | | |
 | --- | --- |
-| **Pair Pressure** | A dice game made up for this project by Dreamwall. Six dice, first to 30, on one device you pass across the table. In Classic you keep, reroll and score your best hand; in Pass Roll one of you locks a hand and the other gets one reroll to beat it; in Mixed you choose each turn whether to score a hand or pass it on. The computer can play too. |
+| **Pair Pressure** | A dice game made up for this project by Dreamwall. Six dice, first to 30, on one device you pass across the table. In Classic you keep, reroll and score your best hand; in Pass Roll you can also lock a hand and pass it on, and the other player gets one reroll to beat it. The computer can play too. |
 
 CrossPlay's other games stay on too (Hearts, D&Diagrams, Jaipur, Sea Salt,
 Murdle, Yahtzee, Knucklebones and Underhand), along with its apps: Instapaper,

@@ -35,11 +35,10 @@ canvas { display: block; image-rendering: pixelated; background: #fff; border-ra
 /* ---------------- the rules: src/apps_local/pairpressure/PairPressureCore.cpp ----------------
    Pair Pressure, a dice game for two by Dreamwall. Six dice, first to
    30. In Classic you roll, keep and reroll up to twice, and score the hand you
-   end with. In Pass Roll one player rolls once and locks a hand, and the other
-   rerolls the rest once to beat it: they score their hand if it is a stronger
-   type, and if not the first scores double. Mixed is Classic where a turn can
-   also end by passing a hand on. */
-const TARGET = 30, ALL = 63, CLASSIC = 0, PASS_ROLL = 1, MIXED = 2, NOBODY = 2;
+   end with. In Pass Roll a turn can also end by locking a hand and passing it
+   on: the other player rerolls the rest once to beat it, for the locked hand's
+   points, and if they cannot it scores double. */
+const TARGET = 30, ALL = 63, CLASSIC = 0, PASS_ROLL = 1, NOBODY = 2;
 // Weakest first: name, points, odds on one roll of all six.
 const HANDS = [['', 0, ''], ['ONE PAIR', 1, '23%'], ['TWO PAIRS', 2, '35%'], ['THREE OF A KIND', 3, '15%'], ['FULL HOUSE', 4, '15%'], ['THREE PAIRS', 5, '4%'],
   ['FOUR OF A KIND', 6, '5%'], ['TWO TRIPLES', 7, '0.6%'], ['STRAIGHT 1-6', 8, '1.5%'], ['FIVE OF A KIND', 10, '0.4%'], ['SIX OF A KIND', 15, '0.01%']];
@@ -83,7 +82,7 @@ function exact(die, mask) {
 }
 const freshGame = () => ({ mode: CLASSIC, stage: ST.None, cpu: false, first: 0, turn: 0, roller: 0, rerolls: 0, score: [0, 0], die: [1, 1, 1, 1, 1, 1], kept: 0, locked: 0, target: NONE,
   round: 1, scorer: NOBODY, scored: NONE, gained: 0, endHand: NONE });
-const freshTable = () => ({ game: freshGame(), name: ['Player 1', 'Player 2'], cpu: false, nextFirst: 0, rng: 1 });
+const freshTable = () => ({ modes: 2, game: freshGame(), name: ['Player 1', 'Player 2'], cpu: false, nextFirst: 0, rng: 1 });
 function next(t) {
   let s = t.rng || 0x9E3779B9;
   s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
@@ -98,24 +97,24 @@ function startGame(t, mode) {
 }
 const live = g => g.stage !== ST.None && g.stage !== ST.Over;
 function give(g, who, hand, gained) { g.scorer = who; g.scored = hand; g.gained = gained; g.score[who] += gained; }
-// Classic and Mixed: whether these scores end the game after a turn of `who`.
+// Whether these scores end the game after a turn of `who`.
 // The second player always has as many turns as the first, unless they are there
 // and ahead without it.
 const decided = (g, who, first = g.score[g.first], second = g.score[1 - g.first]) =>
   who === g.first ? second >= TARGET && second > first : (first >= TARGET || second >= TARGET) && first !== second;
-// What beating the locked hand scores: in Mixed, that hand's own points.
-const prize = (g, h) => points(g.mode === MIXED ? g.target : h);
+// What beating the locked hand scores: that hand's own points.
+const prize = g => points(g.target);
 function settle(g) {
   g.endHand = best(g.die);
-  if (g.endHand > g.target) give(g, 1 - g.roller, g.endHand, prize(g, g.endHand)); else give(g, g.roller, g.target, 2 * points(g.target));
-  g.stage = (g.mode === MIXED ? decided(g, g.roller) : g.score[g.scorer] >= TARGET) ? ST.Over : ST.Result;
+  if (g.endHand > g.target) give(g, 1 - g.roller, g.endHand, prize(g)); else give(g, g.roller, g.target, 2 * points(g.target));
+  g.stage = decided(g, g.roller) ? ST.Over : ST.Result;
 }
 function roll(t) {
   const g = t.game;
   if (g.stage !== ST.Ready) return false;
   throwDice(t, ALL);
   g.kept = g.locked = 0; g.target = NONE;
-  if (g.mode !== PASS_ROLL) { g.rerolls = 2; g.stage = ST.Play; } else { g.roller = g.turn; g.rerolls = 0; g.stage = ST.Lock; }
+  g.rerolls = 2; g.stage = ST.Play;
   return true;
 }
 function toggle(g, i) {
@@ -147,29 +146,25 @@ function finish(g) {
 function pickBest(g) { if (g.stage === ST.Lock) g.kept = bestDice(g.die); }
 function lock(g) {
   const h = g.stage === ST.Lock ? exact(g.die, g.kept) : NONE;
-  if (h === NONE || (g.mode === MIXED && g.kept === ALL)) return false;
-  g.target = h; g.locked = g.kept; g.turn = 1 - g.roller; g.rerolls = 1;
-  // Every die locked: there is nothing to try it with.
-  if (g.locked === ALL) { g.rerolls = 0; settle(g); } else g.stage = ST.Pass;
+  if (h === NONE || g.kept === ALL) return false;
+  g.target = h; g.locked = g.kept; g.turn = 1 - g.roller; g.rerolls = 1; g.stage = ST.Pass;
   return true;
 }
-// Mixed: a hand of all six dice cannot be passed, as nothing is left to try it with.
-const canPass = g => g.mode === MIXED && g.stage === ST.Play && bestDice(g.die) !== ALL;
+// Pass Roll: a hand of all six dice cannot be passed, as nothing is left to try it with.
+const canPass = g => g.mode === PASS_ROLL && g.stage === ST.Play && bestDice(g.die) !== ALL;
 function passOn(g) { if (!canPass(g)) return false; g.roller = g.turn; g.stage = ST.Lock; return true; }
-function keepPlaying(g) { if (g.mode !== MIXED || g.stage !== ST.Lock) return false; g.stage = ST.Play; return true; }
+function keepPlaying(g) { if (g.stage !== ST.Lock) return false; g.stage = ST.Play; return true; }
 function takeOver(g) { if (g.stage !== ST.Pass) return false; g.stage = ST.Beat; return true; }
 function nextRound(t) {
   const g = t.game;
   if (g.stage !== ST.Result) return false;
   g.turn = 1 - g.roller; g.stage = ST.Ready;
-  if (g.mode === PASS_ROLL || g.roller !== g.first) ++g.round;
-  // Mixed's computer has some thinking to do after its roll: that is a step.
-  if (g.mode === MIXED && cpuToMove(g)) return true;
-  roll(t);
-  if (cpuToMove(g)) pickBest(g);
+  if (g.roller !== g.first) ++g.round;
+  // The computer has some thinking to do after its roll: that is a step.
+  if (!cpuToMove(g)) roll(t);
   return true;
 }
-const lastTurn = g => g.mode !== PASS_ROLL && (g.stage === ST.Ready || g.stage === ST.Play || g.stage === ST.Lock) && g.turn !== g.first && g.score[g.first] >= TARGET;
+const lastTurn = g => (g.stage === ST.Ready || g.stage === ST.Play || g.stage === ST.Lock) && g.turn !== g.first && g.score[g.first] >= TARGET;
 const winner = g => g.score[1] > g.score[0] ? 1 : 0;
 
 // The computer: what to keep for the best result on average, over every way the
@@ -200,15 +195,13 @@ const passWorth = (g, h) => (1296 - BEATEN[h]) * outcome(g, g.turn, g.turn, 2 * 
 function payoff(g, die) {
   const h = best(die);
   if (g.stage === ST.Beat) {
-    const won = prize(g, h), lost = 2 * points(g.target), beats = h > g.target;
-    if (g.mode === MIXED) return outcome(g, g.roller, g.turn, beats ? won : 0, beats ? 0 : lost) * SCALE;
-    if (beats) return (won + (g.score[g.turn] + won >= TARGET ? 100 : 0)) * SCALE;
-    return (-lost - (g.score[g.roller] + lost >= TARGET ? 100 : 0)) * SCALE;
+    const beats = h > g.target;
+    return outcome(g, g.roller, g.turn, beats ? prize(g) : 0, beats ? 0 : 2 * points(g.target)) * SCALE;
   }
   const score = outcome(g, g.turn, g.turn, points(h), 0) * SCALE;
-  return g.mode !== MIXED || bestDice(die) === ALL ? score : Math.max(score, passWorth(g, h) * (SCALE / 1296));
+  return g.mode !== PASS_ROLL || bestDice(die) === ALL ? score : Math.max(score, passWorth(g, h) * (SCALE / 1296));
 }
-// Mixed, stopping here: pass it on rather than score.
+// Stopping here: pass it on rather than score.
 const cpuPasses = g => canPass(g) && passWorth(g, best(g.die)) > 1296 * outcome(g, g.turn, g.turn, points(best(g.die)), 0);
 function average(worth) {
   for (let empty = 1; empty <= 6; ++empty) for (const s of SETS[empty]) {
@@ -249,7 +242,7 @@ function cpuStep(t) {
   const g = t.game;
   if (!cpuToMove(g)) return false;
   const think = () => { if (g.rerolls) g.kept = plan(g); };
-  if (g.stage === ST.Ready) { roll(t); if (g.stage === ST.Lock) pickBest(g); else think(); return true; }
+  if (g.stage === ST.Ready) { roll(t); think(); return true; }
   if (g.stage === ST.Lock) { pickBest(g); return lock(g); }
   if (g.stage === ST.Pass) { takeOver(g); think(); return true; }
   if (!canReroll(g) && cpuPasses(g)) { passOn(g); pickBest(g); return true; }
@@ -310,14 +303,22 @@ function fit() {
 
 /* ---------------- the screens: PairPressureScreens.cpp ---------------- */
 const M = 16, BUTTONS_Y = 732, PILL_H = 52, SAVE = 'crossdeck-pairpressure';
-let t = freshTable(), screen = 'menu', before = 'menu', wanted = CLASSIC, rulesPage = 0, hits = [];
+let t = freshTable(), screen = 'menu', before = 'menu', wanted = CLASSIC, hits = [];
 const hit = (x, y, w, h, fn) => hits.push({ x, y, w, h, fn });
 function persist() { try { localStorage.setItem(SAVE, JSON.stringify(t)); } catch (e) {} }
+// Saves from when there were three modes, and Pass Roll was a game of nothing but
+// passing: Mixed is Pass Roll now, and the old one goes on as it from its next roll.
+function threeModes(g) {
+  if (g.mode === 1 && live(g)) { g.turn = g.stage === ST.Result ? 1 - g.roller : g.roller; g.stage = ST.Ready; g.kept = g.locked = g.rerolls = 0; g.target = NONE; g.scorer = NOBODY; }
+  if (g.mode === 2) g.mode = PASS_ROLL;
+}
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE)), g = s && s.game;
-    if (g && Array.isArray(g.die) && g.die.length === 6 && g.die.every(f => f >= 1 && f <= 6) && Array.isArray(g.score) && Array.isArray(s.name))
-      t = { ...freshTable(), ...s, game: { ...freshGame(), ...g } };
+    if (g && Array.isArray(g.die) && g.die.length === 6 && g.die.every(f => f >= 1 && f <= 6) && Array.isArray(g.score) && Array.isArray(s.name)) {
+      if (s.modes !== 2) threeModes(g);
+      t = { ...freshTable(), ...s, modes: 2, game: { ...freshGame(), ...g } };
+    }
   } catch (e) {}
   // A saved number would roll the same dice again; stirred, it cannot.
   t.rng = (t.rng ^ crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0;
@@ -326,7 +327,7 @@ const go = s => { screen = s; render(); };
 const act = fn => () => { fn(); persist(); render(); };
 const begin = mode => { startGame(t, mode); persist(); go('game'); };
 const askNew = mode => () => { wanted = mode; if (live(t.game)) go('confirm'); else begin(mode); };
-const openPage = (s, page = 0) => () => { rulesPage = page; if (screen !== 'hands' && screen !== 'rules') before = screen; go(s); };
+const openPage = s => () => { if (screen !== 'hands' && screen !== 'rules') before = screen; go(s); };
 const goBack = () => { if (screen === 'menu') location.href = '../'; else go(screen === 'hands' || screen === 'rules' ? before : 'menu'); };
 
 const put = (x, y, w, h, text, faces, align = 'center', white = false) => say(x, y, w, h, text, fitFace(text, w, faces), align, white);
@@ -420,21 +421,21 @@ function drawDice() {
     if (chosen !== NONE) handPanel(handName(chosen), `Scores ${2 * points(chosen)} if it is not beaten`, points(chosen));
     else handPanel(g.kept ? 'NOT A HAND' : 'NO DICE CHOSEN', g.kept ? 'Only the dice that make the hand' : 'BEST picks your best hand for you', 0);
     line(612, 30, g.kept === ALL && chosen !== NONE ? 'All six: there is nothing to beat it with' : `${nameOf(t, 1 - g.turn)} gets 1 reroll to beat it`, 'button', 'tile');
-    if (cpu) bar(HANDS_KEY, NEXT_KEY); else bar(['BEST', act(() => pickBest(g))], ['LOCK', act(() => lock(g)), chosen !== NONE && !(g.mode === MIXED && g.kept === ALL)]);
-    if (g.mode === MIXED && !cpu) wideKey('KEEP PLAYING', act(() => keepPlaying(g)));
+    if (cpu) bar(HANDS_KEY, NEXT_KEY); else bar(['BEST', act(() => pickBest(g))], ['LOCK', act(() => lock(g)), chosen !== NONE && g.kept !== ALL]);
+    if (!cpu) wideKey('KEEP PLAYING', act(() => keepPlaying(g)));
     return;
   }
-  // Mixed pays for the hand that was locked: show that, once it is beaten.
-  if (g.mode === MIXED && g.stage === ST.Beat && hand > g.target) handPanel(handName(hand), `Beats ${handName(g.target)}, for its ${prize(g, hand)} points`, prize(g, hand));
-  else handPanel(handName(hand), g.stage === ST.Beat ? `${hand > g.target ? 'Beats' : again ? 'Not yet better than' : 'Does not beat'} ${handName(g.target)}` : spell(g.die, hand), g.mode === MIXED && g.stage === ST.Beat ? 0 : points(hand));
+  // What beats a locked hand scores that hand's points: show those, once it does.
+  if (g.stage === ST.Beat && hand > g.target) handPanel(handName(hand), `Beats ${handName(g.target)}, for its ${prize(g)} points`, prize(g));
+  else handPanel(handName(hand), g.stage === ST.Beat ? `${hand > g.target ? 'Beats' : again ? 'Not yet better than' : 'Does not beat'} ${handName(g.target)}` : spell(g.die, hand), g.stage === ST.Beat ? 0 : points(hand));
   line(612, 30, `${lastTurn(g) ? 'Last turn.  ' : ''}${g.rerolls === 0 ? 'No rerolls left' : g.rerolls === 1 ? '1 reroll left' : '2 rerolls left'}`, 'button', 'tile');
-  const counts = g.stage === ST.Play || hand > g.target, score = `SCORE ${!counts ? 0 : g.stage === ST.Beat ? prize(g, hand) : points(hand)}`, end = act(() => finish(g));
+  const counts = g.stage === ST.Play || hand > g.target, score = `SCORE ${!counts ? 0 : g.stage === ST.Beat ? prize(g) : points(hand)}`, end = act(() => finish(g));
   if (cpu) bar(HANDS_KEY, NEXT_KEY);
   else if (g.rerolls > 0) bar([score, end, canScore(g)], [`REROLL ${rerollCount(g)}`, act(() => reroll(t)), again]);
   else bar(HANDS_KEY, [counts ? score : 'DONE', end]);
-  if (g.mode === MIXED && g.stage === ST.Play && !cpu) wideKey('PASS IT ON', act(() => passOn(g)), canPass(g));
+  if (g.mode === PASS_ROLL && g.stage === ST.Play && !cpu) wideKey('PASS IT ON', act(() => passOn(g)), canPass(g));
 }
-// Mixed's own key, over the row at the bottom.
+// Pass Roll's own key, over the row at the bottom.
 const wideKey = (label, fn, on = true) => key(M, 660, W - 2 * M, 54, label, fn, false, on);
 // Whose the device is now.
 function handOver(g, cpu) {
@@ -445,7 +446,7 @@ function drawReady() {
   const g = t.game, cpu = cpuToMove(g);
   if (g.scorer === NOBODY) {
     line(260, 60, `${nameOf(t, g.turn)} starts`, 'display', 'ui', 'button'); line(330, 34, 'First to 30 wins', 'ui');
-    line(376, 30, ['Roll, then keep and reroll twice', 'Roll once, then lock a hand', 'Score a hand, or pass it on'][g.mode], 'button');
+    line(376, 30, ['Roll, then keep and reroll twice', 'Score a hand, or pass it on'][g.mode], 'button');
   } else {
     handOver(g, cpu);
     diceRow(g.die, ALL, bestDice(g.die), 330, 60);
@@ -459,20 +460,19 @@ function drawPass() {
   handOver(g, cpu);
   diceRow(g.die, g.locked, g.locked, 320, 84);
   line(424, 40, `${who} locked ${handName(g.target)}`, 'ui', 'button', 'tile');
-  const own = g.mode === MIXED ? String(prize(g, g.target)) : cpu ? 'its own hand' : 'your hand';
-  line(480, 28, `${cpu ? 'If it wins, it scores' : 'Beat it and you score'} ${own}.`, 'button');
+  line(480, 28, `${cpu ? 'If it wins, it scores' : 'Beat it and you score'} ${prize(g)}.`, 'button');
   line(510, 28, `If not, ${who} scores ${2 * points(g.target)}.`, 'button', 'tile');
   line(562, 26, rest === 1 ? '1 reroll, for the last die.' : `1 reroll, for the other ${rest} dice.`, 'button');
   bar(HANDS_KEY, cpu ? NEXT_KEY : ['READY', act(() => takeOver(g))]);
 }
 function drawResult() {
-  const g = t.game, beaten = g.scorer !== g.roller, all = g.locked === ALL, after = 1 - g.roller;
-  line(190, 60, beaten ? 'Beaten!' : all ? 'All six dice!' : 'Not beaten', 'display');
+  const g = t.game, beaten = g.scorer !== g.roller, after = 1 - g.roller;
+  line(190, 60, beaten ? 'Beaten!' : 'Not beaten', 'display');
   diceRow(g.die, ALL, g.locked, 280, 60);
-  line(356, 34, all ? `${handName(g.target)}: nothing left to reroll` : `${nameOf(t, after)} ends with ${handName(g.endHand)}`, 'button', 'tile');
+  line(356, 34, `${nameOf(t, after)} ends with ${handName(g.endHand)}`, 'button', 'tile');
   line(420, 60, `${nameOf(t, g.scorer)} +${g.gained}`, 'display', 'ui', 'button');
   line(482, 30, beaten ? `It was ${handName(g.target)}` : `${handName(g.target)}, ${points(g.target)} doubled`, 'button', 'tile');
-  line(560, 34, all && !g.cpu ? `Pass the device to ${nameOf(t, after)}` : g.mode === MIXED ? `Now ${nameOf(t, after)} has a turn` : `Next, ${nameOf(t, after)} rolls and locks`, 'button', 'tile');
+  line(560, 34, `Now ${nameOf(t, after)} has a turn`, 'button', 'tile');
   bar(HANDS_KEY, [g.cpu && after === 1 ? 'NEXT' : 'ROLL', act(() => nextRound(t))]);
 }
 function drawOver() {
@@ -482,7 +482,7 @@ function drawOver() {
   line(456, 30, `The last hand: ${handName(g.scored)}`, 'button', 'tile'); line(488, 30, `${nameOf(t, g.scorer)} +${g.gained}`, 'button', 'tile');
   bar(['MENU', goBack], ['AGAIN', () => begin(g.mode)]);
 }
-const modeName = m => ['Classic', 'Pass Roll', 'Mixed'][m];
+const modeName = m => ['Classic', 'Pass Roll'][m];
 const scoreLine = g => `${nameOf(t, 0)} ${g.score[0]} - ${g.score[1]} ${nameOf(t, 1)}`;
 function drawMenu() {
   header('PAIR PRESSURE');
@@ -490,15 +490,14 @@ function drawMenu() {
   say(M, 92, w, 30, '6 dice, 2 players, first to 30', 'button', 'left');
   let y = 136;
   const row = (title, sub, fn, black) => {
-    fill(M, y, w, 86, black ? '#000' : '#fff', 10); stroke(M, y, w, 86, '#000', 2, 10); hit(M, y, w, 86, fn);
-    say(M + 18, y + 6, w - 36, 40, title, 'ui', 'left', black); say(M + 18, y + 47, w - 36, 28, sub, 'tile', 'left', black);
-    y += 94;
+    fill(M, y, w, 92, black ? '#000' : '#fff', 10); stroke(M, y, w, 92, '#000', 2, 10); hit(M, y, w, 92, fn);
+    say(M + 18, y + 8, w - 36, 40, title, 'ui', 'left', black); say(M + 18, y + 50, w - 36, 28, sub, 'tile', 'left', black);
+    y += 102;
   };
   if (live(g)) row('CONTINUE', `${modeName(g.mode)}, round ${g.round}.  ${scoreLine(g)}`, () => go('game'), true);
   row('CLASSIC', 'Roll, keep, reroll. Score your own hand.', askNew(CLASSIC), false);
-  row('PASS ROLL', 'One locks a hand, the other tries to beat it.', askNew(PASS_ROLL), false);
-  row('MIXED', 'Classic, but pass a hand on whenever you like.', askNew(MIXED), false);
-  y += 6; say(M, y, w, 24, 'PLAYERS', 'tile', 'left'); y += 28;
+  row('PASS ROLL', 'The same, but you can also pass a hand on.', askNew(PASS_ROLL), false);
+  y += 10; say(M, y, w, 24, 'PLAYERS', 'tile', 'left'); y += 28;
   const rename = who => () => {
     if (who === 1 && t.cpu) t.cpu = false;
     else { const n = prompt('Who is playing?', t.name[who]); if (n === null) return; setName(t, who, n); }
@@ -522,23 +521,15 @@ function drawRules() {
   const w = W - 2 * M;
   let y = 92;
   const title = s => { say(M, y, w, 36, s, 'ui', 'left'); fill(M, y + 38, w, 2, '#000'); y += 46; };
-  if (rulesPage === 1) {
-    title('MIXED');
-    for (const s of ['Play a turn as in Classic. After any roll you can score your hand, or tap PASS IT ON and lock it.',
-      'The other player keeps the locked dice and gets 1 reroll on the rest.', 'A stronger type of hand beats it, and scores the points of the hand you locked.',
-      'If not, a tie included, you score double.', 'Then the other player has a turn of their own.', 'A hand of all 6 dice cannot be passed: there is nothing left to reroll.',
-      'First to 30 wins. If the player who started gets there, the other has one last turn.'])
-      y = paragraph(M, y, w, s, 'button', 25) + 10;
-    return bar(['OTHERS', openPage('rules')], ['DONE', goBack]);
-  }
   title('CLASSIC');
   y = paragraph(M, y, w, 'Roll all 6 dice. Keep any and reroll the rest, up to 2 times. Kept dice can go back into play. Score your best hand.', 'button', 25);
   y = paragraph(M, y + 6, w, 'First to 30 wins. If the player who started gets there, the other has one last turn.', 'button', 25) + 12;
   title('PASS ROLL');
-  for (const s of ['1. Roll once and lock the dice of a hand. BEST picks your best one.', '2. The other player keeps those and gets 1 reroll on the rest.',
-    '3. A stronger type of hand beats it, and scores.', '4. If not, a tie included, the locked hand scores double.', '5. Swap every round. First to 30 wins.'])
-    y = paragraph(M, y, w, s, 'button', 25) + 4;
-  bar(['MIXED', openPage('rules', 1)], ['DONE', goBack]);
+  for (const s of ['A turn as in Classic, but after any roll you can tap PASS IT ON and lock a hand.', 'The other player keeps those dice and gets 1 reroll on the rest.',
+    'A stronger type beats it, for the points of the hand you locked.', 'If not, or on a tie, you score double.', 'Then they have a turn of their own.',
+    'You cannot pass a hand of all 6 dice.'])
+    y = paragraph(M, y, w, s, 'button', 25) + 6;
+  bar(HANDS_KEY, ['DONE', goBack]);
 }
 function drawHands() {
   header('HANDS');

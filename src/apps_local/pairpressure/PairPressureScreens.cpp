@@ -294,17 +294,13 @@ void handPanel(toybox::Screen& screen, const char* name, const char* sub, const 
 constexpr Key kHandsKey{"HANDS", ActionHands};
 constexpr Key kStepKey{"NEXT", ActionComputerStep};
 
-// Mixed's own key, over the row at the bottom.
+// Pass Roll's own key, over the row at the bottom.
 void wideKey(toybox::Screen& screen, const Key& k) {
   key(screen, rect(toybox::kMargin, 660, screen.device().width - 2 * toybox::kMargin, 54), k, false);
 }
 
-const char* modeName(const pp::Mode mode) {
-  return mode == pp::Mode::Classic ? "Classic" : mode == pp::Mode::PassRoll ? "Pass Roll" : "Mixed";
-}
-const char* modeTitle(const pp::Mode mode) {
-  return mode == pp::Mode::Classic ? "CLASSIC" : mode == pp::Mode::PassRoll ? "PASS ROLL" : "MIXED";
-}
+const char* modeName(const pp::Mode mode) { return mode == pp::Mode::Classic ? "Classic" : "Pass Roll"; }
+const char* modeTitle(const pp::Mode mode) { return mode == pp::Mode::Classic ? "CLASSIC" : "PASS ROLL"; }
 
 void rerollsLeft(const pp::Game& g, char* out, const int size) {
   std::snprintf(out, static_cast<size_t>(size), "%s%s", pp::lastTurn(g) ? "Last turn.  " : "",
@@ -313,13 +309,12 @@ void rerollsLeft(const pp::Game& g, char* out, const int size) {
                                  : "2 rerolls left");
 }
 
-// Six dice in play: Classic's turn, choosing what to lock, or trying to beat it.
+// Six dice in play: a turn, choosing what to lock, or trying to beat it.
 void buildDice(toybox::Screen& screen, const pp::Table& t) {
   const pp::Game& g = t.game;
   const bool cpu = pp::cpuToMove(g);
   const Hand hand = pp::best(g.die);
   const bool again = pp::canReroll(g);
-  const bool mixed = g.mode == pp::Mode::Mixed;
   char text[kLineBytes];
   char sub[kLineBytes];
 
@@ -358,9 +353,8 @@ void buildDice(toybox::Screen& screen, const pp::Table& t) {
     if (cpu)
       bar(screen, kHandsKey, kStepKey);
     else
-      bar(screen, {"BEST", ActionBest},
-          {"LOCK", ActionLock, 0, chosen != Hand::None && !(mixed && g.kept == pp::kAll)});
-    if (mixed && !cpu) wideKey(screen, {"KEEP PLAYING", ActionKeepPlaying});
+      bar(screen, {"BEST", ActionBest}, {"LOCK", ActionLock, 0, chosen != Hand::None && g.kept != pp::kAll});
+    if (!cpu) wideKey(screen, {"KEEP PLAYING", ActionKeepPlaying});
     return;
   }
 
@@ -372,11 +366,11 @@ void buildDice(toybox::Screen& screen, const pp::Table& t) {
                   pp::handName(g.target));
   else
     spell(g.die, hand, sub, sizeof(sub));
-  // Mixed pays for the hand that was locked: show that, once it is beaten.
-  const bool locked = mixed && g.stage == Stage::Beat;
+  // What beats a locked hand scores that hand's points: show those, once it does.
+  const bool locked = g.stage == Stage::Beat;
   if (locked && hand > g.target)
-    std::snprintf(sub, sizeof(sub), "Beats %s, for its %d points", pp::handName(g.target), pp::prize(g, hand));
-  handPanel(screen, pp::handName(hand), sub, !locked ? pp::points(hand) : hand > g.target ? pp::prize(g, hand) : 0);
+    std::snprintf(sub, sizeof(sub), "Beats %s, for its %d points", pp::handName(g.target), pp::prize(g));
+  handPanel(screen, pp::handName(hand), sub, !locked ? pp::points(hand) : hand > g.target ? pp::prize(g) : 0);
   rerollsLeft(g, text, sizeof(text));
   line(screen, 612, 30, text, {Face::Button, Face::Tile});
 
@@ -385,7 +379,7 @@ void buildDice(toybox::Screen& screen, const pp::Table& t) {
   const bool counts = g.stage == Stage::Play || hand > g.target;
   std::snprintf(score, sizeof(score), "SCORE %d",
                 !counts                  ? 0
-                : g.stage == Stage::Beat ? pp::prize(g, hand)
+                : g.stage == Stage::Beat ? pp::prize(g)
                                          : pp::points(hand));
   std::snprintf(reroll, sizeof(reroll), "REROLL %d", pp::rerollCount(g));
   if (cpu)
@@ -394,7 +388,8 @@ void buildDice(toybox::Screen& screen, const pp::Table& t) {
     bar(screen, {score, ActionScore, 0, pp::canScore(g)}, {reroll, ActionReroll, 0, again});
   else
     bar(screen, kHandsKey, {counts ? score : "DONE", ActionScore});
-  if (mixed && g.stage == Stage::Play && !cpu) wideKey(screen, {"PASS IT ON", ActionPass, 0, pp::canPass(g)});
+  if (g.mode == pp::Mode::PassRoll && g.stage == Stage::Play && !cpu)
+    wideKey(screen, {"PASS IT ON", ActionPass, 0, pp::canPass(g)});
 }
 
 // Whose the device is now, over what the other player just scored.
@@ -407,9 +402,7 @@ void buildReady(toybox::Screen& screen, const pp::Table& t) {
     line(screen, 260, 60, text, {Face::Display, Face::Ui, Face::Button});
     line(screen, 330, 34, "First to 30 wins", {Face::Ui});
     line(screen, 376, 30,
-         g.mode == pp::Mode::PassRoll  ? "Roll once, then lock a hand"
-         : g.mode == pp::Mode::Classic ? "Roll, then keep and reroll twice"
-                                       : "Score a hand, or pass it on",
+         g.mode == pp::Mode::Classic ? "Roll, then keep and reroll twice" : "Score a hand, or pass it on",
          {Face::Button});
   } else {
     if (g.cpu) {
@@ -446,12 +439,7 @@ void buildPass(toybox::Screen& screen, const pp::Table& t) {
   diceRow(screen, g.die, g.locked, g.locked, 320, 84);
   std::snprintf(text, sizeof(text), "%s locked %s", who, pp::handName(g.target));
   line(screen, 424, 40, text, {Face::Ui, Face::Button, Face::Tile});
-  if (g.mode == pp::Mode::Mixed)
-    std::snprintf(text, sizeof(text), cpu ? "If it wins, it scores %d." : "Beat it and you score %d.",
-                  pp::prize(g, g.target));
-  else
-    std::snprintf(text, sizeof(text), "%s",
-                  cpu ? "If it wins, it scores its own hand." : "Beat it and you score your hand.");
+  std::snprintf(text, sizeof(text), cpu ? "If it wins, it scores %d." : "Beat it and you score %d.", pp::prize(g));
   line(screen, 480, 28, text, {Face::Button});
   std::snprintf(text, sizeof(text), "If not, %s scores %d.", who, 2 * pp::points(g.target));
   line(screen, 510, 28, text, {Face::Button, Face::Tile});
@@ -468,12 +456,9 @@ void buildResult(toybox::Screen& screen, const pp::Table& t) {
   const pp::Game& g = t.game;
   const bool beaten = g.scorer != g.roller;
   char text[kLineBytes];
-  line(screen, 190, 60, beaten ? "Beaten!" : g.locked == pp::kAll ? "All six dice!" : "Not beaten", {Face::Display});
+  line(screen, 190, 60, beaten ? "Beaten!" : "Not beaten", {Face::Display});
   diceRow(screen, g.die, pp::kAll, g.locked, 280, 60);
-  if (g.locked == pp::kAll)
-    std::snprintf(text, sizeof(text), "%s: nothing left to reroll", pp::handName(g.target));
-  else
-    std::snprintf(text, sizeof(text), "%s ends with %s", pp::nameOf(t, 1 - g.roller), pp::handName(g.endHand));
+  std::snprintf(text, sizeof(text), "%s ends with %s", pp::nameOf(t, 1 - g.roller), pp::handName(g.endHand));
   line(screen, 356, 34, text, {Face::Button, Face::Tile});
   std::snprintf(text, sizeof(text), "%s +%d", pp::nameOf(t, g.scorer), g.gained);
   line(screen, 420, 60, text, {Face::Display, Face::Ui, Face::Button});
@@ -483,14 +468,7 @@ void buildResult(toybox::Screen& screen, const pp::Table& t) {
     std::snprintf(text, sizeof(text), "%s, %d doubled", pp::handName(g.target), pp::points(g.target));
   line(screen, 482, 30, text, {Face::Button, Face::Tile});
   const int next = 1 - g.roller;
-  if (g.locked == pp::kAll && !g.cpu) {
-    // The other player never had the device this round.
-    std::snprintf(text, sizeof(text), "Pass the device to %s", pp::nameOf(t, next));
-  } else if (g.mode == pp::Mode::Mixed) {
-    std::snprintf(text, sizeof(text), "Now %s has a turn", pp::nameOf(t, next));
-  } else {
-    std::snprintf(text, sizeof(text), "Next, %s rolls and locks", pp::nameOf(t, next));
-  }
+  std::snprintf(text, sizeof(text), "Now %s has a turn", pp::nameOf(t, next));
   line(screen, 560, 34, text, {Face::Button, Face::Tile});
   bar(screen, kHandsKey, {g.cpu && next == 1 ? "NEXT" : "ROLL", ActionNextRound});
 }
@@ -523,13 +501,13 @@ void buildMenu(toybox::Screen& screen, const pp::Table& t) {
   int y = 136;
   const auto row = [&](const char* title, const char* sub, const fui::ActionId action, const int value,
                        const bool black) {
-    const fui::Rect r = rect(m, y, room, 86);
+    const fui::Rect r = rect(m, y, room, 92);
     hotspot(screen, r, action, value);
     screen.target().fill(r, black ? kBlack : kWhite, 10);
     screen.target().stroke(r, kBlack, 2, 10);
-    say(screen, rect(m + 18, y + 6, room - 36, 40), title, {Face::Ui}, fui::TextAlign::Left, black);
-    say(screen, rect(m + 18, y + 47, room - 36, 28), sub, {Face::Tile}, fui::TextAlign::Left, black);
-    y += 94;
+    say(screen, rect(m + 18, y + 8, room - 36, 40), title, {Face::Ui}, fui::TextAlign::Left, black);
+    say(screen, rect(m + 18, y + 50, room - 36, 28), sub, {Face::Tile}, fui::TextAlign::Left, black);
+    y += 102;
   };
   if (pp::live(t.game)) {
     std::snprintf(text, sizeof(text), "%s, round %d.  %s %d - %d %s", modeName(t.game.mode), t.game.round,
@@ -537,10 +515,10 @@ void buildMenu(toybox::Screen& screen, const pp::Table& t) {
     row("CONTINUE", text, ActionContinue, 0, true);
   }
   row("CLASSIC", "Roll, keep, reroll. Score your own hand.", ActionNew, static_cast<int>(pp::Mode::Classic), false);
-  row("PASS ROLL", "One locks a hand, the other tries to beat it.", ActionNew, static_cast<int>(pp::Mode::PassRoll),
+  row("PASS ROLL", "The same, but you can also pass a hand on.", ActionNew, static_cast<int>(pp::Mode::PassRoll),
       false);
-  row("MIXED", "Classic, but pass a hand on whenever you like.", ActionNew, static_cast<int>(pp::Mode::Mixed), false);
-  y += 6;
+  y += 10;
+
   say(screen, rect(m, y, room, 24), "PLAYERS", {Face::Tile}, fui::TextAlign::Left);
   y += 28;
   const int half = (room - 10) / 2;
@@ -570,7 +548,7 @@ void buildConfirm(toybox::Screen& screen, const pp::Table& t, const pp::Mode mod
   bar(screen, {"KEEP IT", ActionBack}, {"START", ActionConfirm, static_cast<int>(mode)});
 }
 
-void buildRules(toybox::Screen& screen, const int page) {
+void buildRules(toybox::Screen& screen) {
   header(screen, "RULES");
   const int m = toybox::kMargin;
   const int room = screen.device().width - 2 * m;
@@ -581,21 +559,6 @@ void buildRules(toybox::Screen& screen, const int page) {
     screen.target().fill(rect(m, y + 38, room, 2), kBlack);
     y += 46;
   };
-  if (page == 1) {
-    title("MIXED");
-    constexpr const char* kMixed[] = {
-        "Play a turn as in Classic. After any roll you can score your hand, or tap PASS IT ON and lock it.",
-        "The other player keeps the locked dice and gets 1 reroll on the rest.",
-        "A stronger type of hand beats it, and scores the points of the hand you locked.",
-        "If not, a tie included, you score double.",
-        "Then the other player has a turn of their own.",
-        "A hand of all 6 dice cannot be passed: there is nothing left to reroll.",
-        "First to 30 wins. If the player who started gets there, the other has one last turn.",
-    };
-    for (const char* s : kMixed) y = paragraph(screen, m, y, room, s, Face::Button, kLine) + 10;
-    bar(screen, {"OTHERS", ActionRules, 0}, {"DONE", ActionBack});
-    return;
-  }
   title("CLASSIC");
   y = paragraph(screen, m, y, room,
                 "Roll all 6 dice. Keep any and reroll the rest, up to 2 times. Kept dice can go back into play. "
@@ -607,14 +570,15 @@ void buildRules(toybox::Screen& screen, const int page) {
   y += 12;
   title("PASS ROLL");
   constexpr const char* kSteps[] = {
-      "1. Roll once and lock the dice of a hand. BEST picks your best one.",
-      "2. The other player keeps those and gets 1 reroll on the rest.",
-      "3. A stronger type of hand beats it, and scores.",
-      "4. If not, a tie included, the locked hand scores double.",
-      "5. Swap every round. First to 30 wins.",
+      "A turn as in Classic, but after any roll you can tap PASS IT ON and lock a hand.",
+      "The other player keeps those dice and gets 1 reroll on the rest.",
+      "A stronger type beats it, for the points of the hand you locked.",
+      "If not, or on a tie, you score double.",
+      "Then they have a turn of their own.",
+      "You cannot pass a hand of all 6 dice.",
   };
-  for (const char* s : kSteps) y = paragraph(screen, m, y, room, s, Face::Button, kLine) + 4;
-  bar(screen, {"MIXED", ActionRules, 1}, {"DONE", ActionBack});
+  for (const char* s : kSteps) y = paragraph(screen, m, y, room, s, Face::Button, kLine) + 6;
+  bar(screen, kHandsKey, {"DONE", ActionBack});
 }
 
 void buildHands(toybox::Screen& screen) {

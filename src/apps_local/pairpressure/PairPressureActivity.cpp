@@ -217,7 +217,6 @@ void PairPressureActivity::loop() {
     case ui::ActionHands:
     case ui::ActionRules:
       if (screen != ui::Screen::Hands && screen != ui::Screen::Rules) before = screen;
-      rulesPage = event.value;
       goTo(event.action == ui::ActionHands ? ui::Screen::Hands : ui::Screen::Rules);
       return;
     default:
@@ -248,7 +247,7 @@ void PairPressureActivity::render(RenderLock&&) {
       ui::buildConfirm(surface, table, wanted);
       break;
     case ui::Screen::Rules:
-      ui::buildRules(surface, rulesPage);
+      ui::buildRules(surface);
       break;
     case ui::Screen::Hands:
       ui::buildHands(surface);

@@ -157,70 +157,6 @@ void classic() {
 void passRoll() {
   pp::Table t = game(pp::Mode::PassRoll);
   pp::Game& g = t.game;
-  const auto rolled = [&](const char* faces) {
-    if (g.stage == Stage::Ready)
-      CHECK(pp::roll(t));
-    else
-      CHECK(pp::nextRound(t));
-    CHECK(g.stage == Stage::Lock);
-    dice(g, faces);
-  };
-  rolled("335516");
-  CHECK(!pp::lock(g) && !pp::reroll(t));
-  CHECK(pp::toggle(g, 0) && !pp::lock(g));
-  // A weaker hand than the best is theirs to lock; or the best, picked for them.
-  CHECK(pp::toggle(g, 1) && pp::exact(g.die, g.kept) == Hand::OnePair);
-  pp::pickBest(g);
-  CHECK(g.kept == 0b001111 && pp::lock(g) && g.target == Hand::TwoPairs);
-  CHECK(g.stage == Stage::Pass && g.turn == 1 && g.rerolls == 1 && pp::takeOver(g));
-  // The locked dice are not theirs to put back.
-  CHECK(!pp::toggle(g, 0) && pp::toggle(g, 5) && pp::rerollCount(g) == 1);
-  // Not beaten yet, so nothing to score before the reroll.
-  CHECK(!pp::finish(g) && pp::reroll(t) && !pp::reroll(t));
-  CHECK(g.die[0] == 3 && g.die[3] == 5 && g.die[5] == 6);
-  dice(g, "335526");
-  CHECK(pp::finish(g) && g.score[0] == 4 && g.score[1] == 0 && g.stage == Stage::Result);
-  CHECK(g.scorer == 0 && g.gained == 4 && g.endHand == Hand::TwoPairs);
-
-  // Roles swap. The same type of hand does not beat it, a stronger one does.
-  rolled("222456");
-  CHECK(g.roller == 1 && g.turn == 1 && g.round == 2);
-  pp::pickBest(g);
-  CHECK(pp::lock(g) && g.turn == 0 && pp::takeOver(g) && pp::reroll(t));
-  dice(g, "222455");
-  CHECK(pp::finish(g) && g.score[0] == 8 && g.score[1] == 0 && g.endHand == Hand::FullHouse);
-
-  // Locking less than the best can be beaten without a reroll.
-  rolled("444116");
-  CHECK(g.roller == 0);
-  pp::toggle(g, 3), pp::toggle(g, 4);
-  CHECK(pp::lock(g) && g.target == Hand::OnePair && pp::takeOver(g) && pp::canScore(g) && pp::finish(g));
-  CHECK(g.score[1] == 4);
-
-  // All six locked: nothing to try it with, so it scores double at once.
-  const struct {
-    const char* faces;
-    int gained;
-  } kFull[] = {{"112233", 10}, {"111333", 14}, {"123456", 16}};
-  for (const auto& f : kFull) {
-    g.score[0] = g.score[1] = 0;
-    rolled(f.faces);
-    pp::pickBest(g);
-    CHECK(pp::lock(g) && g.stage == Stage::Result && g.gained == f.gained && g.scorer == g.roller);
-  }
-  g.score[0] = g.score[1] = 0;
-  rolled("666666");
-  pp::pickBest(g);
-  CHECK(pp::lock(g) && g.stage == Stage::Over && g.gained == 30 && pp::winner(g) == g.roller);
-  CHECK(!pp::nextRound(t));
-  // A new game: the other player starts.
-  pp::start(t, pp::Mode::PassRoll);
-  CHECK(g.first == 1 && g.turn == 1 && g.score[0] == 0 && g.round == 1);
-}
-
-void mixed() {
-  pp::Table t = game(pp::Mode::Mixed);
-  pp::Game& g = t.game;
   const auto have = [&](const char* faces) {
     if (g.stage == Stage::Ready) CHECK(pp::roll(t));
     CHECK(g.stage == Stage::Play);
@@ -263,7 +199,7 @@ void mixed() {
   }
   // The first player there by passing: the second has a last turn, and can pass.
   g = pp::Game{};
-  pp::start(t, pp::Mode::Mixed);
+  pp::start(t, pp::Mode::PassRoll);
   g.first = g.turn = 0;
   g.score[0] = 24, g.score[1] = 20;
   pass("333551", "333552");
@@ -274,7 +210,22 @@ void mixed() {
   // The second there and ahead by beating the first's hand: they need no turn.
   pass("333551", "333553");
   CHECK(g.score[1] == 36 && g.stage == Stage::Over && pp::winner(g) == 1);
-  // Classic and Pass Roll have none of it.
+  // Any hand can be locked, not only the best, and BEST picks that. The locked
+  // dice are not the other player's to put back, and there is nothing for them
+  // to score before the reroll unless it is beaten already.
+  pp::start(t, pp::Mode::PassRoll);
+  have("335516");
+  CHECK(pp::passOn(g) && !pp::lock(g) && pp::toggle(g, 0) && !pp::lock(g) && !pp::reroll(t));
+  CHECK(pp::toggle(g, 1) && pp::exact(g.die, g.kept) == Hand::OnePair);
+  pp::pickBest(g);
+  CHECK(g.kept == 0b001111 && pp::lock(g) && g.target == Hand::TwoPairs && pp::takeOver(g));
+  CHECK(!pp::toggle(g, 0) && pp::toggle(g, 5) && pp::rerollCount(g) == 1 && !pp::finish(g));
+  CHECK(pp::reroll(t) && !pp::reroll(t) && g.die[0] == 3 && g.die[3] == 5 && g.die[5] == 6);
+  pp::start(t, pp::Mode::PassRoll);
+  have("444116");
+  CHECK(pp::passOn(g) && pp::toggle(g, 3) && pp::toggle(g, 4) && pp::lock(g) && g.target == Hand::OnePair);
+  CHECK(pp::takeOver(g) && pp::canScore(g) && pp::finish(g) && g.gained == 1 && g.scorer != g.roller);
+  // Classic has none of it.
   t = game(pp::Mode::Classic);
   have("333551");
   CHECK(!pp::canPass(g) && !pp::passOn(g));
@@ -336,8 +287,8 @@ void brain() {
   dice(g, "333316");
   CHECK(pp::plan(g, b) == 0b001111);
 
-  // In Mixed a full house is an even choice, and five of a kind is passed on.
-  t = game(pp::Mode::Mixed);
+  // In Pass Roll a full house is an even choice, and five of a kind is passed on.
+  t = game(pp::Mode::PassRoll);
   g.cpu = true;
   g.first = g.turn = 1;
   g.stage = Stage::Play;
@@ -370,6 +321,7 @@ void brain() {
     t = game(pp::Mode::PassRoll, 77);
     CHECK(pp::roll(t));
     dice(g, k.faces);
+    CHECK(pp::passOn(g));
     pp::pickBest(g);
     CHECK(pp::lock(g) && g.target == k.target && pp::takeOver(g));
     g.cpu = true;
@@ -402,7 +354,7 @@ void games() {
     static pp::Table t;
     t.cpu = true;
     t.rng = 1000u + static_cast<uint32_t>(i);
-    pp::start(t, static_cast<pp::Mode>(i / 2 % 3));
+    pp::start(t, static_cast<pp::Mode>(i / 2 % pp::kModes));
     pp::Game& g = t.game;
     ++firsts[g.first];
     int steps = 0;
@@ -411,7 +363,7 @@ void games() {
         const pp::Game before = g;
         CHECK(pp::cpuStep(t, b));
         CHECK(std::memcmp(&before, &g, sizeof(g)) != 0);
-      } else if (g.mode == pp::Mode::Mixed && rnd(8) == 0) {
+      } else if (g.mode == pp::Mode::PassRoll && rnd(8) == 0) {
         if (!pp::passOn(g)) pp::keepPlaying(g);
       } else {
         switch (rnd(8)) {
@@ -479,10 +431,10 @@ void saves() {
   t.cpu = true;
   CHECK(std::strcmp(pp::nameOf(t, 1), "Computer") != 0);
   for (const char* bad :
-       {"", "PAIR 1\n", "PAIR 2\n0 0 1\nA\nB\n", "PAIR 1\n0 0 1\nA\nB\n0 1 0\n", "PAIR 1\n0 0 1\n\nB\n",
-        "PAIR 1\n0 0 1\nA\nB\n0 1 0 0 0 0 0 0 0 1 1 1 1 1 7 0 0 0 1 2 0 0 0\n",
-        "PAIR 1\n0 0 1\nA\nB\n1 5 0 0 1 0 1 0 0 1 2 3 4 5 5 3 3 1 1 2 0 0 0\n",
-        "PAIR 1\n0 0 1\nA\nB\n0 3 0 0 0 0 0 0 0 1 1 1 1 1 1 0 0 0 1 2 0 0 0\n"}) {
+       {"", "PAIR 2\n", "PAIR 3\n0 0 1\nA\nB\n", "PAIR 2\n0 0 1\nA\nB\n0 1 0\n", "PAIR 2\n0 0 1\n\nB\n",
+        "PAIR 2\n0 0 1\nA\nB\n0 1 0 0 0 0 0 0 0 1 1 1 1 1 7 0 0 0 1 2 0 0 0\n",
+        "PAIR 2\n0 0 1\nA\nB\n1 5 0 0 1 0 1 0 0 1 2 3 4 5 5 3 3 1 1 2 0 0 0\n",
+        "PAIR 2\n0 0 1\nA\nB\n0 3 0 0 0 0 0 0 0 1 1 1 1 1 1 0 0 0 1 2 0 0 0\n"}) {
     pp::Table keep = t;
     CHECK(!pp::parse(bad, keep) && keep.game.stage == t.game.stage);
   }
@@ -494,7 +446,6 @@ int main() {
   hands();
   classic();
   passRoll();
-  mixed();
   beaten();
   brain();
   games();
