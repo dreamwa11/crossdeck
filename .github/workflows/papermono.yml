@@ -1,13 +1,14 @@
-# Builds CrossDeck for the M5Stack PaperMono / PaperMono-Lite and the Xteink
-# X4 Pro: the same firmware, two boards.
+# Builds CrossDeck for the M5Stack PaperMono / PaperMono-Lite, the Xteink X4 Pro
+# and the Seeed reTerminal Sticky: the same firmware, three boards.
 #
-# Every push to main: host tests for Scoundrel, then both release images.
+# Every push to main: host tests for Scoundrel, then the release images.
 # The images are attached to the run as an artifact (Actions -> the run -> Artifacts).
 #
 # A tag like v1.15.1: the same build, published as a GitHub release. The
 # device's Settings -> Check for updates reads this repository's latest release
-# and installs firmware-papermono.bin (or firmware-x4pro.bin) from it, so the tag must be a higher
-# version than the one on the device.
+# and installs its own board's file from it (firmware-papermono.bin,
+# firmware-x4pro.bin or firmware-sticky.bin), so the tag must be a higher version
+# than the one on the device.
 name: PaperMono firmware
 
 on:
@@ -57,7 +58,7 @@ jobs:
         run: ./host-tests/scoundrel/run.sh && ./host-tests/lobo/run.sh && ./host-tests/severance/run.sh 100
 
       - name: Build the release images
-        run: pio run -e gh_release_papermono -e gh_release_x4pro
+        run: pio run -e gh_release_papermono -e gh_release_x4pro -e gh_release_sticky
 
       - name: Merge the full images and check them
         run: |
@@ -65,7 +66,7 @@ jobs:
           VERSION=$(sed -n '/^\[crossplay\]/{n;s/^version = //p}' platformio.ini)
           mkdir -p dist
           # board, then the name its updater asks for (FirmwareBoardTag.h)
-          for pair in papermono:firmware-papermono.bin x4pro:firmware-x4pro.bin; do
+          for pair in papermono:firmware-papermono.bin x4pro:firmware-x4pro.bin sticky:firmware-sticky.bin; do
             BOARD=${pair%%:*}; OTA=${pair#*:}
             IMG=.pio/build/gh_release_$BOARD
             ~/.platformio/penv/bin/python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 \
@@ -83,6 +84,13 @@ jobs:
               assert got == want, f'{what} at {hex(off)}: expected {want}, got {got}'
           print(sys.argv[1], 'ok')
           PY
+            # The updaters refuse an image tagged for another board, so each file
+            # must carry its own board's tag and no other's.
+            TAGS=$(strings -a "dist/$OTA" | grep -o 'CROSSPOINT-BOARD-V1:[a-z0-9_]*;' | sort -u)
+            if [ "$TAGS" != "CROSSPOINT-BOARD-V1:$BOARD;" ]; then
+              echo "::error::$OTA is tagged '$TAGS', not $BOARD"
+              exit 1
+            fi
           done
           ls -la dist
 
@@ -100,9 +108,11 @@ jobs:
             dist/firmware-papermono.bin
             dist/*-x4pro-full.bin
             dist/firmware-x4pro.bin
+            dist/*-sticky-full.bin
+            dist/firmware-sticky.bin
           body: |
-            CrossDeck for the M5Stack PaperMono / PaperMono-Lite and the Xteink X4 Pro.
+            CrossDeck for the M5Stack PaperMono / PaperMono-Lite, the Xteink X4 Pro and the Seeed reTerminal Sticky.
 
-            - First install over USB: `*-papermono-full.bin` or `*-x4pro-full.bin` at offset 0x0.
+            - First install over USB: your board's `*-full.bin` at offset 0x0.
             - Updates: Settings -> Check for updates, or the board's firmware file on the SD card
-              (`firmware-papermono.bin` for the PaperMono, `firmware-x4pro.bin` for the X4 Pro).
+              (`firmware-papermono.bin`, `firmware-x4pro.bin` or `firmware-sticky.bin`).

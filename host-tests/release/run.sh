@@ -112,6 +112,22 @@ elif grep -qE "dist/$legacy( |\"|$)" "$WF"; then
 else
   bad "the release does not publish '$legacy', so every fielded X4 Pro's Check for updates finds nothing"
 fi
+# FORK CHANGE (CrossDeck): papermono.yml builds and publishes every board's two
+# files, each update file under the name that board asks for.
+if [ -f "$ROOT/.crossplay-sync" ]; then
+  CDWF="$ROOT/.github/workflows/papermono.yml"
+  for board in papermono x4pro sticky; do
+    if grep -qE "pio run.* -e gh_release_$board( |$)" "$CDWF" &&
+       grep -qE "for pair in( .*)? $board:firmware-$board\.bin[ ;]" "$CDWF" &&
+       grep -q "^            dist/\*-$board-full\.bin$" "$CDWF" &&
+       grep -q "^            dist/firmware-$board\.bin$" "$CDWF" &&
+       grep -q "CROSSPOINT_BOARD_NAME \"$board\"$" "$TAGH"; then
+      ok
+    else
+      bad "papermono.yml does not build and publish both $board files"
+    fi
+  done
+fi
 for board in STICKY PAPERMONO; do
   board_name="$(grep -A1 "FREEINK_DEVICE_$board\$" "$TAGH" | grep -oE 'CROSSPOINT_BOARD_NAME "[^"]+"' | sed 's/.*"\(.*\)"/\1/')"
   if [ -z "$board_name" ]; then

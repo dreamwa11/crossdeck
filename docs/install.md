@@ -4,14 +4,15 @@ This file has the details behind the README's install steps: installing over
 USB, updating a device you already flashed, a USB-locked X4 Pro, and reflashing
 with no cable at all.
 
-CrossDeck's releases carry images for the **Xteink X4 Pro** and the **M5Stack
-PaperMono / PaperMono-Lite**. Both are ESP32-S3. The plain X4 and the X3 are
+CrossDeck's releases carry images for the **Xteink X4 Pro**, the **M5Stack
+PaperMono / PaperMono-Lite** and the **Seeed reTerminal Sticky**. All are
+ESP32-S3. **The Sticky's is untested on real hardware**: it has only been built,
+and run in the simulator. Its first release is the one after v1.24.0. The plain X4 and the X3 are
 ESP32-C3: these binaries are not for them, and flashing one there is a
 cross-chip flash. Install [CrossPoint](https://crosspointreader.com/) on those
 instead: it is excellent, and it is what this is built on. CrossDeck's code
-also builds for the Seeed reTerminal Sticky and the BOOX Picco, but its
-releases do not include those images; [CrossPlay's
-releases](https://github.com/ma-r-s/crossplay/releases) do.
+also builds for the BOOX Picco, but its releases do not include that image;
+[CrossPlay's releases](https://github.com/ma-r-s/crossplay/releases) do.
 
 Between the supported devices the firmware protects you. Every image carries
 its board name and both updaters refuse an image built for another board.
@@ -22,8 +23,9 @@ You do not need to have installed CrossPoint first.
 
 1. Download your device's full image from the
    [releases page](https://github.com/dreamwa11/crossdeck/releases):
-   `crossdeck-<version>-x4pro-full.bin` for the X4 Pro or
-   `crossdeck-<version>-papermono-full.bin` for PaperMono / Lite. Each is the
+   `crossdeck-<version>-x4pro-full.bin` for the X4 Pro,
+   `crossdeck-<version>-papermono-full.bin` for PaperMono / Lite or
+   `crossdeck-<version>-sticky-full.bin` for the Sticky. Each is the
    whole firmware: second-stage bootloader at `0x0`, partition table at
    `0x8000`, application at `0x10000`, in one file.
 2. Plug the device into a computer with a USB-C cable that carries data (a
@@ -40,6 +42,10 @@ You do not need to have installed CrossPoint first.
    esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-papermono-full.bin
    ```
 
+   ```bash
+   esptool.py --chip esp32s3 --baud 460800 write_flash 0x0 crossdeck-<version>-sticky-full.bin
+   ```
+
    esptool finds the port on its own; if it picks the wrong one, add
    `--port /dev/cu.usbmodemXXXX` (macOS), `--port /dev/ttyACM0` (Linux) or
    `--port COM5` (Windows) after `esptool.py`.
@@ -51,13 +57,31 @@ once to start. PaperMono and Lite use the same image; the Lite omits NFC and
 LoRa, which CrossDeck does not use. See [PaperMono support](papermono.md) for
 build and hardware verification details.
 
+### reTerminal Sticky
+
+Untested on real hardware. This comes from CrossPlay's notes on the same board:
+
+- The Sticky has a USB-to-serial chip (a CH343) between the cable and the
+  processor. It needs no download mode, and esptool resets it by itself. It can
+  drop data above 460800 baud on a Mac, which is why its line is slower. If a
+  Windows computer shows no COM port, install WCH's CH343 driver.
+- If CrossDeck does not start afterwards, press the reset button with a pin or a
+  paperclip: the small hole on the bottom, first on the left. If the screen still
+  does not change, hold the Confirm/Power key until it does.
+- The third key is Confirm and Power in one: a click confirms, a hold sleeps.
+  There is no Home key, so Home is a swipe up from the bottom edge, as on the
+  PaperMono. There is no frontlight.
+- The margins the case covers have not been measured, so a pixel or two may hide
+  at the edges.
+
 If a flash goes wrong, [fix-bricked-xteink.md](fix-bricked-xteink.md) is the
 way back.
 
 ## Updating an install you already have
 
 The release also carries application-only images: `firmware-x4pro.bin` for
-the X4 Pro and `firmware-papermono.bin` for PaperMono / Lite.
+the X4 Pro, `firmware-papermono.bin` for PaperMono / Lite and
+`firmware-sticky.bin` for the Sticky.
 Use the file for your device. Updating needs no cable: **Settings > System > Check
 for Updates** fetches it over Wi-Fi, or copy it onto the SD card and choose it
 under **Settings > System > SD Card Firmware Update**. The Wi-Fi updater looks
@@ -121,8 +145,8 @@ What the updater's refusals mean, on CrossPoint and on CrossDeck alike:
 - **Invalid firmware file**: the file is not an application image. The
   `-full.bin`, a download that stopped early, or a file that was renamed
   from something else. Download the app-only file again.
-- **Firmware is for a different device**: the PaperMono's
-  `firmware-papermono.bin` on an X4 Pro, or the other way round.
+- **Firmware is for a different device**: for example, the
+  PaperMono's `firmware-papermono.bin` on an X4 Pro.
 - **Firmware too large for partition**: the device's partition table has
   smaller application slots than the image needs (CrossPlay's `firmware.bin`
   passed 6.25MB at v1.12.51). A USB flash would rewrite the table, and on a

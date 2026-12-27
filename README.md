@@ -19,7 +19,8 @@
 
 ![The CrossDeck interface: Home as a hand of books, Home as lead and row, Games & Apps, the Tabletop tab, and Settings in tabs](docs/images/crossdeck/interface.png)
 
-CrossDeck is firmware for the **M5Stack PaperMono** and the **Xteink X4 Pro**,
+CrossDeck is firmware for the **M5Stack PaperMono**, the **Xteink X4 Pro** and
+the **Seeed reTerminal Sticky** (untested on real hardware),
 small e-ink devices with a 480 × 800 touch screen. It is a fork of
 [CrossPlay](https://github.com/ma-r-s/crossplay), which is itself built on the
 [CrossPoint](https://crosspointreader.com/) e-reader, and it keeps both: the
@@ -177,8 +178,9 @@ GitHub Pages).
 
 ## Install it
 
-CrossDeck is for the **M5Stack PaperMono and PaperMono-Lite** and the
-**Xteink X4 Pro**. Each push builds both firmwares on GitHub Actions (the images are attached to each run), and
+CrossDeck is for the **M5Stack PaperMono and PaperMono-Lite**, the
+**Xteink X4 Pro** and, untested on real hardware, the **Seeed reTerminal
+Sticky**. Each push builds all three firmwares on GitHub Actions (the images are attached to each run), and
 tagged versions are published as
 [releases](https://github.com/dreamwa11/crossdeck/releases):
 
@@ -188,9 +190,12 @@ tagged versions are published as
 | `firmware-papermono.bin` | Updating from the SD card or over Wi-Fi |
 | `crossdeck-<version>-x4pro-full.bin` | X4 Pro: first install over USB, at offset `0x0` |
 | `firmware-x4pro.bin` | X4 Pro: updating from the SD card or over Wi-Fi |
+| `crossdeck-<version>-sticky-full.bin` | reTerminal Sticky (untested): first install over USB, at offset `0x0` |
+| `firmware-sticky.bin` | reTerminal Sticky (untested): updating from the SD card or over Wi-Fi |
 
-Each device only accepts its own update file, so an X4 Pro will refuse the
-PaperMono's and the other way round.
+The Sticky's files start with the release after v1.24.0. Each device only accepts
+its own update file, so an X4 Pro will refuse the
+PaperMono's, for example.
 
 ### First install, over USB
 
@@ -215,16 +220,19 @@ PaperMono's and the other way round.
    esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-x4pro-full.bin
    # PaperMono / PaperMono-Lite
    esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-papermono-full.bin
+   # reTerminal Sticky (untested)
+   esptool.py --chip esp32s3 --baud 460800 write_flash 0x0 crossdeck-<version>-sticky-full.bin
    ```
 
-The device restarts into CrossDeck when it finishes.
+The device restarts into CrossDeck when it finishes. If a Sticky does not, see
+[docs/install.md](docs/install.md#reterminal-sticky).
 
 ### Updating
 
 - **Over Wi-Fi:** **Settings → System → Check for Updates** reads this repository's
   releases and installs your device's file.
-- **From the SD card:** copy `firmware-x4pro.bin` or `firmware-papermono.bin`
-  to the card, then pick it under **Settings → System → SD Card Firmware
+- **From the SD card:** copy your device's `firmware-….bin` to the card, then
+  pick it under **Settings → System → SD Card Firmware
   Update**.
 
 An X4 Pro bought from a third-party store such as AliExpress may have USB
@@ -235,8 +243,8 @@ and [docs/papermono.md](docs/papermono.md) has more on the PaperMono.
 Flashing replaces the firmware, not the SD card: books, reading positions and
 settings stay where they are.
 
-> CrossDeck has so far only been run in the simulator. If you have a PaperMono
-> or an X4 Pro and try it, please [say how it went](https://github.com/dreamwa11/crossdeck/issues),
+> CrossDeck has so far only been run in the simulator. If you have a PaperMono,
+> an X4 Pro or a Sticky and try it, please [say how it went](https://github.com/dreamwa11/crossdeck/issues),
 > whatever happened.
 
 ## Build it

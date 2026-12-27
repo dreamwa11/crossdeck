@@ -706,6 +706,17 @@ void KeyboardEntryActivity::loop() {
     confirmLongHandled = false;
   }
 
+  // FORK CHANGE (CrossDeck): touch boards draw no highlight, so a Confirm key
+  // (the Sticky's) typed a letter nobody had picked. There it is OK.
+  if (mappedInput.hasTouch() && !cursorMode) {
+    if (confirmHeld && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      confirmHeld = false;
+      activateValue(fui::QWERTY_KEY_ENTER, false);
+      return;
+    }
+    confirmLongHandled = true;
+  }
+
   const fui::KeyboardKey* selKey = selectedKey();
   const bool selectedDel = selKey && selKey->value == fui::QWERTY_KEY_BACKSPACE;
 

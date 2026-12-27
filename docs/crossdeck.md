@@ -35,7 +35,8 @@ There is no device yet, so nothing here is hardware-tested.
 - **Screens**: push to a `qa/*` branch. `simshots.yml` builds the X4 Pro
   simulator, runs `qa/simshots.sh` and puts the PNGs on the `qa-shots` branch.
   A `qa/**` push also rebuilds the web emulator.
-- **Firmware**: `papermono.yml` builds the PaperMono image on `main` and on tags.
+- **Firmware**: `papermono.yml` builds the PaperMono, X4 Pro and Sticky images on
+  `main` and on tags, and a tag publishes them.
 - **Phone version**: `pages.yml` publishes `web/` (including `web/tabletop/`)
   to https://dreamwa11.github.io/crossdeck/.
 - **CI status**: the public GitHub API,
