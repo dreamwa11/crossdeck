@@ -7,7 +7,7 @@ with no cable at all.
 CrossDeck's releases carry images for the **Xteink X4 Pro**, the **M5Stack
 PaperMono / PaperMono-Lite** and the **Seeed reTerminal Sticky**. All are
 ESP32-S3. **The Sticky's is untested on real hardware**: it has only been built,
-and run in the simulator. Its first release is the one after v1.24.0. The plain X4 and the X3 are
+and run in the simulator. Its first release is v1.24.1. The plain X4 and the X3 are
 ESP32-C3: these binaries are not for them, and flashing one there is a
 cross-chip flash. Install [CrossPoint](https://crosspointreader.com/) on those
 instead: it is excellent, and it is what this is built on. CrossDeck's code

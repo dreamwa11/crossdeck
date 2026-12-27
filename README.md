@@ -193,7 +193,7 @@ tagged versions are published as
 | `crossdeck-<version>-sticky-full.bin` | reTerminal Sticky (untested): first install over USB, at offset `0x0` |
 | `firmware-sticky.bin` | reTerminal Sticky (untested): updating from the SD card or over Wi-Fi |
 
-The Sticky's files start with the release after v1.24.0. Each device only accepts
+The Sticky's files start with v1.24.1. Each device only accepts
 its own update file, so an X4 Pro will refuse the
 PaperMono's, for example.
 
