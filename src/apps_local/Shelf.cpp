@@ -30,14 +30,19 @@
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
 #include "player/PlayerActivity.h"
+<<<<<<< ours
 #include "pairpressure/PairPressureActivity.h"
 #include "pairpressure/PairPressureShelfIcon.h"
 #include "pyramid/PyramidActivity.h"
 #include "pyramid/PyramidShelfIcon.h"
+=======
+#include "pomodoro/PomodoroActivity.h"
+>>>>>>> theirs
 #include "readingstats/ReadingStatsActivity.h"
 #include "scoundrel/ScoundrelActivity.h"
 #include "scoundrel/ScoundrelShelfIcon.h"
 #include "seasalt/SeaSaltActivity.h"
+<<<<<<< ours
 #include "severance/SeveranceActivity.h"
 #include "severance/SeveranceShelfIcon.h"
 #include "solitaire/SolitaireActivity.h"
@@ -48,6 +53,16 @@
 #include "tabletop/TabletopActivity.h"
 #include "tabletop/TabletopShelfIcon.h"
 #include "tabletop/TabletopToolIcons.h"
+=======
+#include "sign/SignActivity.h"
+#include "sketch/SketchActivity.h"
+#include "solitaire/SolitaireActivity.h"
+#include "study/StudyActivity.h"
+#include "sudoku/SudokuActivity.h"
+#include "toybattle/ToyBattleActivity.h"
+#include "traintracks/TrainTracksActivity.h"
+#include "trivia/TriviaActivity.h"
+>>>>>>> theirs
 #include "ui/ToyboxIcons.h"
 #include "underhand/UnderhandActivity.h"
 #include "wallpapers/WallpapersActivity.h"
@@ -75,6 +90,11 @@ constexpr shelf::Item kGames[] = {
     {"YAHTZEE", &icon_yahtzee_32, &YahtzeeActivity::create},
     {"KNUCKLEBONES", &icon_knucklebones_32, &KnucklebonesActivity::create},
     {"UNDERHAND", &icon_underhand_32, &UnderhandActivity::create},
+<<<<<<< ours
+=======
+    {"WORDLE", &icon_wordle_32, &WordleActivity::create},
+    {"TRAIN TRACKS", &icon_traintracks_32, &TrainTracksActivity::create},
+>>>>>>> theirs
 };
 constexpr shelf::Item kApps[] = {
     {"INSTAPAPER", &icon_instapaper_32, &InstapaperActivity::create},
@@ -88,6 +108,10 @@ constexpr shelf::Item kApps[] = {
     // Weather out: they are built on Hacker News, which this fork does not
     // compile.)
     {"READING STATS", &icon_readingstats_32, &ReadingStatsActivity::create},
+    // Appended so no row above it moves.
+    {"POMODORO", &icon_pomodoro_32, &PomodoroActivity::create},
+    {"SIGN", &icon_sign_32, &SignActivity::create},
+    {"SKETCHPAD", &icon_sketchpad_32, &SketchActivity::create},
 };
 
 // Tabletop's tools, each an app of its own so any of them can be a Home

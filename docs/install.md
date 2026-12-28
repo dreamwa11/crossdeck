@@ -4,11 +4,19 @@ This file has the details behind the README's install steps: installing over
 USB, updating a device you already flashed, a USB-locked X4 Pro, and reflashing
 with no cable at all.
 
+<<<<<<< ours
 CrossDeck's releases carry images for the **Xteink X4 Pro**, the **M5Stack
 PaperMono / PaperMono-Lite** and the **Seeed reTerminal Sticky**. All are
 ESP32-S3. **The Sticky's is untested on real hardware**: it has only been built,
 and run in the simulator. Its first release is v1.24.1. The plain X4 and the X3 are
 ESP32-C3: these binaries are not for them, and flashing one there is a
+=======
+Everything here is for the **Xteink X4 Pro**, **Seeed reTerminal Sticky**,
+**M5Stack PaperMono / PaperMono-Lite** and, where it says so, the **BOOX Picco**
+and the **EEGO Reader A4 / A4 Lite**.
+All are ESP32-S3. The plain X4 and the X3 are
+ESP32-C3, these binaries are not for them, and flashing one there is a
+>>>>>>> theirs
 cross-chip flash. Install [CrossPoint](https://crosspointreader.com/) on those
 instead: it is excellent, and it is what this is built on. CrossDeck's code
 also builds for the BOOX Picco, but its releases do not include that image;
@@ -42,9 +50,52 @@ You do not need to have installed CrossPoint first.
    esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossdeck-<version>-papermono-full.bin
    ```
 
+<<<<<<< ours
    ```bash
    esptool.py --chip esp32s3 --baud 460800 write_flash 0x0 crossdeck-<version>-sticky-full.bin
    ```
+=======
+For PaperMono / Lite, use:
+
+```bash
+esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossplay-<version>-papermono-full.bin
+```
+
+To enter its download mode, hold the power button for about two seconds until
+the red LED flashes, then release it. If it does not restart after flashing, double-click the power button to turn
+it off, then press it once to start. PaperMono and Lite use the same image; the Lite omits NFC and LoRa,
+which CrossPlay does not use. See [PaperMono support](papermono.md) for build and
+hardware verification details.
+
+### EEGO Reader A4 / A4 Lite
+
+Experimental, and untested on hardware by anyone working on CrossPlay; see
+[EEGO Reader A4 support](eego.md). Back up the reader's own firmware once and
+keep the file, since it is the only way back to the maker's software:
+
+```bash
+esptool.py --chip esp32s3 --baud 921600 read_flash 0x0 0x1000000 eego-a4-stock.bin
+esptool.py --chip esp32s3 --baud 921600 write_flash 0x0 crossplay-<version>-eego_a4-full.bin
+```
+
+Both models take the same image. After that it updates like the X4 Pro, from
+`firmware-eego_a4.bin`, as in [Updating an install you already have](#updating-an-install-you-already-have).
+
+### BOOX Picco
+
+Experimental, and untested on hardware by anyone working on CrossPlay; see
+[BOOX Picco support](picco.md) for what is and is not known.
+
+The Picco keeps its maker's bootloader, partition table, NVS and `safeboot`
+recovery partition, so nothing above applies to it: there is no full image and
+no write at `0x0`. Its file in each release is `firmware-picco.bin`, and it goes
+at `0xE0000`, the one app slot, and nowhere else. Read the whole flash first and
+keep the file; it is the only copy of the vendor's partitions you will have:
+
+```bash
+esptool.py --chip esp32s3 read_flash 0 0x1000000 picco-stock.bin
+```
+>>>>>>> theirs
 
    esptool finds the port on its own; if it picks the wrong one, add
    `--port /dev/cu.usbmodemXXXX` (macOS), `--port /dev/ttyACM0` (Linux) or
