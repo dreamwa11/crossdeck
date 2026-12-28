@@ -119,17 +119,32 @@ void strip(int top) {
   if (!deck.historyLen) return;
   const int left = ui::GUTTER, width = ui::w - 2 * ui::GUTTER;
   ui::section(left, top, width, "Earlier");
-  const int kw = 76, kh = 112;
+  const int kh = 112;
+  int x = left;
   for (int i = 0; i < deck.historyLen; ++i) {
     const tt::Drawn& d = deck.history[deck.historyLen - 1 - i];
-    const int x = left + i * (kw + 12), y = top + ui::lh_small + 4;
-    if (x + kw > ui::w - ui::GUTTER) break;
-    frame_at(x, y, kw, kh);
+    const int y = top + ui::lh_small + 4;
     char name[40];
     name_of(d.id, name, sizeof name);
+    const char* shortn = std::strncmp(name, "The ", 4) == 0 ? name + 4 : name;
+    // A little wider for a major whose longest word asks for it.
+    int kw = 76;
+    if (tt::isMajor(d.id)) {
+      char word[24];
+      for (const char* s = shortn; *s;) {
+        int n = 0;
+        for (; *s && *s != ' '; ++s)
+          if (n + 1 < static_cast<int>(sizeof word)) word[n++] = *s;
+        while (*s == ' ') ++s;
+        word[n] = 0;
+        const int need = ui::text_w(word, DSN_FONT_SMALL, 0) + 12;
+        if (need > kw) kw = need;
+      }
+    }
+    if (x + kw > ui::w - ui::GUTTER) break;
+    frame_at(x, y, kw, kh);
     if (tt::isMajor(d.id)) {
       ui::text(x + 2, y + 8, kw - 4, ui::lh_body, tt::roman(d.id), DSN_FONT_BODY, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
-      const char* shortn = std::strncmp(name, "The ", 4) == 0 ? name + 4 : name;
       ui::paragraph(x + 4, y + 12 + ui::lh_body, kw - 8, shortn, DSN_FONT_SMALL, 0, 3, DSN_ALIGN_CENTER);
     } else {
       char rank[12];
@@ -144,6 +159,7 @@ void strip(int top) {
     char report[64];
     std::snprintf(report, sizeof report, "earlier\n%s%s", name, d.reversed ? "\nreversed=yes" : "");
     ui::describe(x, y, kw, kh, report);
+    x += kw + 12;
   }
 }
 

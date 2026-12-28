@@ -439,7 +439,12 @@ void controls(int x, int y, int cw) {
       key(x + i * (kw + GAP), y, kw, kh, top, nullptr, T_ASK, i, on, say);
     }
   } else {
-    const int kw = (cw - (tt::kOddsKinds - 1) * GAP) / tt::kOddsKinds;
+    int need[tt::kOddsKinds], kw[tt::kOddsKinds], kx = x;
+    for (int i = 0; i < tt::kOddsKinds; ++i) {
+      title_case(tt::oddsShort(static_cast<tt::Odds>(i)), top, sizeof top);
+      need[i] = ui::key_need(top);
+    }
+    ui::share(cw - (tt::kOddsKinds - 1) * GAP, tt::kOddsKinds, need, kw);
     for (int i = 0; i < tt::kOddsKinds; ++i) {
       const tt::Odds odds = static_cast<tt::Odds>(i);
       const bool on = r && r->genre == static_cast<uint8_t>(oracle.genre) &&
@@ -448,7 +453,8 @@ void controls(int x, int y, int cw) {
       std::snprintf(pct, sizeof pct, "%d%%", tt::chanceOf(odds));
       title_case(tt::oddsShort(odds), top, sizeof top);
       std::snprintf(say, sizeof say, "Ask %s %s", tt::oddsName(odds), pct);
-      key(x + i * (kw + GAP), y, kw, kh, top, pct, T_ASK, i, on, say);
+      key(kx, y, kw[i], kh, top, pct, T_ASK, i, on, say);
+      kx += kw[i] + GAP;
     }
   }
   y += kh;
@@ -589,7 +595,12 @@ int entry_h(const tt::Reading& r, int width, bool draw, int x, int y) {
 void draw_log() {
   const int left = GUTTER, right = w - GUTTER, top = 8, width = right - left;
   const int line_y = h - hint_h - GUTTER - bar_h;
-  const int credit_y = line_y - GAP - lh_small;
+  // CC BY asks for the credit where the tables are used, all of it.
+  const char* credit = onepage()   ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
+                       : recluse() ? "Recluse by Graven Utterance, CC BY 4.0"
+                                   : "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0";
+  const int credit_lines = lines_for(credit, DSN_FONT_SMALL, 0, width);
+  const int credit_y = line_y - GAP - credit_lines * lh_small;
   const int list_top = top + bar_h + GAP + GUTTER;
   const int room = credit_y - GAP - list_top;
 
@@ -620,11 +631,7 @@ void draw_log() {
     dsn_line(left, y + eh - GUTTER / 2, right, y + eh - GUTTER / 2, 1, DSN_LIGHT_GRAY);
     y += eh;
   }
-  // CC BY asks for the credit where the tables are used.
-  const char* credit = onepage()   ? "One Page Solo Engine by Karl Hendricks, CC BY-SA 4.0"
-                       : recluse() ? "Recluse by Graven Utterance, CC BY 4.0"
-                                   : "Oracle tables: Ironsworn by Shawn Tomkin, CC BY 4.0";
-  text(left, credit_y, width, lh_small, credit, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 0);
+  ui::paragraph(left, credit_y, width, credit, DSN_FONT_SMALL, 0, credit_lines, DSN_ALIGN_CENTER);
 
   const int pw = width > 360 ? 360 : width;
   if (pages > 1)

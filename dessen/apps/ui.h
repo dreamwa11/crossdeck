@@ -268,6 +268,20 @@ inline void key(int x, int y, int bw, int bh, const char* top, const char* botto
   describe(x, y, bw, bh, report);
 }
 
+// Widths for a row of `n` keys that has `total` to share: the same for all,
+// except that a key whose name needs more takes it from those with room to
+// spare. A firmware's own fonts can be wider than the desktop runner's.
+inline int key_need(const char* top) { return text_w(top, DSN_FONT_SMALL, 0) + 8; }
+inline void share(int total, int n, const int* need, int* out) {
+  const int each = total / n;
+  int over = 0, spare = 0;
+  for (int i = 0; i < n; ++i) (need[i] > each ? over : spare) += need[i] > each ? need[i] - each : each - need[i];
+  for (int i = 0; i < n; ++i)
+    out[i] = over == 0 || over > spare ? each
+             : need[i] > each          ? need[i]
+                                       : each - (over * (each - need[i]) + spare - 1) / spare;
+}
+
 // A plain tap target with no drawing of its own (a picture that does
 // something when tapped). Not a focus stop when a key beside it does the same.
 inline void hotspot(int x, int y, int bw, int bh, int kind, int index, const char* say, int radius = 10,

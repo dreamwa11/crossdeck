@@ -1,9 +1,8 @@
 # CrossDeck tools as Dessen apps
 
 CrossDeck's Tabletop and storytelling tools, ported to [Dessen](https://github.com/Free-Ink/dessen):
-small sandboxed apps that run inside a CrossPoint firmware built with Dessen
-support, launched from its Plugins menu instead of being built into the
-firmware. One `app.bin` runs on every board.
+small sandboxed apps that run inside CrossPoint's own firmware, launched from
+its Plugins menu instead of being built in. One `app.bin` runs on every board.
 
 | App | What it is |
 | --- | --- |
@@ -64,17 +63,30 @@ of functions behind them (`snprintf` for the formats it uses, `strtol`, `strtoul
 `strchr` and a few more), held to the host's C library by
 `tests/test_libc.cpp`.
 
-## Putting one on a device
+## Putting them on a device
 
-Download `dessen-plugins` from the latest run of the **Dessen apps** workflow
-(or `make sd` here), and copy its folders into `/plugins/` on the SD card. The
-firmware must be built with `-DCROSSPOINT_DESSEN_APPS` (crosspoint-reader's
-`feat/dessen-apps` branch); CrossDeck's own firmware is not. CrossPoint
-2.1.0 came out without Dessen; its maintainers plan to merge that branch next
-([pull request 4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559)),
-and until then it takes a build of the branch. Keep `oracle.dat` in the Oracle's folder, `tarot.dat`
-in Tarot's and `mythic.dat` in Mythic's. Then
-**Settings → Connectivity → Plugins**, and **Home → Plugins → Cards**.
+Which CrossPoint: Dessen is merged into CrossPoint's `develop` branch
+([pull request 4559](https://github.com/crosspoint-reader/crosspoint-reader/pull/4559),
+2026-12-25), but **it is not in a CrossPoint release yet**. The latest,
+2.1.0, does not have it. Until the next one it takes a build of `develop` from
+that date or later. No special build flag is needed. CrossDeck's own firmware
+does not run these apps; it has the same tools built in.
+
+1. Download `crossdeck-<version>-dessen-plugins.zip` from CrossDeck's
+   [releases](https://github.com/dreamwa11/crossdeck/releases) and unzip it.
+2. Copy the folders in its `plugins` folder into `/plugins/` on the SD card
+   (make that folder if there is none).
+3. On the reader, turn on **Settings → Connectivity → Plugins**. It is off
+   until you do.
+4. **Home → Plugins**, and pick an app.
+
+To update, copy the files inside each app's folder over the old ones. Don't
+replace the folders: each app keeps its saves in its own, and on a Mac
+"Replace" deletes them. Keep `oracle.dat` in the Oracle's folder, `tarot.dat` in
+Tarot's and `mythic.dat` in Mythic's. The zip's `INSTALL.txt` says all this too.
+
+The newest build, between releases, is the `dessen-plugins` artifact of the
+latest run of the **Dessen apps** workflow.
 
 ## Building and testing
 
@@ -84,14 +96,19 @@ Needs a Dessen checkout with a FreeInk SDK checkout beside it, and an RV32 GCC
 ```sh
 make test     # unit tests, then every screen driven in Dessen's desktop runner
 make shots    # pictures of every screen at 480x800, 800x480 and 1448x1072, in build/shots/
-make sd       # build/sd/plugins/<app>/, ready for the card
+make sd       # build/sd/, ready for the card
+make zip      # the same as one zip, the one on the releases page
 ```
 
 `DESSEN=` and `FREEINK_SDK=` point at the checkouts (default `../../dessen`
 and the SDK beside it). CI pins both to the commits these apps were tested
-against (`.github/workflows/dessen.yml`): Dessen's call list is pre-release.
+against (`.github/workflows/dessen.yml`), the pair CrossPoint's `develop` uses:
+Dessen's call list is pre-release.
 
-Nothing here has run on a device yet.
+Every screen has also been driven in a simulator build of CrossPoint's
+`develop` (82bb8a3), as an X4 with buttons and as an X4 Pro. Its fonts are wider
+than the desktop runner's, so look there too after a change to a layout.
+**Nothing here has run on a real device yet.**
 
 ## Layout
 
@@ -102,5 +119,6 @@ Nothing here has run on a device yet.
   (above); `apps/oracle_text.h` reads the Oracle's tables from `oracle.dat`.
 - `tools/gen_oracle_file.py` and `tools/gen_tarot_file.py` make the two data
   files from CrossDeck's headers, at build time.
+- `sd/` the text files that go in the zip; `tools/make_zip.py` packs it.
 - `tests/test_<app>.cpp` unit tests for the logic, `tests/drive.sh` the runner
   drive, `tests/shots.sh` the pictures.

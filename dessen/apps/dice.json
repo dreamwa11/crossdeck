@@ -2,6 +2,6 @@
   "title": "Dice",
   "description": "A pool of dice of any size, rolled together, and a log of every roll",
   "id": "io.github.dreamwa11.crossdeck.dice",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "website": "https://github.com/dreamwa11/crossdeck"
 }

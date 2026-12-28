@@ -1,0 +1,31 @@
+CrossDeck's tabletop apps for CrossPoint, by Dreamwall
+https://github.com/dreamwa11/crossdeck
+
+The code is under the MIT license, in LICENSE.txt. It is built on CrossPlay and
+CrossPoint, both MIT. Some of what the apps contain has licenses of its own:
+
+Mythic
+  Mythic Game Master Emulator Second Edition by Tana Pigeon, Word Mill Games,
+  www.wordmillgames.com, CC BY-NC 4.0. It may not be sold. This app is
+  unofficial. See plugins/mythic/LICENSE.md.
+
+Oracle
+  The fantasy and sci-fi tables are adapted from Ironsworn, Ironsworn: Delve
+  and Ironsworn: Starforged by Shawn Tomkin, CC BY 4.0.
+  The One Page Solo Engine is by Karl Hendricks (Inflatable Studios), adapted,
+  CC BY-SA 4.0. The adapted tables are shared under the same license.
+  Recluse is by Graven Utterance, CC BY 4.0.
+
+Clocks
+  The progress-track move is adapted from Ironsworn by Shawn Tomkin, CC BY 4.0.
+  Clocks are the idea from Blades in the Dark by John Harper.
+
+Tarot
+  Drawings by Pamela Colman Smith (1909), public domain.
+
+Art
+  Suit and game icons from game-icons.net, CC BY 3.0, and Lucide, ISC.
+  Number faces from Rubik, SIL Open Font License 1.1.
+
+License texts: https://creativecommons.org/licenses/ and
+https://openfontlicense.org

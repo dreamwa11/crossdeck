@@ -33,7 +33,7 @@ ART_dice = icon_tt_d4_96 icon_tt_d6_96 icon_tt_d8_96 icon_tt_d10_96 icon_tt_d12_
            icon_tt_d4_48 icon_tt_d6_48 icon_tt_d8_48 icon_tt_d10_48 icon_tt_d12_48 icon_tt_d20_48 icon_tt_d100_48 \
            font:toybox_44:0123456789+- font:toybox_20:0123456789?+-
 
-.PHONY: all test shots sd clean runner art
+.PHONY: all test shots sd zip clean runner art
 all: $(APPS:%=build/%.bin)
 
 build/%.bin: apps/%.c apps/%_core.h $(wildcard apps/*_art.h) $(SDK)/crt0.S $(SDK)/rt.c $(SDK)/app.ld $(SDK)/dessen.h
@@ -133,13 +133,22 @@ shots: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat build/mythic.dat r
 
 # One folder per app, ready for /plugins/ on the SD card.
 sd: $(APPS:%=build/%.bin) build/oracle.dat build/tarot.dat build/mythic.dat
+	rm -rf build/sd
 	@for a in $(APPS); do mkdir -p build/sd/plugins/$$a && cp build/$$a.bin build/sd/plugins/$$a/app.bin && \
 	  cp apps/$$a.json build/sd/plugins/$$a/manifest.json; done
 	cp build/oracle.dat build/sd/plugins/oracle/oracle.dat
 	cp build/tarot.dat build/sd/plugins/tarot/tarot.dat
 	cp build/mythic.dat build/sd/plugins/mythic/mythic.dat
 	cp $(TABLETOP)/mythic/LICENSE.md build/sd/plugins/mythic/LICENSE.md
+	cp sd/INSTALL.txt sd/CREDITS.txt build/sd/
+	cp ../LICENSE build/sd/LICENSE.txt
 	@echo "build/sd/plugins/: copy these folders to /plugins/ on the card"
+
+# The same as one download, for the releases page, named after CrossDeck's version.
+VERSION = $(shell sed -n '/^\[crossplay\]/{n;s/^version = //p}' ../platformio.ini)
+zip: sd
+	rm -f build/crossdeck-*-dessen-plugins.zip
+	python3 tools/make_zip.py build/sd build/crossdeck-$(VERSION)-dessen-plugins.zip $(APPS)
 
 clean:
 	rm -rf build

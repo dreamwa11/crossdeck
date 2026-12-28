@@ -193,6 +193,10 @@ tagged versions are published as
 | `crossdeck-<version>-sticky-full.bin` | reTerminal Sticky (untested): first install over USB, at offset `0x0` |
 | `firmware-sticky.bin` | reTerminal Sticky (untested): updating from the SD card or over Wi-Fi |
 
+On CrossPoint's own firmware instead? `crossdeck-<version>-dessen-plugins.zip`
+has the Tabletop tools as plugins for it, no flashing needed. It takes a
+CrossPoint newer than 2.1.0: see [dessen/README.md](dessen/README.md#putting-them-on-a-device).
+
 The Sticky's files start with v1.24.1. Each device only accepts
 its own update file, so an X4 Pro will refuse the
 PaperMono's, for example.

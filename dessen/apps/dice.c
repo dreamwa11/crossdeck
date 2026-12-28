@@ -230,6 +230,21 @@ static void capsule(int x, int y, int bw, int bh, const char* label, int kind, i
 }
 
 // A line, or as small as it goes over several.
+// `s` as it is when it fits in `width`, or without the spaces round each
+// `sep` and with "1d6" as "d6", which is how a long roll is written by hand.
+static const char* shorter(const char* s, char sep, int font, int flags, int width) {
+  static char out[DICE_GROUP_BYTES > DICE_FORMULA_BYTES ? DICE_GROUP_BYTES : DICE_FORMULA_BYTES];
+  if (text_w(s, font, flags) <= width) return s;
+  int n = 0;
+  for (int i = 0; s[i]; ++i) {
+    if (s[i] == ' ' && (s[i + 1] == sep || (n && out[n - 1] == sep))) continue;
+    if (s[i] == '1' && s[i + 1] == 'd' && (!n || out[n - 1] == sep)) continue;
+    out[n++] = s[i];
+  }
+  out[n] = 0;
+  return out;
+}
+
 static void line_or_more(int x, int y, int bw, int bh, const char* s, int font, int lines) {
   static const int fonts[] = {DSN_FONT_TITLE, DSN_FONT_BODY, DSN_FONT_SMALL};
   int i = font == DSN_FONT_TITLE ? 0 : 1;
@@ -359,11 +374,11 @@ static void roll_row(const dice_entry* e, int x, int y, int bw, int rule) {
   if (wide) {
     // Side by side: the faces, then the dice they are.
     const int half = room / 2;
-    left_text(tx, y, half - GAP, faces, 1);
-    left_text(tx + half, y, room - half, f, 0);
+    left_text(tx, y, half - GAP, shorter(faces, '|', DSN_FONT_SMALL, DSN_TEXT_BOLD, half - GAP), 1);
+    left_text(tx + half, y, room - half, shorter(f, '+', DSN_FONT_SMALL, 0, room - half), 0);
   } else {
-    left_text(tx, y, room, faces, 1);
-    text(tx, y + lh_body, room, lh_small, f, DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
+    left_text(tx, y, room, shorter(faces, '|', DSN_FONT_SMALL, DSN_TEXT_BOLD, room), 1);
+    text(tx, y + lh_body, room, lh_small, shorter(f, '+', DSN_FONT_SMALL, 0, room), DSN_FONT_SMALL, DSN_ALIGN_LEFT, 0);
   }
   if (rule) dsn_line(x, y + rh + GAP / 2, x + bw - 1, y + rh + GAP / 2, 1, DSN_LIGHT_GRAY);
   static char report[2 * DICE_GROUP_BYTES + DICE_FORMULA_BYTES + 32];
@@ -410,15 +425,23 @@ static void draw_dice(void) {
   // what is in the pool.
   const int kinds_y = rule_y + GUTTER;
   const int keys = DICE_KINDS + 1;
-  int cell = (right - left - (keys - 1) * GAP) / keys;
+  // Closer together, in plain weight and with a shorter word where "more" would
+  // not fit its key.
+  const char* more_label = "more";
+  int kgap = GAP, bold = DSN_TEXT_BOLD;
+  int cell = (right - left - (keys - 1) * kgap) / keys;
+  if (text_w(more_label, DSN_FONT_SMALL, bold) > cell - 4) {
+    kgap = GAP / 2, bold = 0, more_label = "any";
+    cell = (right - left - (keys - 1) * kgap) / keys;
+  }
   if (cell > 96) cell = 96;
   const int pic = cell - 2 >= 48 ? 48 : cell - 2;
   const int kind_h = pic + 6 + lh_small + 4;
-  const int row_w = keys * cell + (keys - 1) * GAP;
+  const int row_w = keys * cell + (keys - 1) * kgap;
   int others = 0;
   for (int i = 0; i < pool.count; ++i) others += pool.pick[i] >= DICE_KINDS;
   for (int k = 0; k < keys; ++k) {
-    const int x = (w - row_w) / 2 + k * (cell + GAP), more = k == DICE_KINDS;
+    const int x = (w - row_w) / 2 + k * (cell + kgap), more = k == DICE_KINDS;
     char name[DICE_NAME_BYTES];
     dice_name(k, name);
     add_target(x, kinds_y, cell, kind_h, more ? T_MORE : T_KIND, more ? 0 : k);
@@ -428,7 +451,7 @@ static void draw_dice(void) {
       text(x, kinds_y + 6 + (pic - lh_title) / 2, cell, lh_title, "+", DSN_FONT_TITLE, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
     else
       put_die(k, x + (cell - pic) / 2, kinds_y + 6, pic);
-    text(x, kinds_y + 6 + pic, cell, lh_small, more ? "more" : name, DSN_FONT_SMALL, DSN_ALIGN_CENTER, DSN_TEXT_BOLD);
+    text(x, kinds_y + 6 + pic, cell, lh_small, more ? more_label : name, DSN_FONT_SMALL, DSN_ALIGN_CENTER, bold);
     const int c = more ? others : dice_count_of(&pool, k);
     badge(x + cell, kinds_y, c);
     ring_if_focused(10);
@@ -483,12 +506,14 @@ static void draw_dice(void) {
     *p = 0;
     describe(left, result_y, right - left, total_h, report);
   } else {
-    line_or_more(left, result_y, right - left, total_h, f, DSN_FONT_TITLE, total_h / lh_small);
+    line_or_more(left, result_y, right - left, total_h, shorter(f, '+', DSN_FONT_SMALL, DSN_TEXT_BOLD, right - left),
+                 DSN_FONT_TITLE, total_h / lh_small);
     describe(left, result_y, right - left, total_h, f);
   }
   const int sub_y = result_y + total_h;
   if (pool.count && !(pool.rolled && split))
-    line_or_more(left, sub_y, right - left, lh_body, pool.rolled ? f : "Tap Roll.", DSN_FONT_BODY, 1);
+    line_or_more(left, sub_y, right - left, lh_body,
+                 pool.rolled ? shorter(f, '+', DSN_FONT_SMALL, 0, right - left) : "Tap Roll.", DSN_FONT_BODY, 1);
 
   // The tray: each die in CrossDeck's large art with its face; tap one to
   // take it away. Four to a row, or all in one on a wide screen, as
@@ -598,7 +623,7 @@ static void draw_more(void) {
   static char f[DICE_FORMULA_BYTES];
   dice_formula(&pool, f, sizeof f);
   int y = top + bar_h + GAP + (wide ? GAP : GUTTER);
-  line_or_more(left, y, bw, lh_body, pool.count ? f : "The tray is empty.", DSN_FONT_BODY, 1);
+  line_or_more(left, y, bw, lh_body, pool.count ? shorter(f, '+', DSN_FONT_SMALL, 0, bw) : "The tray is empty.", DSN_FONT_BODY, 1);
   y += lh_body + (wide ? GAP : GUTTER);
 
   // Four to a row, or all eight on a wide screen.

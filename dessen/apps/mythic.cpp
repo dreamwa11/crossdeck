@@ -182,14 +182,21 @@ int controls_h() { return 3 * odd_h() + 3 * ui::GAP + ui::bar_h; }
 void controls(int x, int y, int cw) {
   static constexpr const char* kKey[my::kOdds] = {"Certain",  "Nearly Certain", "Very Likely",    "Likely",    "50/50",
                                                   "Unlikely", "Very Unlikely",  "Nearly Imposs.", "Impossible"};
-  const int kw = (cw - 2 * ui::GAP) / 3, kh = odd_h();
+  const int kh = odd_h();
+  int need[3] = {}, kw[3];
+  for (int i = 0; i < my::kOdds; ++i) {
+    const int n = ui::key_need(kKey[i]);
+    if (n > need[i % 3]) need[i % 3] = n;
+  }
+  ui::share(cw - 2 * ui::GAP, 3, need, kw);
+  const int kx[3] = {x, x + kw[0] + ui::GAP, x + kw[0] + kw[1] + 2 * ui::GAP};
   const my::Reading* r = my::newest(state);
   for (int i = 0; i < my::kOdds; ++i) {
     char pct[16], say[48];
     std::snprintf(pct, sizeof pct, "%d%%", my::chanceOf(i, state.chaos));
     std::snprintf(say, sizeof say, "Ask %s %s", my::oddsName(i), pct);
     const bool last = r && r->kind == static_cast<uint8_t>(my::Kind::Ask) && r->what == i;
-    ui::key(x + i % 3 * (kw + ui::GAP), y + i / 3 * (kh + ui::GAP), kw, kh, kKey[i], pct, T_ASK, i, last, say);
+    ui::key(kx[i % 3], y + i / 3 * (kh + ui::GAP), kw[i % 3], kh, kKey[i], pct, T_ASK, i, last, say);
   }
   y += 3 * (kh + ui::GAP);
   static constexpr const char* kTool[4] = {"Scene", "Event", "Words", "Lists"};
@@ -389,7 +396,13 @@ void paint_log() {
                                         "by Tana Pigeon, Word Mill Games, CC BY-NC 4.0",
                                         "www.wordmillgames.com. This app is unofficial."};
   const int left = ui::GUTTER, width = ui::w - 2 * ui::GUTTER, line = ui::line_y(), top = ui::content_top();
-  const int foot = line - ui::GAP - 3 * ui::lh_small, room = foot - ui::GAP - top;
+  // Three lines, or run on where one would not fit.
+  static char credit[180];
+  std::snprintf(credit, sizeof credit, "%s\n%s\n%s", kCredit[0], kCredit[1], kCredit[2]);
+  if (ui::lines_for(credit, DSN_FONT_SMALL, 0, width) > 3)
+    std::snprintf(credit, sizeof credit, "%s %s. %s", kCredit[0], kCredit[1], kCredit[2]);
+  const int credit_lines = ui::lines_for(credit, DSN_FONT_SMALL, 0, width);
+  const int foot = line - ui::GAP - credit_lines * ui::lh_small, room = foot - ui::GAP - top;
   static uint8_t starts[my::kLog + 1];
   int n = 0;
   for (int i = 0, used = room; i < state.len; ++i) {
@@ -416,8 +429,7 @@ void paint_log() {
     y += entry(state.log[state.len - 1 - i], true, left, y, width);
     dsn_line(left, y - ui::GUTTER / 2, left + width - 1, y - ui::GUTTER / 2, 1, DSN_LIGHT_GRAY);
   }
-  for (int i = 0; i < 3; ++i)
-    ui::text(left, foot + i * ui::lh_small, width, ui::lh_small, kCredit[i], DSN_FONT_SMALL, DSN_ALIGN_CENTER, 0);
+  ui::paragraph(left, foot, width, credit, DSN_FONT_SMALL, 0, credit_lines, DSN_ALIGN_CENTER);
   const int pw = width > 360 ? 360 : width;
   ui::capsule((ui::w - pw) / 2, line, pw, ui::bar_h,
               n < 2           ? "Done"

@@ -128,6 +128,19 @@ if [ -f "$ROOT/.crossplay-sync" ]; then
     fi
   done
 fi
+# FORK CHANGE (CrossDeck): the Dessen apps' zip goes on the release under the
+# name `make zip` gives it, from the same pinned build CI tests.
+if [ -f "$ROOT/.crossplay-sync" ]; then
+  CDWF="$ROOT/.github/workflows/papermono.yml"
+  if grep -q '^    uses: \./\.github/workflows/dessen\.yml$' "$CDWF" &&
+     grep -q '^  workflow_call:$' "$ROOT/.github/workflows/dessen.yml" &&
+     grep -q 'gh release upload "$GITHUB_REF_NAME" "crossdeck-${GITHUB_REF_NAME#v}-dessen-plugins.zip"' "$CDWF" &&
+     grep -qF 'build/crossdeck-$(VERSION)-dessen-plugins.zip' "$ROOT/dessen/Makefile"; then
+    ok
+  else
+    bad "papermono.yml does not attach the Dessen apps' zip to the release"
+  fi
+fi
 for board in STICKY PAPERMONO; do
   board_name="$(grep -A1 "FREEINK_DEVICE_$board\$" "$TAGH" | grep -oE 'CROSSPOINT_BOARD_NAME "[^"]+"' | sed 's/.*"\(.*\)"/\1/')"
   if [ -z "$board_name" ]; then
