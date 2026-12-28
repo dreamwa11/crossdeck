@@ -9,8 +9,8 @@
 // earlier totals, then back, clear and roll. The oracle is the newest reading
 // in a card (its genre a chip in the header), a row of odds to ask at, a grid of tables to roll on, the last two
 // readings, then back, log and again; its log lists the readings newest first, in full, a page at a time.
-// Hit points are one counter or two, each a band with -1 and -5 on the left and
-// +1 and +5 on the right; the menu shows them in a band under the four doors.
+// Hit points are one counter, two or three, each a band: its name and reset on
+// top, -1, the number and +1 under them, then -5, its start and +5; the menu shows them in a band under the four doors.
 
 #include "../ui/ToyboxScreen.h"
 #include "DiceLog.h"

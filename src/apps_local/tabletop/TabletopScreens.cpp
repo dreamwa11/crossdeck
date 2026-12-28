@@ -1930,45 +1930,52 @@ void buildHitPoints(toybox::Screen& screen, const tt::Table& t) {
   char v[16];
   char line[80];
 
-  // Each counter a band: a wide minus on the left, the number, a wide plus on
-  // the right; -5 and +5 under them, the starting value between those.
+  // Each counter a band: its name across the top, tapped to rename it, and with
+  // several its own reset; -1, the number and +1 under that; then -5, the
+  // starting value and +5.
   const int top = 96;
-  const int bottom = n > 1 ? 716 : 600;
+  const int bottom = n > 1 ? 700 : 600;
   const int gap = n > 2 ? 10 : 16;
   const int ph = (bottom - top - (n - 1) * gap) / n;
   for (int c = 0; c < n; ++c) {
     const fui::Rect p = rect(m, top + c * (ph + gap), w - 2 * m, ph);
     box(screen, p);
     const int sideW = 120;
-    const int fiveH = n > 2 ? 52 : 64;
-    const int pad = n > 2 ? 8 : 10;
-    const fui::Rect minus = rect(p.x + 10, p.y + pad, sideW, p.height - 3 * pad - fiveH);
-    const fui::Rect plus = rect(p.right() - 10 - sideW, p.y + pad, sideW, minus.height);
-    hpKey(screen, minus, "-1", ActionHp, hpValue(c, -1), Face::Large, true);
-    hpKey(screen, plus, "+1", ActionHp, hpValue(c, 1), Face::Large);
-    hpKey(screen, rect(minus.x, minus.bottom() + pad, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display,
-          true);
-    hpKey(screen, rect(plus.x, plus.bottom() + pad, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
-    const int mx = minus.right() + 8;
-    const int mw = plus.x - 8 - mx;
-    std::snprintf(v, sizeof(v), "%d", h.value[c]);
-    // Each counter's name, tapped to rename it; with several, each its own
-    // reset beside it.
+    const int nameH = 40;
+    const int fiveH = n > 2 ? 48 : 64;
+    const int pad = 8;
+    const int left = p.x + 10;
+    const int right = p.right() - 10;
+    const int resetW = n > 1 ? 96 : 0;
     const char* name = h.name[c][0] ? h.name[c] : kHpNames[c];
-    const int nameW = n > 1 ? mw - 88 : mw;
-    hotspot(screen, rect(mx, p.y + pad - 4, nameW, 44), ActionHpName, c);
-    say(screen, rect(mx, p.y + pad, nameW - 4, 36), name,
-        fit(screen, name, nameW - 8, {Face::Ui, Face::Button, Face::Tile}),
+    const int nameW = right - left - resetW - (n > 1 ? 8 : 0);
+    hotspot(screen, rect(left, p.y + pad, nameW, nameH), ActionHpName, c);
+    screen.target().fill(rect(left, p.y + pad, nameW, nameH), kWhite, 0);  // no box round a name
+    say(screen, rect(left + 2, p.y + pad, nameW - 4, nameH), name,
+        fit(screen, name, nameW - 4, {Face::Ui, Face::Button, Face::Tile}),
         n > 1 ? fui::TextAlign::Left : fui::TextAlign::Center);
-    if (n > 1) chip(screen, rect(mx + mw - 84, p.y + pad, 84, 36), "RESET", false, ActionHpResetOne, c);
-    const int numTop = p.y + pad + 36;
-    say(screen, rect(mx, numTop, mw, minus.bottom() - numTop), v, n > 2 ? Face::Large : Face::Huge);
-    startChip(screen, rect(mx, minus.bottom() + pad + (fiveH - 44) / 2, mw, 44), h, c);
+    if (n > 1) chip(screen, rect(right - resetW, p.y + pad, resetW, nameH), "RESET", false, ActionHpResetOne, c);
+
+    const int keysY = p.y + pad + nameH + 6;
+    const int fiveY = p.bottom() - pad - fiveH;
+    const int keysH = fiveY - pad - keysY;
+    const int plusX = right - sideW;
+    hpKey(screen, rect(left, keysY, sideW, keysH), "-1", ActionHp, hpValue(c, -1), Face::Large, true);
+    hpKey(screen, rect(plusX, keysY, sideW, keysH), "+1", ActionHp, hpValue(c, 1), Face::Large);
+    hpKey(screen, rect(left, fiveY, sideW, fiveH), "-5", ActionHp, hpValue(c, -5), Face::Display, true);
+    hpKey(screen, rect(plusX, fiveY, sideW, fiveH), "+5", ActionHp, hpValue(c, 5), Face::Display);
+    const int mx = left + sideW + 8;
+    const int mw = plusX - 8 - mx;
+    std::snprintf(v, sizeof(v), "%d", h.value[c]);
+    say(screen, rect(mx, keysY, mw, keysH), v, fit(screen, v, mw, {Face::Huge, Face::Large, Face::Display}));
+    startChip(screen, rect(mx, fiveY + (fiveH - 44) / 2, mw, 44), h, c);
   }
   if (n == 1) {
     changesLine(h, line, sizeof(line));
     say(screen, rect(m, 620, w - 2 * m, 30), "CHANGES", Face::Button);
     say(screen, rect(m, 652, w - 2 * m, 40), line, fit(screen, line, w - 2 * m, {Face::Ui, Face::Button}));
+  } else {
+    say(screen, rect(m, 704, w - 2 * m, 26), "Tap a name to rename it.", Face::Tile);
   }
   bottomHp(screen, h);
 }

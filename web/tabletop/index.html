@@ -534,12 +534,13 @@ function drawClocks() {
   }
   bottomBar(trackEditing ? 'DONE' : 'EDIT', () => { trackEditing = !trackEditing && k.length > 0; render(); }, 'TABLE', () => go('menu'), true);
 }
-// Each counter a band: a wide minus on the left, the number, a wide plus on the
-// right; -5 and +5 under them, the starting value between those.
+// Each counter a band: its name across the top, tapped to rename it, and with
+// several its own reset; -1, the number and +1 under that; then -5, the
+// starting value and +5.
 function drawHp() {
   const h = t.hp, n = h.shown;
   header('HIT POINTS');
-  const top = 96, bottom = n > 1 ? 716 : 600, gap = n > 2 ? 10 : 16, ph = Math.floor((bottom - top - (n - 1) * gap) / n);
+  const top = 96, bottom = n > 1 ? 700 : 600, gap = n > 2 ? 10 : 16, ph = Math.floor((bottom - top - (n - 1) * gap) / n);
   const key = (x, y, w, hh, label, f, solid, fn) => {
     fill(x, y, w, hh, solid ? '#000' : '#fff', 12); stroke(x, y, w, hh, '#000', 2, 12);
     say(x, y, w, hh, label, f, 'center', solid); hit(x, y, w, hh, act(fn));
@@ -547,33 +548,30 @@ function drawHp() {
   for (let c = 0; c < n; ++c) {
     const px = M, py = top + c * (ph + gap), pw = W - 2 * M;
     fill(px, py, pw, ph, '#fff', 12); stroke(px, py, pw, ph, '#000', 2, 12);
-    const sideW = 120, fiveH = n > 2 ? 52 : 64, pad = n > 2 ? 8 : 10, mh = ph - 3 * pad - fiveH;
-    const lx = px + 10, rx = px + pw - 10 - sideW;
-    key(lx, py + pad, sideW, mh, '-1', 'large', true, () => hpAdd(c, -1));
-    key(rx, py + pad, sideW, mh, '+1', 'large', false, () => hpAdd(c, 1));
-    key(lx, py + 2 * pad + mh, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
-    key(rx, py + 2 * pad + mh, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
-    const mx = lx + sideW + 8, mw = rx - 8 - mx;
-    // Each counter's name, tapped to rename it; with several, each its own reset.
-    const name = (h.names && h.names[c]) || ['YOU', 'FOE', 'FOE 2'][c], nw = n > 1 ? mw - 88 : mw;
-    fill(mx, py + pad, nw - 4, 36, '#fff', 10); stroke(mx, py + pad, nw - 4, 36, '#000', 2, 10);
-    say(mx + 6, py + pad, nw - 16, 36, name, fitFace(name, nw - 16, ['ui', 'button', 'tile']), n > 1 ? 'left' : 'center');
-    hit(mx, py + pad, nw - 4, 36, act(() => {
+    const sideW = 120, nameH = 40, fiveH = n > 2 ? 48 : 64, pad = 8, left = px + 10, right = px + pw - 10, resetW = n > 1 ? 96 : 0;
+    const name = (h.names && h.names[c]) || ['YOU', 'FOE', 'FOE 2'][c], nw = right - left - resetW - (n > 1 ? 8 : 0);
+    say(left + 2, py + pad, nw - 4, nameH, name, fitFace(name, nw - 4, ['ui', 'button', 'tile']), n > 1 ? 'left' : 'center');
+    hit(left, py + pad, nw, nameH, act(() => {
       const v = prompt('Name this counter', (h.names && h.names[c]) || '');
       if (v == null) return;
       if (!h.names) h.names = ['', '', ''];
       h.names[c] = v.replace(/[\x00-\x1f]/g, '').trim().slice(0, 16);
     }));
-    if (n > 1) chip(mx + mw - 84, py + pad, 84, 36, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
-    const numTop = py + pad + 40;
-    say(mx, numTop, mw, py + pad + mh - numTop, String(h.value[c]), n > 2 ? 'large' : 'huge');
-    chip(mx, py + 2 * pad + mh + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
+    if (n > 1) chip(right - resetW, py + pad, resetW, nameH, 'RESET', false, act(() => { h.value[c] = h.start[c]; if (c === 0) h.changes = []; }));
+    const keysY = py + pad + nameH + 6, fiveY = py + ph - pad - fiveH, keysH = fiveY - pad - keysY, plusX = right - sideW;
+    key(left, keysY, sideW, keysH, '-1', 'large', true, () => hpAdd(c, -1));
+    key(plusX, keysY, sideW, keysH, '+1', 'large', false, () => hpAdd(c, 1));
+    key(left, fiveY, sideW, fiveH, '-5', 'display', true, () => hpAdd(c, -5));
+    key(plusX, fiveY, sideW, fiveH, '+5', 'display', false, () => hpAdd(c, 5));
+    const mx = left + sideW + 8, mw = plusX - 8 - mx, value = String(h.value[c]);
+    say(mx, keysY, mw, keysH, value, fitFace(value, mw, ['huge', 'large', 'display']));
+    chip(mx, fiveY + (fiveH - 44) / 2, mw, 44, `START ${h.start[c]}`, false, act(() => hpStart(c)));
   }
   if (n === 1) {
     const line = h.changes.length ? h.changes.map(d => (d > 0 ? '+' : '') + d).join('  ') : 'No changes yet';
     say(M, 620, W - 2 * M, 30, 'CHANGES', 'button');
     say(M, 652, W - 2 * M, 40, line, fitFace(line, W - 2 * M, ['ui', 'button']));
-  }
+  } else say(M, 704, W - 2 * M, 26, 'Tap a name to rename it.', 'tile');
   bottomBar(['TWO', 'THREE', 'ONE'][n - 1], act(() => { h.shown = n % 3 + 1; }), 'RESET',
     act(() => { h.value = h.start.slice(); h.changes = []; }), true);
 }
